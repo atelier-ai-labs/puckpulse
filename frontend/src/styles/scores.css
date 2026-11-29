@@ -111,6 +111,8 @@
 /* Your team's game, pinned first on the scoreboard. */
 .game-card-mine { border-color: var(--accent-line); }
 .game-card-status .favorite-star { margin-left: auto; }
+/* A final's top-right corner holds the Recap link, so the star sits beside "Final" instead. */
+.game-card-final .game-card-status .favorite-star { margin-left: 0; }
 .scoreboard + .my-team-card, .scoreboard + .my-team-prompt { margin-top: 16px; }
 .scoreboard ~ .top-headlines { margin-top: 16px; }
 

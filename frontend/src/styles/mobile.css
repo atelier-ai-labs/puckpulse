@@ -11,7 +11,6 @@
   .scoreboard-games { grid-template-columns: 1fr 1fr; gap: 10px; }
   .game-calendar { left: -46px; right: auto; width: min(300px, calc(100vw - 24px)); }
   .scoreboard-game { padding: 10px 12px; }
-  .game-card-tv { display: none; }
   .game-card-record { display: none; }
   .tabbar {
     position: fixed;

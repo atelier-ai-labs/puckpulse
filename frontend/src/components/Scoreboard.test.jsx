@@ -88,6 +88,13 @@ describe("Scoreboard", () => {
     expect(liveCard.querySelector(".game-card-chance")).toBeNull();
   });
 
+  it("keeps national TV on live games (the main network only, to fit beside the clock), but not on finals", async () => {
+    const tv = [{ market: "N", network: "TNT" }, { market: "N", network: "SN" }];
+    await renderWith([{ ...live, tvBroadcasts: tv }, finalOT]);
+    expect(within(screen.getByRole("button", { name: /^PIT at WSH/ })).getByText("TNT")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /^NSH at TOR/ })).queryByText("TNT")).toBeNull();
+  });
+
   it("shows live games first, with scores and the clock", async () => {
     const cards = await renderWith([upcoming, finalOT, live]);
 
