@@ -6,7 +6,7 @@ import os
 import re
 import time
 from collections import OrderedDict
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
@@ -266,18 +266,19 @@ class IntelligenceService:
         except DashboardUnavailable as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    async def run_agent(self, request: ChatRequest):
+    async def run_agent(self, request: ChatRequest, *, stream: bool = True):
         """_agent_steps(), as one trace: the question in, the answer out, every model and tool call inside."""
         trace = tracing.start("chat", input=request.message, metadata={
             "context": request.context.model_dump(exclude_none=True), "history_turns": len(request.history),
         })
         try:
-            async for event in self._agent_steps(request, trace):
-                if event[0] == "answer":
-                    _, text, provider, evidence = event
-                    trace.end(output=text, metadata={"answered_by": provider.label,
-                                                     "evidence": [e["label"] for e in evidence]})
-                yield event
+            async with aclosing(self._agent_steps(request, trace, stream=stream)) as steps:
+                async for event in steps:
+                    if event[0] == "answer":
+                        _, text, provider, evidence = event
+                        trace.end(output=text, metadata={"answered_by": provider.label,
+                                                         "evidence": [e["label"] for e in evidence]})
+                    yield event
         except GeneratorExit:  # the reader stopped early (after the answer, or the visitor left)
             trace.fail("stopped before the answer", level="WARNING")
             raise
@@ -287,7 +288,7 @@ class IntelligenceService:
         finally:
             trace.end()
 
-    async def _agent_steps(self, request: ChatRequest, trace: tracing.Span):
+    async def _agent_steps(self, request: ChatRequest, trace: tracing.Span, *, stream: bool = True):
         """
         The agent loop. The model sees the page data and the tools; each round
         it either answers or asks for tools, which run here (in parallel) and
@@ -311,14 +312,21 @@ class IntelligenceService:
             if last_round:
                 messages.append({"role": "user", "content": "Answer now using the results you have; no more tools."})
             streamed = False
-            async for event in self.chain.stream_with_tools(
-                messages, None if last_round else TOOLS, self.settings.max_output_tokens, start=start, trace=trace,
-            ):
-                if event[0] == "text":
-                    streamed = True
-                    yield event
-                else:
-                    _, message, provider, start = event
+            offered = None if last_round else TOOLS
+            if stream:
+                async with aclosing(self.chain.stream_with_tools(
+                    messages, offered, self.settings.max_output_tokens, start=start, trace=trace,
+                )) as turn_events:
+                    async for event in turn_events:
+                        if event[0] == "text":
+                            streamed = True
+                            yield event
+                        else:
+                            _, message, provider, start = event
+            else:
+                message, provider, start = await self.chain.complete_with_tools(
+                    messages, offered, self.settings.max_output_tokens, start=start, trace=trace,
+                )
             calls = [] if last_round else list(message.tool_calls or [])
             if calls and streamed:
                 yield ("reset",)  # it "thought out loud" before calling a tool
@@ -342,12 +350,13 @@ class IntelligenceService:
             text, evidence, model = hit
             return ChatResponse(answer=text, evidence=[Evidence(**e) for e in evidence], model=model)
         try:
-            async for event in self.run_agent(request):
-                if event[0] == "answer":
-                    _, text, provider, evidence = event
-                    self._remember(request, text, evidence, provider.label)
-                    return ChatResponse(answer=text, evidence=[Evidence(**e) for e in evidence], model=provider.label)
-        except AllProvidersFailed:
+            async with aclosing(self.run_agent(request, stream=False)) as events:
+                async for event in events:
+                    if event[0] == "answer":
+                        _, text, provider, evidence = event
+                        self._remember(request, text, evidence, provider.label)
+                        return ChatResponse(answer=text, evidence=[Evidence(**e) for e in evidence], model=provider.label)
+        except (AllProvidersFailed, OpenAIError):
             pass
         stale = self._cached(request, CACHE_STALE_SECONDS)
         if stale:
@@ -366,21 +375,22 @@ class IntelligenceService:
         error = None
         sent = False
         try:
-            async for event in self.run_agent(request):
-                if event[0] == "tool":
-                    yield f"data: {json.dumps({'type': 'status', 'text': event[1] + '…'})}\n\n"
-                elif event[0] == "text":
-                    sent = True
-                    yield f"data: {json.dumps({'type': 'delta', 'text': event[1]})}\n\n"
-                elif event[0] == "reset":
-                    sent = False
-                    yield f"data: {json.dumps({'type': 'reset'})}\n\n"
-                elif event[0] == "answer":
-                    _, text, provider, evidence = event
-                    if not sent:  # nothing streamed (shouldn't happen, but never lose an answer)
-                        yield f"data: {json.dumps({'type': 'delta', 'text': text})}\n\n"
-                    self._remember(request, text, evidence, provider.label)
-                    yield f"data: {json.dumps({'type': 'done', 'evidence': evidence, 'model': provider.label})}\n\n"
+            async with aclosing(self.run_agent(request, stream=True)) as events:
+                async for event in events:
+                    if event[0] == "tool":
+                        yield f"data: {json.dumps({'type': 'status', 'text': event[1] + '…'})}\n\n"
+                    elif event[0] == "text":
+                        sent = True
+                        yield f"data: {json.dumps({'type': 'delta', 'text': event[1]})}\n\n"
+                    elif event[0] == "reset":
+                        sent = False
+                        yield f"data: {json.dumps({'type': 'reset'})}\n\n"
+                    elif event[0] == "answer":
+                        _, text, provider, evidence = event
+                        if not sent:  # nothing streamed (shouldn't happen, but never lose an answer)
+                            yield f"data: {json.dumps({'type': 'delta', 'text': text})}\n\n"
+                        self._remember(request, text, evidence, provider.label)
+                        yield f"data: {json.dumps({'type': 'done', 'evidence': evidence, 'model': provider.label})}\n\n"
         except HTTPException as exc:  # not configured, or the dashboard is down
             error = exc.detail
         except AllProvidersFailed:
@@ -392,8 +402,11 @@ class IntelligenceService:
                 return
             yield f"data: {json.dumps({'type': 'error', 'message': ALL_BUSY, 'retry_after': RETRY_AFTER_SECONDS})}\n\n"
             return
-        except OpenAIError:
+        except (OpenAIError, json.JSONDecodeError):
             logger.exception("AI provider failed mid-answer")
+            error = MID_ANSWER_FAILURE
+        except Exception:
+            logger.exception("Unexpected error while streaming answer")
             error = MID_ANSWER_FAILURE
         if error:
             yield f"data: {json.dumps({'type': 'error', 'message': error})}\n\n"

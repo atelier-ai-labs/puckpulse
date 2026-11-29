@@ -77,8 +77,10 @@ def test_briefs_that_pass_are_stored_and_the_rest_keep_the_earlier_one(monkeypat
     assert pb.run(conn, "2026-10-28", get, post) == (1, 1)
 
     assert [a[0] for a in asked] == ["https://intel.test/briefs/write"] * 2
-    assert asked[0][1] == {"game_id": 2026020199, "away": "PHI", "home": "WSH", "date": "2026-10-28"}
-    assert asked[0][2] == {"X-Digest-Token": "s3cret"}
+    asked_by_id = {a[1]["game_id"]: a for a in asked}
+    assert set(asked_by_id) == {2026020199, 2026020200}
+    assert asked_by_id[2026020199][1] == {"game_id": 2026020199, "away": "PHI", "home": "WSH", "date": "2026-10-28"}
+    assert asked_by_id[2026020199][2] == {"X-Digest-Token": "s3cret"}
     game_id, day, text, model, tools = conn.saved()[0]
     assert (game_id, day, text, model, json.loads(tools)) == (2026020199, "2026-10-28", "- WSH is -230.", "Google Gemini",
                                                                ["get_bets({})"])
@@ -90,14 +92,44 @@ def test_an_unreachable_service_skips_the_game_and_keeps_going(monkeypatch):
     calls = []
 
     def post(url, json, headers, timeout):
+        assert timeout <= 45
         calls.append(json["game_id"])
-        if len(calls) == 1:
+        if json["game_id"] == 2026020199:
             raise requests.ConnectionError("cold start")
         return Response({"text": "- EDM is -210.", "model": "Groq", "problems": [], "tools": []})
 
     conn = FakeConn()
     assert pb.run(conn, "2026-10-28", get, post) == (1, 1)
-    assert calls == [2026020199, 2026020200] and conn.saved()[0][0] == 2026020200
+    assert set(calls) == {2026020199, 2026020200} and conn.saved()[0][0] == 2026020200
+
+
+def test_brief_requests_run_concurrently_and_isolate_unexpected_errors():
+    import threading
+
+    active = 0
+    max_active = 0
+    lock = threading.Lock()
+    barrier = threading.Barrier(2, timeout=2)
+
+    def post(url, json, headers, timeout):
+        nonlocal active, max_active
+        with lock:
+            active += 1
+            max_active = max(max_active, active)
+        try:
+            barrier.wait()
+            if json["game_id"] == 2026020199:
+                raise RuntimeError("unexpected parser crash")
+            return Response({"text": "- EDM is -210.", "model": "Groq", "problems": [], "tools": []})
+        finally:
+            with lock:
+                active -= 1
+
+    conn = FakeConn()
+    assert pb.run(conn, "2026-10-28", get, post) == (1, 1)
+    assert max_active == 2
+    assert [row[0] for row in conn.saved()] == [2026020200]
+    assert pb.TIMEOUT <= 45
 
 
 def test_without_the_service_settings_nothing_runs(monkeypatch):

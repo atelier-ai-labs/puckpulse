@@ -29,6 +29,15 @@ describe("sitemap", () => {
     expect(config.routes).toContainEqual({ route: "/t/*", rewrite: "/api/share" });
   });
 
+  it("CSP img-src allows OG card images from the API origin", () => {
+    const config = JSON.parse(read("../../public/staticwebapp.config.json"));
+    const csp = config.globalHeaders["Content-Security-Policy"];
+    const imgSrc = csp.split(";").map((d) => d.trim()).find((d) => d.startsWith("img-src "));
+    expect(imgSrc).toContain("https://nhl-dashboard-api.bravecoast-a5240643.westus2.azurecontainerapps.io");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+  });
+
   it("the share function knows the same 32 teams", async () => {
     const { TEAMS: shareTeams } = await import("../../api/share/index.js");
     expect([...shareTeams].sort()).toEqual(Object.keys(TEAMS).sort());

@@ -156,16 +156,51 @@ class TestRenewEndpoint:
         return client.post("/push/subscriptions/renew", json=body)
 
     def test_moves_the_subscription_keeping_its_settings(self, client, db_router):
+        db_router.when("select 1 from push_subscriptions", {"?column?": 1})
         db_router.when("delete from push_subscriptions", None)
         db_router.when("update push_subscriptions set endpoint", {"endpoint": self.NEW})
         assert self._renew(client).status_code == 204
         update = next(p for q, p in db_router.calls if "UPDATE push_subscriptions" in q)
         assert update == (self.NEW, P256DH, AUTH, FCM)  # only the endpoint and keys change
 
-    def test_unknown_old_subscription_is_404(self, client, db_router):
-        db_router.when("delete from push_subscriptions", None)
-        db_router.when("update push_subscriptions set endpoint", None)
+    def test_unknown_old_subscription_is_404_and_never_deletes_new_endpoint(self, client, db_router):
+        db_router.when("select 1 from push_subscriptions", None)
         assert self._renew(client).status_code == 404
+        assert not any("DELETE" in q for q, _ in db_router.calls)
+        assert not any("UPDATE" in q for q, _ in db_router.calls)
+
+    def test_renew_disables_autocommit_for_atomic_transaction(self, client, db_router, monkeypatch):
+        import api
+        from tests.conftest import FakeConnection
+
+        events = []
+
+        class TrackedConn(FakeConnection):
+            def __init__(self, router):
+                super().__init__(router)
+                self._autocommit = True
+
+            @property
+            def autocommit(self):
+                return self._autocommit
+
+            @autocommit.setter
+            def autocommit(self, value):
+                self._autocommit = value
+                events.append(("autocommit", value))
+
+            def commit(self):
+                events.append(("commit", self._autocommit))
+
+            def rollback(self):
+                events.append(("rollback", self._autocommit))
+
+        monkeypatch.setattr(api, "get_connection", lambda: TrackedConn(db_router))
+        db_router.when("select 1 from push_subscriptions", {"?column?": 1})
+        db_router.when("delete from push_subscriptions", None)
+        db_router.when("update push_subscriptions set endpoint", {"endpoint": self.NEW})
+        assert self._renew(client).status_code == 204
+        assert events == [("autocommit", False), ("commit", False), ("autocommit", True)]
 
     def test_new_endpoint_must_be_a_push_service(self, client, db_router):
         assert self._renew(client, endpoint="https://attacker.example/hook").status_code == 400

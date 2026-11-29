@@ -179,3 +179,63 @@ def test_the_push_carries_the_explanation(monkeypatch):
     dc.alert(Cursor({}), TODAY, FAILED, None)
     assert sent[0]["body"] == EXPLAINED
     assert sent[1]["body"] == "Last night: 5-on-5 shift data: missing FLA @ WPG (2)"
+
+
+def test_main_sends_alert_before_ai_explain_and_caps_timeout(monkeypatch):
+    from datetime import datetime, timezone
+
+    order = []
+    timeouts = []
+
+    class MainConn:
+        def __init__(self):
+            self.cur = healthy(**{"MAX(": [{"latest": date(2026, 10, 28)}]})
+            self.commits = 0
+            self.closed = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def cursor(self, **kwargs):
+            cur = self.cur
+
+            class _Ctx:
+                def __enter__(self_):
+                    return cur
+
+                def __exit__(self_, *exc):
+                    return False
+
+            return _Ctx()
+
+        def commit(self):
+            self.commits += 1
+            order.append("commit")
+
+        def close(self):
+            self.closed = True
+
+    conn = MainConn()
+    monkeypatch.setattr(dc, "DATABASE_URL", "postgres://unused")
+    monkeypatch.setattr(dc, "INTELLIGENCE_URL", "https://intel.test")
+    monkeypatch.setattr(dc, "DIGEST_TOKEN", "s3cret")
+    monkeypatch.setattr(dc.psycopg2, "connect", lambda url: conn)
+    monkeypatch.setattr(dc, "alert", lambda cur, today, results: order.append("alert") or 1)
+
+    def fake_post(url, json, headers, timeout):
+        order.append("explain")
+        timeouts.append(timeout)
+        raise RuntimeError("hung intelligence")
+
+    try:
+        dc.main(now=datetime(2026, 10, 29, 13, 30, tzinfo=timezone.utc), get=get, post=fake_post)
+    except RuntimeError:
+        pass
+
+    assert order[:2] == ["alert", "commit"]
+    assert "explain" in order and order.index("alert") < order.index("explain")
+    assert timeouts == [dc.EXPLAIN_TIMEOUT] and dc.EXPLAIN_TIMEOUT <= 45
+    assert conn.closed is True

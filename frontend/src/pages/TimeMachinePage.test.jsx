@@ -16,6 +16,7 @@ const RESULT = {
 
 function renderAt(search, result = RESULT) {
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => ({
+    ok: true,
     json: async () => (String(url).endsWith("/era/scoring") ? ERA : result),
   }));
   render(
@@ -49,7 +50,7 @@ describe("TimeMachinePage", () => {
     const fetch = renderAt("?player=8447400");
     await screen.findByText("~171", {}, { timeout: 3000 });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: /play it in/i }), "19851986");
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/players\/8447400\/time-machine\?target=19851986$/));
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/players\/8447400\/time-machine\?target=19851986$/), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(within(screen.getByRole("combobox", { name: /play it in/i })).getByRole("option", { name: /today \(2025-26\)/i }))
       .toBeInTheDocument();
   });

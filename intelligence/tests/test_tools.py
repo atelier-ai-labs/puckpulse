@@ -618,3 +618,79 @@ class TestInjuryReturnTool:
         result = await self.call({"player": "Jarvis", "return_date": "2026-12-15"}, seen=seen)
         assert any("back=2026-12-15" in s for s in seen) and result["return_date_basis"] == "the date asked about"
         assert "return_date must be" in (await self.call({"player": "Jarvis", "return_date": "december"}))["error"]
+
+
+@pytest.mark.asyncio
+class TestToolRunnerGuards:
+    async def test_non_dict_json_arguments_return_error(self):
+        async with dashboard() as client:
+            runner = ToolRunner(DashboardClient("https://dashboard.test", client))
+            for raw in ("[1]", "123", "null", '"PIT"'):
+                result = json.loads(await runner.run("get_team", raw))
+                assert result == {"error": "Tool arguments must be a JSON object."}
+
+    async def test_unexpected_exception_in_handler_returns_error(self):
+        async with dashboard() as client:
+            runner = ToolRunner(DashboardClient("https://dashboard.test", client))
+
+            async def broken():
+                raise KeyError("missing_field")
+
+            runner._tool_broken = broken
+            result = json.loads(await runner.run("broken", "{}"))
+            assert result == {"error": "Tool 'broken' failed unexpectedly."}
+
+    async def test_none_fields_and_non_dict_4xx_bodies_do_not_crash(self):
+        inj_status = [400]
+
+        def handler(request):
+            path = request.url.path
+            if path == "/standings/latest":
+                return httpx.Response(200, json=[{"team_abbrev": None, "team_name": None, "common_name": None}, *STANDINGS])
+            if path == "/news":
+                return httpx.Response(200, json={"headlines": [{"title": "Deal", "source": "NHL", "published": None}, "bad"]})
+            if path == "/transactions":
+                return httpx.Response(200, json={"transactions": []})
+            if path == "/bets":
+                return httpx.Response(200, json={"games": {"1": {
+                    "away": "CBJ", "home": "PIT",
+                    "moneyline": {"away": {"price": 120, "fair": 115, "ours": 0.45}, "home": {"price": -140, "fair": -130, "ours": 0.55}},
+                    "puck_line": {"home": None}, "total": {"over": None},
+                }}})
+            if path == "/games/date/2026-10-21":
+                return httpx.Response(200, json={"games": [{"id": 1, "gameState": "FUT"}]})
+            if path == "/players/leaders":
+                return httpx.Response(200, json=[{"player_id": 8482093, "first_name": "Seth", "last_name": "Jarvis", "team_abbrev": "CAR"}])
+            if path == "/injuries":
+                return httpx.Response(200, json={"teams": {}})
+            if path == "/fantasy":
+                return httpx.Response(200, json={"updates": [{"player": "Seth Jarvis", "title": "Update", "published": None}]})
+            if path == "/season-sim/roster-change":
+                return httpx.Response(400, json=["not a dict"])
+            if path == "/season-sim/injury":
+                if inj_status[0] == 400:
+                    return httpx.Response(400, json=["not a dict"])
+                return httpx.Response(200, json={
+                    "player": "Seth Jarvis", "team": "CAR", "value_goals_per_game": 0.18,
+                    "scenarios": {"healthy_now": {"playoff_pct": 0.9, "avg_points": 100.0},
+                                  "out_for_season": {"playoff_pct": 0.85, "avg_points": 95.0}},
+                })
+            return httpx.Response(200, json={})
+
+        async with httpx.AsyncClient(base_url="https://dashboard.test", transport=httpx.MockTransport(handler)) as client:
+            runner = ToolRunner(DashboardClient("https://dashboard.test", client))
+            news = json.loads(await runner.run("get_news", '{"team":"PIT"}'))
+            assert news["headlines"] == [{"title": "Deal", "source": "NHL"}]
+
+            bets = json.loads(await runner.run("get_bets", '{"team":"PIT","date":"2026-10-21"}'))
+            assert bets["games"][0]["game"] == "CBJ @ PIT" and "puck_line" not in bets["games"][0]
+
+            trade_err = json.loads(await runner.run("simulate_roster_change", '{"player":"Seth Jarvis"}'))
+            assert trade_err == {"error": "That move can't be simulated."}
+
+            inj_err = json.loads(await runner.run("simulate_injury_return", '{"player":"Seth Jarvis"}'))
+            assert inj_err == {"error": "That player can't be simulated."}
+
+            inj_status[0] = 200
+            inj_ok = json.loads(await runner.run("simulate_injury_return", '{"player":"Seth Jarvis"}'))
+            assert inj_ok["latest_update"] == {"update": "Update", "detail": None, "published": ""}

@@ -22,6 +22,7 @@ AI_PROVIDERS as name:model (e.g. "gemini,gemini:gemini-2.5-flash-lite,groq").
 
 import asyncio
 import copy
+import json
 import logging
 import os
 from dataclasses import dataclass
@@ -242,7 +243,7 @@ class ProviderChain:
                     generation.end(usage_details=details, level="WARNING", status_message="empty turn")
                     logger.warning("%s returned an empty turn; trying the next provider", provider.name)
                     break
-                except OpenAIError as exc:
+                except (OpenAIError, json.JSONDecodeError) as exc:
                     generation.fail(self._why(exc) + (" mid-answer" if emitted else ""))
                     if emitted:
                         raise

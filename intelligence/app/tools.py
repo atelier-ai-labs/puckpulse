@@ -183,6 +183,8 @@ class ToolRunner:
         """Run one tool call; always returns JSON text for the model (errors included)."""
         try:
             args = json.loads(arguments or "{}") if isinstance(arguments, str) else dict(arguments or {})
+            if not isinstance(args, dict):
+                raise ToolError("Tool arguments must be a JSON object.")
             handler = getattr(self, f"_tool_{name}", None)
             if handler is None:
                 raise ToolError(f"Unknown tool '{name}'.")
@@ -198,6 +200,9 @@ class ToolRunner:
             result = {"error": str(exc)}
         except DashboardUnavailable:
             result = {"error": "The dashboard data is temporarily unavailable."}
+        except Exception:
+            logger.exception("Unexpected error running tool %s", name)
+            result = {"error": f"Tool '{name}' failed unexpectedly."}
         text = json.dumps(result, default=str, separators=(",", ":"))
         if len(text) > MAX_RESULT_CHARS:
             logger.warning("Tool %s returned %d chars; truncating", name, len(text))
@@ -213,7 +218,11 @@ class ToolRunner:
         """Accept 'PIT', 'pit', 'Penguins', or 'Pittsburgh Penguins'."""
         value = (team or "").strip().lower()
         for row in await self._standings():
-            names = {row.get("team_abbrev", "").lower(), (row.get("team_name") or "").lower(), (row.get("common_name") or "").lower()}
+            names = {
+                (row.get("team_abbrev") or "").lower(),
+                (row.get("team_name") or "").lower(),
+                (row.get("common_name") or "").lower(),
+            }
             if value in names or (len(value) > 3 and value in (row.get("team_name") or "").lower()):
                 return row["team_abbrev"]
         raise ToolError(f"Unknown team '{team}'. Use a 3-letter abbreviation like PIT.")
@@ -469,10 +478,10 @@ class ToolRunner:
         try:
             result = await self.dashboard._get("/season-sim/roster-change?" + "&".join(f"move={m}" for m in moves))
         except DashboardUnavailable as exc:
-            cause = exc.__cause__
-            if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code < 500:
+            detail = _http_error_detail(exc, "That move can't be simulated.")
+            if detail is not None:
                 # The API's reason: a goalie, same team, or values not computed yet.
-                raise ToolError(cause.response.json().get("detail", "That move can't be simulated.")) from exc
+                raise ToolError(detail) from exc
             raise
         return {
             **_odds_as_percent(result),
@@ -508,9 +517,9 @@ class ToolRunner:
         try:
             result = await self.dashboard._get(query)
         except DashboardUnavailable as exc:
-            cause = exc.__cause__
-            if isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code < 500:
-                raise ToolError(cause.response.json().get("detail", "That player can't be simulated.")) from exc
+            detail = _http_error_detail(exc, "That player can't be simulated.")
+            if detail is not None:
+                raise ToolError(detail) from exc
             raise
         pct = {k: round(v["playoff_pct"] * 100, 1) for k, v in result["scenarios"].items()}
         pts = {k: v["avg_points"] for k, v in result["scenarios"].items()}
@@ -518,8 +527,8 @@ class ToolRunner:
         with_him_pts = pts.get("back_on_return_date", pts["healthy_now"])
         return compact._clean({
             "player": result["player"], "team": result["team"], "return_date": back, "return_date_basis": basis,
-            "injury_report": injury, "latest_update": {"update": latest["title"], "detail": latest.get("summary"),
-                                                       "published": latest["published"][:16]} if latest else None,
+            "injury_report": injury, "latest_update": {"update": latest.get("title"), "detail": latest.get("summary"),
+                                                       "published": (latest.get("published") or "")[:16]} if latest else None,
             "team_games_missed_before_return": result.get("team_games_missed_before_return"),
             "playoff_odds_pct": pct,
             "worth_to_team_pct_points": round(with_him - pct["out_for_season"], 1),
@@ -558,8 +567,10 @@ class ToolRunner:
             self._get(f"/news{query}{'&' if query else '?'}limit=8"), self._get(f"/transactions{query}{'&' if query else '?'}limit=10"))
         return compact._clean({
             "team": abbrev,
-            "headlines": [compact._clean({"title": h["title"], "source": h["source"], "published": h["published"][:16],
-                                          "summary": h.get("summary")}) for h in headlines.get("headlines", [])],
+            "headlines": [compact._clean({"title": h.get("title"), "source": h.get("source"),
+                                          "published": (h.get("published") or "")[:16],
+                                          "summary": h.get("summary")})
+                          for h in headlines.get("headlines", []) if isinstance(h, dict)],
             "transactions": moves.get("transactions", []),
         })
 
@@ -623,6 +634,10 @@ class ToolRunner:
             if not abbrev and not open_:
                 started.append(f"{b.get('away')} @ {b.get('home')}")  # the slate is about what's still bettable
                 continue
+            puck_line = b.get("puck_line") or {}
+            puck_home = puck_line.get("home") or {}
+            total = b.get("total") or {}
+            total_over = total.get("over") or {}
             out.append(compact._clean({
                 "game": f"{b.get('away')} @ {b.get('home')}", "start": _eastern_time(g.get("startTimeUTC")),
                 "state": "not started" if open_ else f"{g.get('gameState')} (these were the last lines before puck drop)",
@@ -631,10 +646,10 @@ class ToolRunner:
                 # One team's game gets its goalies; the whole slate leaves them to get_lineup (size).
                 "goalies": {side: _starter(b, side) for side in ("away", "home")} if abbrev else None,
                 "moneyline": {b.get(side): _side(b["moneyline"].get(side)) for side in ("away", "home")} if b.get("moneyline") else None,
-                "puck_line": {f"{b.get(side)} {_spread(b['puck_line'], side)}": _side(b["puck_line"].get(side), book=False)
-                              for side in ("away", "home")} if (abbrev and (b.get("puck_line") or {}).get("home", {}).get("price") is not None) else None,
-                "total": {f"{k} {b['total'].get('line')}": _side(b["total"].get(k), book=False) for k in ("over", "under")}
-                         if (abbrev and (b.get("total") or {}).get("over", {}).get("price") is not None) else None,
+                "puck_line": {f"{b.get(side)} {_spread(puck_line, side)}": _side(puck_line.get(side), book=False)
+                              for side in ("away", "home")} if (abbrev and puck_home.get("price") is not None) else None,
+                "total": {f"{k} {total.get('line')}": _side(total.get(k), book=False) for k in ("over", "under")}
+                         if (abbrev and total_over.get("price") is not None) else None,
             }))
         if abbrev and not out:
             raise ToolError(f"{abbrev} has no game on {day}.")
@@ -719,6 +734,20 @@ class ToolRunner:
                 "note": "No entry means the team isn't in the lottery picture." + DRAFT_NOTE.format(year=mock.get("year"))})
         return compact._clean({"projected_top": projected[:8], "if_season_ended_today_top": today[:8],
                                "mock_draft_first_10": picks[:10], "note": DRAFT_NOTE.format(year=mock.get("year")).strip()})
+
+
+def _http_error_detail(exc: DashboardUnavailable, fallback: str) -> str | None:
+    """Extract a 4xx JSON error `detail` from a DashboardUnavailable wrapper, or None for 5xx/network errors."""
+    cause = exc.__cause__
+    if not (isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code < 500):
+        return None
+    try:
+        body = cause.response.json()
+    except ValueError:
+        return fallback
+    if isinstance(body, dict) and body.get("detail"):
+        return str(body["detail"])
+    return fallback
 
 
 NEGLIGIBLE = 0.03  # goals/game; matches the app's "little effect"
