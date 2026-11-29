@@ -13,9 +13,10 @@ import FavoriteStar from "./FavoriteStar.jsx";
 const scoresUrl = (date) => `${API_BASE}/games/date/${date || todayISO()}`;
 const gamesIn = (response) => (Array.isArray(response?.games) ? response.games : undefined);
 
-function networks(game) {
+// max: how many national networks fit (a live card's clock leaves room for one).
+function networks(game, max = 2) {
   const names = (game.tvBroadcasts || []).filter((b) => b.market === "N").map((b) => b.network);
-  return [...new Set(names)].slice(0, 2).join(", ");
+  return [...new Set(names)].slice(0, max).join(", ");
 }
 
 // chance: PuckPulse's pregame chance for this team (upcoming games only).
@@ -38,7 +39,8 @@ function GameCard({ game, onOpen, mine, inputs }) {
   const home = game.homeTeam;
   const decided = p === "final" && away?.score != null && home?.score != null && away.score !== home.score;
   const awayWon = decided && away.score > home.score;
-  const tv = p === "upcoming" ? networks(game) : "";
+  // National TV stays up once the puck drops, so you can find the game you want to watch (not on finals).
+  const tv = p === "final" ? "" : networks(game, p === "live" ? 1 : 2);
   const recap = p === "final" ? nhlVideoUrl(game.threeMinRecap) : null;
   const chance = p === "upcoming" ? pregameChance(inputs, game.gameDate, home?.abbrev, away?.abbrev) : null;
   const odds = chance ? `, PuckPulse: ${away?.abbrev} ${Math.round((1 - chance.home) * 100)}%, ${home?.abbrev} ${Math.round(chance.home * 100)}%` : "";
