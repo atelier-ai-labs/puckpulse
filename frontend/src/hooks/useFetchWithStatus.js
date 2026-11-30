@@ -43,12 +43,22 @@ export function useFetchWithStatus(url, { initialData = null, transform, onSucce
     let cancelled = false;
     const { initialData: fallback, transform: mapRaw, onSuccess: notify } = callbacks.current;
     fetch(url, { signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
+      .then(async (res) => {
+        if (res.ok) return { raw: await res.json() };
+        // A 4xx that says why (e.g. the time machine's { detail }) is shown as the answer, but never saved:
+        // a remembered error would stick for 48 hours. Anything else is a failure.
+        if (res.status >= 400 && res.status < 500) {
+          const body = await res.json().catch(() => null);
+          if (body && typeof body === "object" && body.detail) return { refusal: body };
+        }
+        throw new Error(`HTTP ${res.status}`);
       })
-      .then((raw) => {
+      .then(({ raw, refusal }) => {
         if (cancelled) return;
+        if (refusal) {
+          setState({ url, data: refusal, status: "ready" });
+          return;
+        }
         const value = mapRaw ? mapRaw(raw) : raw;
         rememberResponse(url, value);
         setState({ url, data: value, status: "ready" });

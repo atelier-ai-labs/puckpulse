@@ -13,7 +13,6 @@ About 2 x 16 briefs on a busy day, well under the service's 60/hour limit.
 import json
 import logging
 import os
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -32,7 +31,6 @@ DIGEST_TOKEN = os.getenv("DIGEST_TOKEN", "")  # the same job token the morning d
 SCORE_URL = "https://api-web.nhle.com/v1/score/{date}"
 NOT_STARTED = ("FUT", "PRE")
 TIMEOUT = 45  # cap below the notifier function's host timeout
-MAX_WORKERS = 4
 
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS game_briefs (
@@ -90,28 +88,23 @@ def run(conn, day: str | None = None, get=requests.get, post=requests.post) -> t
     with conn.cursor() as cur:
         cur.execute(TABLE_SQL)
     conn.commit()
-    if not games:
-        return 0, 0
     written = skipped = 0
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = {pool.submit(write, game, post): game for game in games}
-        for future in as_completed(futures):
-            game = futures[future]
-            try:
-                brief = future.result()
-            except Exception as exc:
-                logger.warning(f"Game {game['game_id']}: brief failed ({exc})")
-                skipped += 1
-                continue
-            if not brief or not brief.get("text"):
-                if brief:
-                    logger.info(f"Game {game['game_id']}: no brief passed the checks ({'; '.join(brief.get('problems') or [])})")
-                skipped += 1
-                continue
-            with conn.cursor() as cur:
-                save(cur, game, brief)
-            conn.commit()  # one game at a time: a later failure keeps the briefs already written
-            written += 1
+    for game in games:  # one at a time: each brief makes several AI calls, and the free tiers cap calls per minute
+        try:
+            brief = write(game, post)
+        except Exception as exc:
+            logger.warning(f"Game {game['game_id']}: brief failed ({exc})")
+            skipped += 1
+            continue
+        if not brief or not brief.get("text"):
+            if brief:
+                logger.info(f"Game {game['game_id']}: no brief passed the checks ({'; '.join(brief.get('problems') or [])})")
+            skipped += 1
+            continue
+        with conn.cursor() as cur:
+            save(cur, game, brief)
+        conn.commit()  # one game at a time: a later failure keeps the briefs already written
+        written += 1
     return written, skipped
 
 

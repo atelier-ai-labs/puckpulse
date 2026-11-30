@@ -228,17 +228,14 @@ def main(now=None, get=requests.get, post=requests.post) -> list[Result]:
                 results = run_checks(cur, today, get)
                 save(cur, today, results)
                 failed = [r for r in results if not r.ok]
-                past = history(cur, today) if failed else []
-            with conn.cursor() as cur:  # the push helpers read plain tuple rows
-                # Push the failure alert before calling AI explain() so a slow/hung
-                # intelligence service cannot prevent delivery before host timeout.
-                sent = alert(cur, today, results)
-            conn.commit()
-            if failed:
-                explanation = explain(today, failed, past, post)
+                # explain() gives up after EXPLAIN_TIMEOUT, well inside the host's timeout, so the push below
+                # still goes out (with the raw failures) when the investigator is slow or down.
+                explanation = explain(today, failed, history(cur, today), post) if failed else None
                 if explanation:
-                    with conn.cursor() as cur:
-                        cur.execute("UPDATE data_checks SET explanation = %s WHERE run_date = %s", (explanation, today))
+                    cur.execute("UPDATE data_checks SET explanation = %s WHERE run_date = %s", (explanation, today))
+            conn.commit()
+            with conn.cursor() as cur:  # the push helpers read plain tuple rows
+                sent = alert(cur, today, results, explanation)
     finally:
         if hasattr(conn, "close"):
             conn.close()

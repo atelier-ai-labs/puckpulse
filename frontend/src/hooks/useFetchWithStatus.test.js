@@ -63,6 +63,17 @@ describe("useFetchWithStatus", () => {
     expect(window.localStorage.getItem(`puckpulse:response:v1:${url}`)).toBeNull();
   });
 
+  it("shows a 4xx's reason (like the time machine's { detail }) without saving it", async () => {
+    const url = "http://api.test/players/8471214/time-machine";
+    mockFetchOnce({ detail: "Goalies can't take the time machine." }, { ok: false, status: 400 });
+
+    const { result } = renderHook(() => useFetchWithStatus(url));
+
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.data).toEqual({ detail: "Goalies can't take the time machine." });
+    expect(cachedResponse(url)).toBeUndefined();
+  });
+
   it("keeps showing a saved copy when an HTTP error response arrives", async () => {
     const url = "http://api.test/standings/latest";
     rememberResponse(url, [{ team_abbrev: "PIT" }]);
