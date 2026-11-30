@@ -90,6 +90,7 @@ def test_an_unreachable_service_skips_the_game_and_keeps_going(monkeypatch):
     calls = []
 
     def post(url, json, headers, timeout):
+        assert timeout <= 45
         calls.append(json["game_id"])
         if len(calls) == 1:
             raise requests.ConnectionError("cold start")
@@ -98,6 +99,27 @@ def test_an_unreachable_service_skips_the_game_and_keeps_going(monkeypatch):
     conn = FakeConn()
     assert pb.run(conn, "2026-10-28", get, post) == (1, 1)
     assert calls == [2026020199, 2026020200] and conn.saved()[0][0] == 2026020200
+
+
+def test_briefs_run_one_at_a_time_and_an_unexpected_error_skips_only_that_game():
+    active = max_active = 0
+
+    def post(url, json, headers, timeout):
+        nonlocal active, max_active
+        active += 1
+        max_active = max(max_active, active)
+        try:
+            if json["game_id"] == 2026020199:
+                raise RuntimeError("unexpected parser crash")
+            return Response({"text": "- EDM is -210.", "model": "Groq", "problems": [], "tools": []})
+        finally:
+            active -= 1
+
+    conn = FakeConn()
+    assert pb.run(conn, "2026-10-28", get, post) == (1, 1)
+    assert max_active == 1
+    assert [row[0] for row in conn.saved()] == [2026020200]
+    assert pb.TIMEOUT <= 45
 
 
 def test_without_the_service_settings_nothing_runs(monkeypatch):

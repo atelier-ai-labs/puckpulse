@@ -46,6 +46,7 @@ const WHY = {
 function mockApi(current = CURRENT, why = WHY) {
   return vi.spyOn(globalThis, "fetch").mockImplementation((url) =>
     Promise.resolve({
+      ok: true,
       json: async () => (url.includes("/why") ? why : url.includes("season_id=20252026") ? LAST_SEASON : current),
     })
   );
@@ -172,7 +173,7 @@ describe("PlayoffsPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: /see last season's race/i }));
 
     expect(await screen.findByRole("img", { name: /playoff odds from nov 1 to dec 1/i })).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/playoff-odds/history?season_id=20252026"));
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/playoff-odds/history?season_id=20252026"), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(screen.getByRole("button", { name: "25-26" })).toHaveAttribute("aria-pressed", "true");
   });
 

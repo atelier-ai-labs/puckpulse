@@ -114,3 +114,28 @@ async def test_text_before_a_tool_call_is_reset_in_the_stream():
     types = [e["type"] for e in events]
     assert types[:3] == ["delta", "reset", "status"]
     assert events[-2] == {"type": "delta", "text": "Crosby leads."} and types[-1] == "done"
+
+
+@pytest.mark.asyncio
+async def test_corrupt_json_chunk_before_text_falls_back_to_next_provider():
+    async def broken_json_stream():
+        raise json.JSONDecodeError("Unterminated string", "{", 1)
+        yield  # pragma: no cover
+
+    async def gemini_create(**kwargs):
+        return broken_json_stream()
+
+    async def groq_create(**kwargs):
+        async def gen():
+            yield SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content="Recovered.", tool_calls=None))])
+        return gen()
+
+    clients = {
+        "gemini": SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=gemini_create))),
+        "groq": SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=groq_create))),
+    }
+    chain = ProviderChain([GEMINI, GROQ], client_factory=lambda p: clients[p.name])
+    events = await collect(chain.stream_with_tools([], None, 100))
+
+    assert events[0] == ("text", "Recovered.")
+    assert events[-1][0] == "done" and events[-1][2] is GROQ and events[-1][3] == 1

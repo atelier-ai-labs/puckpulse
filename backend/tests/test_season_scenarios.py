@@ -233,3 +233,25 @@ class TestInjuryEndpoint:
         assert client.get("/season-sim/injury?player=8479999").status_code == 404
         assert client.get("/season-sim/injury?player=8470001&back=soon").status_code == 422
         assert client.get("/season-sim/injury").status_code == 422
+
+
+def test_scenario_cache_is_thread_safe_under_concurrent_writes_and_evictions(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    import api
+
+    api._SCENARIO_CACHE.clear()
+    monkeypatch.setattr(api, "_SCENARIO_CACHE_SIZE", 16)
+
+    def worker(i):
+        key = ("2026-10-31", "concurrent", i % 32)
+        val = api._scenario_cache_get_or_set(key, lambda: {"id": i % 32})
+        assert val == {"id": i % 32}
+
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(worker, range(400)))
+        with api._SCENARIO_CACHE_LOCK:
+            assert len(api._SCENARIO_CACHE) <= 16
+    finally:
+        api._SCENARIO_CACHE.clear()
