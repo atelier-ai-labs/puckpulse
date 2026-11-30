@@ -19,8 +19,16 @@ def _env(name: str, legacy: str, default: str) -> str:
     return os.getenv(name) or os.getenv(legacy) or default
 
 
+DEFAULT_ALLOWED_ORIGINS = (
+    "https://puckpulse.io,"
+    "https://www.puckpulse.io,"
+    "https://ashy-sky-01e4eba1e.7.azurestaticapps.net,"
+    "http://localhost:5173"
+)
+
+
 def get_settings() -> Settings:
-    origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
+    origins = os.getenv("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS)
     return Settings(
         dashboard_api_url=os.getenv(
             "NHL_DASHBOARD_API_URL",

@@ -30,7 +30,7 @@ INTELLIGENCE_URL = (os.getenv("INTELLIGENCE_URL") or "").rstrip("/")
 DIGEST_TOKEN = os.getenv("DIGEST_TOKEN", "")  # the same job token the morning digest uses
 SCORE_URL = "https://api-web.nhle.com/v1/score/{date}"
 NOT_STARTED = ("FUT", "PRE")
-TIMEOUT = 120  # the service scales to zero, and the agent makes several tool calls
+TIMEOUT = 45  # cap below the notifier function's host timeout
 
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS game_briefs (
@@ -89,8 +89,13 @@ def run(conn, day: str | None = None, get=requests.get, post=requests.post) -> t
         cur.execute(TABLE_SQL)
     conn.commit()
     written = skipped = 0
-    for game in games:
-        brief = write(game, post)
+    for game in games:  # one at a time: each brief makes several AI calls, and the free tiers cap calls per minute
+        try:
+            brief = write(game, post)
+        except Exception as exc:
+            logger.warning(f"Game {game['game_id']}: brief failed ({exc})")
+            skipped += 1
+            continue
         if not brief or not brief.get("text"):
             if brief:
                 logger.info(f"Game {game['game_id']}: no brief passed the checks ({'; '.join(brief.get('problems') or [])})")
@@ -110,8 +115,13 @@ def main():
         logger.warning("INTELLIGENCE_URL/DIGEST_TOKEN not set; no briefs")
         return
     logging.getLogger("urllib3").setLevel(logging.WARNING)
-    with psycopg2.connect(DATABASE_URL) as conn:
-        written, skipped = run(conn)
+    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        with conn:
+            written, skipped = run(conn)
+    finally:
+        if hasattr(conn, "close"):
+            conn.close()
     logger.info(f"Pregame briefs: {written} written, {skipped} kept from earlier or missing")
 
 

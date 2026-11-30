@@ -3,6 +3,8 @@
 import json
 from datetime import date
 
+import requests
+
 import data_checks as dc
 
 TODAY = date(2026, 10, 29)
@@ -179,3 +181,85 @@ def test_the_push_carries_the_explanation(monkeypatch):
     dc.alert(Cursor({}), TODAY, FAILED, None)
     assert sent[0]["body"] == EXPLAINED
     assert sent[1]["body"] == "Last night: 5-on-5 shift data: missing FLA @ WPG (2)"
+
+
+class _MainConn:
+    """A psycopg2 connection for main(): one cursor, counts commits, records close()."""
+
+    def __init__(self, order):
+        self.cur = healthy(**{"MAX(": [{"latest": date(2026, 10, 28)}]})
+        self.order, self.closed = order, False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def cursor(self, **kwargs):
+        cur = self.cur
+
+        class _Ctx:
+            def __enter__(self_):
+                return cur
+
+            def __exit__(self_, *exc):
+                return False
+
+        return _Ctx()
+
+    def commit(self):
+        self.order.append("commit")
+
+    def close(self):
+        self.closed = True
+
+
+def _run_main(monkeypatch, post):
+    from datetime import datetime, timezone
+
+    order, pushed = [], []
+    conn = _MainConn(order)
+    monkeypatch.setattr(dc, "DATABASE_URL", "postgres://unused")
+    monkeypatch.setattr(dc, "INTELLIGENCE_URL", "https://intel.test")
+    monkeypatch.setattr(dc, "DIGEST_TOKEN", "s3cret")
+    monkeypatch.setattr(dc.psycopg2, "connect", lambda url: conn)
+
+    def alert(cur, today, results, explanation=None):
+        order.append("alert")
+        pushed.append(explanation)
+        return 1
+
+    monkeypatch.setattr(dc, "alert", alert)
+    dc.main(now=datetime(2026, 10, 29, 13, 30, tzinfo=timezone.utc), get=get, post=lambda *a, **k: (order.append("explain"), post(*a, **k))[1])
+    return order, pushed, conn
+
+
+def test_main_pushes_the_explanation_and_caps_the_wait(monkeypatch):
+    timeouts = []
+
+    class Explained:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"text": EXPLAINED}
+
+    def post(url, json, headers, timeout):
+        timeouts.append(timeout)
+        return Explained()
+
+    order, pushed, conn = _run_main(monkeypatch, post)
+    assert order.index("explain") < order.index("alert")
+    assert pushed == [EXPLAINED]
+    assert timeouts == [dc.EXPLAIN_TIMEOUT] and dc.EXPLAIN_TIMEOUT <= 45
+    assert conn.closed is True
+
+
+def test_a_hung_investigator_still_gets_the_plain_push_out(monkeypatch):
+    def post(url, json, headers, timeout):
+        raise requests.Timeout("intelligence asleep")
+
+    order, pushed, conn = _run_main(monkeypatch, post)
+    assert "alert" in order and pushed == [None]  # alert() falls back to the raw failures
+    assert conn.closed is True

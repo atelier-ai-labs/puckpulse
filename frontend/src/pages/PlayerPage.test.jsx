@@ -14,7 +14,7 @@ const player = {
 };
 
 function renderAt(path, { state } = {}) {
-  globalThis.fetch = vi.fn().mockResolvedValue({ json: () => Promise.resolve(player) });
+  globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(player) });
 
   const initialEntries = [{ pathname: path, state }];
 

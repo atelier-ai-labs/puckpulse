@@ -323,3 +323,71 @@ class TestAnswerCache:
             service, _ = await self.service_and_clock(client, rate_limited(), [])
             events = [json.loads(e[6:]) async for e in service.answer_stream(self.ask("How is he doing?"))]
             assert events[-1] == {"type": "error", "message": ALL_BUSY, "retry_after": 20}
+
+
+def test_default_allowed_origins_include_production_domains(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    origins = get_settings().allowed_origins
+    assert origins == [
+        "https://puckpulse.io",
+        "https://www.puckpulse.io",
+        "https://ashy-sky-01e4eba1e.7.azurestaticapps.net",
+        "http://localhost:5173",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_non_streaming_answer_uses_complete_and_falls_back_on_openai_error():
+    from app.main import MID_ANSWER_FAILURE
+
+    calls = []
+    providers = [Provider("gemini", "Google Gemini", None, "k", "m"), Provider("groq", "Groq", None, "k", "m")]
+    fallback_chain = ProviderChain(providers, client_factory=fake_factory({"gemini": rate_limited(), "groq": "Backup answer."}, calls))
+    now = [1000.0]
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"first_name": "Player", "last_name": "One"}))
+    async with httpx.AsyncClient(base_url="https://dashboard.test", transport=transport) as client:
+        service = IntelligenceService(
+            Settings("https://dashboard.test", [], providers=providers),
+            dashboard=DashboardClient("https://dashboard.test", client),
+            chain=fallback_chain,
+            clock=lambda: now[0],
+        )
+        req = ChatRequest(message="How is he doing?", context=ChatContext(page="player", player_id=7))
+        result = await service.answer(req)
+        assert result.answer == "Backup answer." and result.model == "Groq"
+        assert all("stream" not in kwargs for _, kwargs in calls)
+
+        # Even if OpenAIError escapes run_agent (e.g. from a custom/mocked runner), answer() uses stale cache or 503.
+        async def broken_agent(*args, **kwargs):
+            raise rate_limited()
+            yield  # pragma: no cover
+
+        service.run_agent = broken_agent
+        now[0] += 600
+        stale = await service.answer(req)
+        assert stale.answer == "Backup answer." and stale.model == "Groq, from a few minutes ago"
+
+        now[0] += 1800
+        with pytest.raises(HTTPException) as error:
+            await service.answer(req)
+        assert error.value.status_code == 503 and error.value.detail == ALL_BUSY and MID_ANSWER_FAILURE
+
+
+@pytest.mark.asyncio
+async def test_answer_stream_emits_sse_error_on_unexpected_exception():
+    from app.main import MID_ANSWER_FAILURE
+
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"first_name": "Player", "last_name": "One"}))
+    async with httpx.AsyncClient(base_url="https://dashboard.test", transport=transport) as client:
+        service = IntelligenceService(settings(), dashboard=DashboardClient("https://dashboard.test", client), chain=chain("Unused"))
+
+        async def crashing_agent(*args, **kwargs):
+            yield ("text", "Half ")
+            raise RuntimeError("boom")
+
+        service.run_agent = crashing_agent
+        events = [json.loads(e[6:]) async for e in service.answer_stream(ChatRequest(message="Hi", context=ChatContext(page="player", player_id=7)))]
+
+    assert events == [{"type": "delta", "text": "Half "}, {"type": "error", "message": MID_ANSWER_FAILURE}]

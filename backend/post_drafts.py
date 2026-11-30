@@ -37,6 +37,7 @@ SITE = "https://puckpulse.io"
 UPSET_BELOW = 0.40  # the winner's pregame chance
 MOVE_AT_LEAST = 0.05  # playoff odds, as a fraction
 MAX_MOVERS = 2
+TIMEOUT = 45  # cap below the notifier function's host timeout
 
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS post_drafts (
@@ -213,7 +214,7 @@ def draft(day, stories: list[dict], post=requests.post, past: list[dict] = ()) -
             "history": list(past)}
     try:
         response = post(f"{INTELLIGENCE_URL}/posts/draft", json=body, headers={"X-Digest-Token": DIGEST_TOKEN},
-                        timeout=120)
+                        timeout=TIMEOUT)
         response.raise_for_status()
         result = response.json()
     except (requests.RequestException, ValueError) as exc:
@@ -265,8 +266,13 @@ def main(now=None):
     logging.getLogger("urllib3").setLevel(logging.WARNING)
     from zoneinfo import ZoneInfo
     day = (now or datetime.now(ZoneInfo("America/New_York"))).date() - timedelta(days=1)
-    with psycopg2.connect(DATABASE_URL) as conn:
-        picked = run(conn, day)
+    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        with conn:
+            picked = run(conn, day)
+    finally:
+        if hasattr(conn, "close"):
+            conn.close()
     logger.info(f"Post draft for {day}: {picked or 'none'}")
 
 

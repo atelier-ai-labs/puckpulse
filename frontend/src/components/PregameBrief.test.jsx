@@ -22,7 +22,7 @@ describe("PregameBrief", () => {
     mockBrief(BRIEF);
     render(<PregameBrief gameId={2026020200} />);
     const summary = await screen.findByText("Pregame brief");
-    expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining("/games/2026020200/brief"));
+    expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining("/games/2026020200/brief"), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(screen.getByText("Tristan Jarry is confirmed for EDM.")).not.toBeVisible();
 
     await userEvent.click(summary);

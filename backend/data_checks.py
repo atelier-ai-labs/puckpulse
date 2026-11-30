@@ -43,6 +43,7 @@ GAME_TYPES = (2, 3)  # regular season and playoffs; the nightly run skips presea
 XG_RANGE = (0.3, 9.0)  # one team's xG in one game; outside this, the model or the feed is off
 PLAYOFF_SPOTS = 16
 HISTORY_DAYS = 7  # earlier days the investigator sees, to tell a new failure from a recurring one
+EXPLAIN_TIMEOUT = 45  # cap below the notifier function's host timeout
 
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS data_checks (
@@ -191,7 +192,7 @@ def explain(today: date, failed: list[Result], past: list[dict], post=requests.p
               "history": past}
     try:
         response = post(f"{INTELLIGENCE_URL}/checks/explain", json=report, headers={"X-Digest-Token": DIGEST_TOKEN},
-                        timeout=120)
+                        timeout=EXPLAIN_TIMEOUT)
         response.raise_for_status()
         return response.json().get("text")
     except (requests.RequestException, ValueError) as exc:
@@ -220,17 +221,24 @@ def main(now=None, get=requests.get, post=requests.post) -> list[Result]:
     if not DATABASE_URL:
         raise SystemExit("DATABASE_URL is not set")
     today = (now or datetime.now(nlg.EASTERN)).date()
-    with psycopg2.connect(DATABASE_URL) as conn:
-        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-            results = run_checks(cur, today, get)
-            save(cur, today, results)
-            failed = [r for r in results if not r.ok]
-            explanation = explain(today, failed, history(cur, today), post) if failed else None
-            if explanation:
-                cur.execute("UPDATE data_checks SET explanation = %s WHERE run_date = %s", (explanation, today))
-        conn.commit()
-        with conn.cursor() as cur:  # the push helpers read plain tuple rows
-            sent = alert(cur, today, results, explanation)
+    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        with conn:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                results = run_checks(cur, today, get)
+                save(cur, today, results)
+                failed = [r for r in results if not r.ok]
+                # explain() gives up after EXPLAIN_TIMEOUT, well inside the host's timeout, so the push below
+                # still goes out (with the raw failures) when the investigator is slow or down.
+                explanation = explain(today, failed, history(cur, today), post) if failed else None
+                if explanation:
+                    cur.execute("UPDATE data_checks SET explanation = %s WHERE run_date = %s", (explanation, today))
+            conn.commit()
+            with conn.cursor() as cur:  # the push helpers read plain tuple rows
+                sent = alert(cur, today, results, explanation)
+    finally:
+        if hasattr(conn, "close"):
+            conn.close()
     failed = [r for r in results if not r.ok]
     logger.info(f"Data check {today}: {len(results) - len(failed)}/{len(results)} passed"
                 + (f"; pushed {sent}: " + "; ".join(f"{r.name} ({r.detail})" for r in failed) if failed else ""))

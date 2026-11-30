@@ -11,7 +11,7 @@ const FACTS = {
 };
 
 function mockDigest(digest) {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue({ json: async () => digest });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, json: async () => digest });
 }
 
 describe("DailyDigest", () => {

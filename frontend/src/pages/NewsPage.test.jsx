@@ -34,7 +34,7 @@ function mockApi() {
   return vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
     const u = String(url);
     const body = u.includes("/injuries") ? INJURIES : u.includes("/transactions") ? MOVES : u.includes("/fantasy") ? FANTASY : NEWS;
-    return Promise.resolve({ json: async () => body });
+    return Promise.resolve({ ok: true, json: async () => body });
   });
 }
 

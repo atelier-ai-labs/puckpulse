@@ -430,6 +430,14 @@ class PooledConnection:
     def __getattr__(self, name):
         return getattr(self._conn, name)
 
+    @property
+    def autocommit(self):
+        return self._conn.autocommit
+
+    @autocommit.setter
+    def autocommit(self, value):
+        self._conn.autocommit = value
+
     def __enter__(self):
         self._conn.__enter__()
         return self
@@ -1216,6 +1224,21 @@ def prediction_track_record():
 # again (by anyone) is free until the next morning's run.
 _SCENARIO_CACHE: OrderedDict = OrderedDict()
 _SCENARIO_CACHE_SIZE = 256
+_SCENARIO_CACHE_LOCK = threading.Lock()
+
+
+def _scenario_cache_get_or_set(key, compute):
+    with _SCENARIO_CACHE_LOCK:
+        if key in _SCENARIO_CACHE:
+            _SCENARIO_CACHE.move_to_end(key)
+            return _SCENARIO_CACHE[key]
+    result = compute()
+    with _SCENARIO_CACHE_LOCK:
+        _SCENARIO_CACHE[key] = result
+        _SCENARIO_CACHE.move_to_end(key)
+        while len(_SCENARIO_CACHE) > _SCENARIO_CACHE_SIZE:
+            _SCENARIO_CACHE.popitem(last=False)
+    return result
 
 
 def _latest_sim_inputs():
@@ -1252,19 +1275,16 @@ def _cached_scenario(key, compute, team):
     payload = _latest_sim_inputs()
     played = _played_since_snapshot(payload, team.upper())
     key = (payload["as_of_date"], len(played), *key)
-    if key in _SCENARIO_CACHE:
-        _SCENARIO_CACHE.move_to_end(key)
-        return _SCENARIO_CACHE[key]
-    try:
-        result = compute(payload, played)
-    except season_scenarios.UnknownTeam as exc:
-        raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _SCENARIO_CACHE[key] = result
-    while len(_SCENARIO_CACHE) > _SCENARIO_CACHE_SIZE:
-        _SCENARIO_CACHE.popitem(last=False)
-    return result
+
+    def run():
+        try:
+            return compute(payload, played)
+        except season_scenarios.UnknownTeam as exc:
+            raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return _scenario_cache_get_or_set(key, run)
 
 
 @app.get("/season-sim/scenario")
@@ -1327,21 +1347,18 @@ def season_sim_roster_change(
         raise HTTPException(status_code=422, detail="Each player can only move once.")
     payload = _latest_sim_inputs()
     key = (payload["as_of_date"], "roster", moves)
-    if key in _SCENARIO_CACHE:
-        _SCENARIO_CACHE.move_to_end(key)
-        return _SCENARIO_CACHE[key]
-    try:
-        result = season_scenarios.roster_change(payload, list(moves))
-    except season_scenarios.UnknownPlayer as exc:
-        raise HTTPException(status_code=404, detail=f"No value for player {exc} (goalie, or not on a roster).") from exc
-    except season_scenarios.UnknownTeam as exc:
-        raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _SCENARIO_CACHE[key] = result
-    while len(_SCENARIO_CACHE) > _SCENARIO_CACHE_SIZE:
-        _SCENARIO_CACHE.popitem(last=False)
-    return result
+
+    def run():
+        try:
+            return season_scenarios.roster_change(payload, list(moves))
+        except season_scenarios.UnknownPlayer as exc:
+            raise HTTPException(status_code=404, detail=f"No value for player {exc} (goalie, or not on a roster).") from exc
+        except season_scenarios.UnknownTeam as exc:
+            raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return _scenario_cache_get_or_set(key, run)
 
 
 @app.get("/season-sim/injury")
@@ -1359,21 +1376,18 @@ def season_sim_injury(
     """
     payload = _latest_sim_inputs()
     key = (payload["as_of_date"], "injury", player, str(back) if back else None)
-    if key in _SCENARIO_CACHE:
-        _SCENARIO_CACHE.move_to_end(key)
-        return _SCENARIO_CACHE[key]
-    try:
-        result = season_scenarios.injury_return(payload, player, str(back) if back else None)
-    except season_scenarios.UnknownPlayer as exc:
-        raise HTTPException(status_code=404, detail=f"No value for player {exc} (a goalie, or not on an NHL team).") from exc
-    except season_scenarios.UnknownTeam as exc:
-        raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    _SCENARIO_CACHE[key] = result
-    while len(_SCENARIO_CACHE) > _SCENARIO_CACHE_SIZE:
-        _SCENARIO_CACHE.popitem(last=False)
-    return result
+
+    def run():
+        try:
+            return season_scenarios.injury_return(payload, player, str(back) if back else None)
+        except season_scenarios.UnknownPlayer as exc:
+            raise HTTPException(status_code=404, detail=f"No value for player {exc} (a goalie, or not on an NHL team).") from exc
+        except season_scenarios.UnknownTeam as exc:
+            raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return _scenario_cache_get_or_set(key, run)
 
 
 # --- News ------------------------------------------------------------------
@@ -1540,7 +1554,12 @@ def push_renew(request: Request, body: PushRenewIn):
         raise HTTPException(status_code=400, detail="Invalid subscription keys.")
     conn = get_connection()
     try:
+        conn.autocommit = False
         with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM push_subscriptions WHERE endpoint = %s", (body.old_endpoint,))
+            if not cur.fetchone():
+                conn.rollback()
+                raise HTTPException(status_code=404, detail="That subscription isn't saved.")
             if body.endpoint != body.old_endpoint:
                 cur.execute("DELETE FROM push_subscriptions WHERE endpoint = %s", (body.endpoint,))  # saved already: the old row wins
             cur.execute(
@@ -1555,7 +1574,16 @@ def push_renew(request: Request, body: PushRenewIn):
             conn.rollback()
             raise HTTPException(status_code=404, detail="That subscription isn't saved.")
         conn.commit()
+    except HTTPException:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
     finally:
+        try:
+            conn.autocommit = True
+        except Exception:
+            pass
         conn.close()
 
 
