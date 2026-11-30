@@ -39,7 +39,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.VERRE_AGENT_APP_ID }}
+          client-id: ${{ vars.VERRE_AGENT_CLIENT_ID }}
           private-key: ${{ secrets.VERRE_AGENT_APP_KEY }}
 
       - name: Check the pull request and merge it
