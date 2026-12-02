@@ -10,7 +10,7 @@ from contextlib import aclosing, asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from openai import OpenAIError
 from pydantic import BaseModel, Field, model_validator
@@ -516,6 +516,28 @@ async def health():
         "providers": [p.name for p in app.state.intelligence.settings.providers]
         if hasattr(app.state, "intelligence") else [],
     }
+
+
+@app.get("/health/ai")
+async def health_ai():
+    """Can every configured AI provider's client be built? No model call and no quota: it's the step that broke
+    when httpx2 2.17 rejected our timeout (2026-12-01), while /health kept saying ok. Verre pings this every 30
+    minutes and alerts on a 503. Errors show only the exception type, never configuration."""
+    intel = getattr(app.state, "intelligence", None)
+    if intel is None:
+        return JSONResponse({"status": "error", "failed": {"app": "not started"}}, status_code=503)
+    providers = intel.chain.providers
+    if not providers:
+        return JSONResponse({"status": "error", "failed": {"providers": "none configured"}}, status_code=503)
+    failed = {}
+    for p in providers:
+        try:
+            intel.chain._client(p)
+        except Exception as exc:  # noqa: BLE001 - any failure to build a client is exactly what we report
+            failed[p.name] = type(exc).__name__
+    body = {"status": "error" if failed else "ok", "providers": [p.name for p in providers],
+            "commit": os.getenv("GIT_SHA") or "unknown", **({"failed": failed} if failed else {})}
+    return JSONResponse(body, status_code=503 if failed else 200)
 
 
 def _require_job_token(request: Request) -> None:
