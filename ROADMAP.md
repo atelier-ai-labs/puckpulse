@@ -111,7 +111,7 @@ retention than any new page.
 
 #### PP-011 — Tonight's games, and a fair test of who it's for
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** growth
 - **Goal:** Give PuckPulse one clear job: the site for tonight's hockey decision, whether that's a bet, a
@@ -240,6 +240,12 @@ into June.
 - The bracket updates after every game.
 
 **Depends on:** The calendar: start in March 2027, before the playoffs.
+
+#### PP-012 — Scoreboard fixes
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Fix scoreboard display and layout issues on PuckPulse.
 
 ## Future ideas
 
