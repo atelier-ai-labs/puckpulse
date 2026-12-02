@@ -109,6 +109,28 @@ def test_health_reports_commit_and_configured_providers(monkeypatch):
     assert "groq" in body["providers"] and "gemini" not in body["providers"]
 
 
+def test_ai_health_builds_every_provider_client(monkeypatch):
+    # /health said ok while every AI client failed to build (httpx2 2.17, 2026-12-01). /health/ai builds them.
+    from fastapi.testclient import TestClient
+
+    import app.main as main
+
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    with TestClient(main.app) as client:
+        r = client.get("/health/ai")
+        assert r.status_code == 200 and r.json()["status"] == "ok" and "gemini" in r.json()["providers"]
+
+        def broken(provider):
+            raise TypeError("Invalid timeout: expected httpx2.Timeout")
+        main.app.state.intelligence.chain._clients.clear()
+        monkeypatch.setattr(main.app.state.intelligence.chain, "_factory", broken)
+        r = client.get("/health/ai")
+    assert r.status_code == 503
+    body = r.json()
+    assert body["status"] == "error" and body["failed"]["gemini"] == "TypeError"
+    assert "httpx2" not in r.text  # only the exception type, never details
+
+
 @pytest.mark.asyncio
 async def test_follow_ups_send_only_the_last_two_exchanges_without_page_data():
     calls = []
