@@ -1,15 +1,17 @@
 """The agent loop (main.run_agent) and the tools it can call (tools.ToolRunner)."""
 
+import inspect
 import json
 
 import httpx
 import pytest
+from pydantic import BaseModel
 
 from app.config import Settings
 from app.dashboard import DashboardClient
 from app.main import ChatContext, ChatRequest, IntelligenceService, MAX_TOOL_ROUNDS
 from app.providers import Provider, ProviderChain
-from app.tools import TOOLS, ToolRunner
+from app.tools import TOOL_INPUTS, TOOLS, ToolRunner
 from tests.fakes import fake_factory, tool_call
 
 STANDINGS = [
@@ -694,3 +696,91 @@ class TestToolRunnerGuards:
             inj_status[0] = 200
             inj_ok = json.loads(await runner.run("simulate_injury_return", '{"player":"Seth Jarvis"}'))
             assert inj_ok["latest_update"] == {"update": "Update", "detail": None, "published": ""}
+
+
+class TestToolInputSchemas:
+    def test_every_tool_has_its_own_pydantic_model_matching_its_handler(self):
+        tool_names = [t["function"]["name"] for t in TOOLS]
+        assert set(TOOL_INPUTS) == set(tool_names)
+        assert len(set(TOOL_INPUTS.values())) == len(tool_names)  # one distinct model per tool
+        for name in tool_names:
+            model = TOOL_INPUTS[name]
+            assert issubclass(model, BaseModel)
+            handler_params = set(inspect.signature(getattr(ToolRunner, f"_tool_{name}")).parameters) - {"self"}
+            assert set(model.model_fields) == handler_params
+
+    def test_tool_schemas_are_compact_openai_compatible_json_schema(self):
+        for tool in TOOLS:
+            params = tool["function"]["parameters"]
+            assert params["type"] == "object"
+            assert isinstance(params["properties"], dict)
+            assert isinstance(params["required"], list)
+            for prop in params["properties"].values():
+                assert "title" not in prop
+                assert "anyOf" not in prop
+
+
+@pytest.mark.asyncio
+class TestToolInputValidation:
+    async def call(self, name, args, seen=None):
+        async with dashboard(seen) as client:
+            return json.loads(await ToolRunner(DashboardClient("https://dashboard.test", client)).run(name, json.dumps(args)))
+
+    async def test_strict_type_checks_reject_wrong_types_without_calling_dashboard(self):
+        seen = []
+        bad_team = await self.call("get_team", {"team": 123}, seen)
+        bad_games_str = await self.call("get_schedule", {"team": "PIT", "games": "5"}, seen)
+        bad_games_bool = await self.call("get_schedule", {"team": "PIT", "games": True}, seen)
+
+        assert "team" in bad_team["error"] and "string" in bad_team["error"]
+        assert "games" in bad_games_str["error"] and "integer" in bad_games_str["error"]
+        assert "games" in bad_games_bool["error"] and "integer" in bad_games_bool["error"]
+        assert seen == []
+
+    async def test_range_and_record_bounds_return_readable_errors(self):
+        seen = []
+        too_many = await self.call("get_schedule", {"team": "PIT", "games": 25}, seen)
+        too_few = await self.call("playoff_path", {"team": "PIT", "games": 0}, seen)
+        impossible = await self.call("simulate_scenario", {"team": "PIT", "games": 5, "wins": 4, "ot_losses": 2}, seen)
+
+        assert "games" in too_many["error"] and "20" in too_many["error"]
+        assert "games" in too_few["error"] and "1" in too_few["error"]
+        assert "wins + ot_losses cannot exceed games" in impossible["error"]
+        assert seen == []
+
+    async def test_enum_date_and_blank_string_validation_errors_are_clear(self):
+        seen = []
+        bad_scope = await self.call("get_standings", {"scope": "North"}, seen)
+        bad_conf = await self.call("rank_schedule_strength", {"conference": "Atlantic"}, seen)
+        bad_scores_date = await self.call("get_scores", {"date": "yesterday"}, seen)
+        bad_bets_date = await self.call("get_bets", {"date": "not-a-date"}, seen)
+        blank_team = await self.call("get_team", {"team": "   "}, seen)
+        missing = await self.call("simulate_scenario", {"team": "PIT"}, seen)
+
+        assert "scope must be one of" in bad_scope["error"]
+        assert "conference must be one of" in bad_conf["error"]
+        assert "date must be YYYY-MM-DD" in bad_scores_date["error"]
+        assert "date must be YYYY-MM-DD" in bad_bets_date["error"]
+        assert "team" in blank_team["error"]
+        assert "games: Field required" in missing["error"] and "wins: Field required" in missing["error"]
+        for err in (bad_scope, bad_conf, bad_scores_date, bad_bets_date, blank_team, missing):
+            assert "http" not in err["error"]  # no pydantic.dev URLs
+        assert seen == []
+
+    async def test_model_receives_validation_error_and_can_fix_its_call(self):
+        calls = []
+        chain = service((
+            [tool_call("simulate_scenario", '{"team":"PIT","games":4,"wins":5}')],
+            [tool_call("simulate_scenario", '{"team":"PIT","games":4,"wins":4}')],
+            "Winning all four lifts Pittsburgh from 60% to 73%.",
+        ), calls)
+        async with dashboard() as client:
+            svc = IntelligenceService(Settings("https://dashboard.test", [], providers=chain.providers),
+                                      dashboard=DashboardClient("https://dashboard.test", client), chain=chain)
+            response = await svc.answer(ChatRequest(message="What if PIT wins 4?", context=ChatContext(page="standings")))
+
+        assert "60% to 73%" in response.answer
+        tool_messages = [json.loads(m["content"]) for m in calls[-1][1]["messages"] if m.get("role") == "tool"]
+        assert len(tool_messages) == 2
+        assert "wins + ot_losses cannot exceed games" in tool_messages[0]["error"]
+        assert tool_messages[1] == SCENARIO_FOR_MODEL
