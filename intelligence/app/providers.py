@@ -29,8 +29,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Mapping
 
-import httpx
-from openai import AsyncOpenAI, OpenAIError
+from openai import AsyncOpenAI, OpenAIError, Timeout
 
 from . import tracing, usage
 
@@ -114,7 +113,8 @@ class ProviderChain:
         self.providers = providers
         # A connection that can't open in 5s won't answer at all; give up on it
         # fast rather than letting a fresh replica's first question hang for 20s.
-        limits = httpx.Timeout(timeout, connect=CONNECT_TIMEOUT)
+        # openai's own Timeout: since openai 3.x it's httpx2's, and AsyncOpenAI rejects an httpx.Timeout.
+        limits = Timeout(timeout, connect=CONNECT_TIMEOUT)
         self._factory = client_factory or (
             lambda p: AsyncOpenAI(api_key=p.api_key, base_url=p.base_url, timeout=limits, max_retries=0)
         )
