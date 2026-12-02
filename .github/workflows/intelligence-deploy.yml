@@ -142,3 +142,24 @@ jobs:
 
           echo "::error::Revision $NEW_REVISION did not come up healthy serving ${GITHUB_SHA} within 4 minutes."
           exit 1
+
+      # /health only lists providers; /health/ai builds every AI client (no model call, no quota). A rebuild that
+      # can't build them (2026-12-01: httpx2 2.17 rejected our timeout) fails the deploy here, and Verre alerts
+      # on a failed deploy, instead of AI chat breaking quietly on the first question.
+      - name: Verify the AI clients build on this commit
+        run: |
+          for i in $(seq 1 6); do
+            code=$(curl -s -o ai.json -w '%{http_code}' --max-time 20 "${HEALTH_URL}/ai" || echo 000)
+            echo "attempt $i/6: HTTP $code $(cat ai.json 2>/dev/null)"
+            if [ "$code" = 200 ] && grep -q "\"commit\":\"${GITHUB_SHA}\"" ai.json; then
+              echo "AI clients build on ${GITHUB_SHA}."
+              exit 0
+            fi
+            if [ "$code" = 503 ] && grep -q "\"commit\":\"${GITHUB_SHA}\"" ai.json; then
+              echo "::error::This deploy can't build its AI clients: $(cat ai.json). AI chat will fail."
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "::error::/health/ai didn't answer for ${GITHUB_SHA} within a minute."
+          exit 1
