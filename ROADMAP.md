@@ -39,7 +39,7 @@ Architecture and setup are in [README.md](README.md).
 
 #### PP-001 — Pydantic models for the AI's tool inputs
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** S · **Area:** ai
 - **Goal:** Every assistant tool validates its input with a strict schema, so a bad call from the model gets a
