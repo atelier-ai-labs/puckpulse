@@ -247,6 +247,16 @@ into June.
 - **Priority:** P2
 - **Goal:** Fix scoreboard display and layout issues on PuckPulse.
 
+#### PP-013 — Creating a Twitter bot
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Create a Twitter bot to share updates or highlights automatically.
+
+**Done when:**
+- Twitter bot posts automated updates or highlights.
+- Runs cleanly on schedule without errors.
+
 ## Future ideas
 
 - xG rink bias correction: some arenas record shots differently, which skews xG.
