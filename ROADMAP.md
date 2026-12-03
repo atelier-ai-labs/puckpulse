@@ -166,7 +166,7 @@ when I'd pick each."
 
 #### PP-006 — Post agent: stop always picking "Swing"
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** S · **Area:** ai
 - **Goal:** The post drafting agent picks a wider variety of stories instead of almost always the swing of the
