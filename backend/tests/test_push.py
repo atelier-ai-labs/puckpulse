@@ -53,14 +53,31 @@ class TestSubscribeEndpoint:
 
         assert response.status_code == 204
         _, params = db_router.calls[-1]
-        assert params[0] == FCM and params[3] == ["BOS", "PIT"] and params[4:] == (True, True, True, True, False, False)  # game alerts on, value alerts opt-in, not the owner's
+        assert params[0] == FCM and params[3] == ["BOS", "PIT"] and params[4:] == (True, True, True, True, False, False, False)  # game alerts on, value and breaking news opt-in, not the owner's
 
     def test_saves_the_alert_settings(self, client, db_router):
         db_router.when("from teams where team_abbrev = any", lambda params: [{"team_abbrev": t} for t in params[0]])
         db_router.when("insert into push_subscriptions", None)
-        body = _body(starts=False, goals=True, goals_against=False, finals=True, value=True)
+        body = _body(starts=False, goals=True, goals_against=False, finals=True, value=True, breaking_news=True)
         assert client.post("/push/subscriptions", json=body).status_code == 204
-        assert db_router.calls[-1][1][4:9] == (False, True, False, True, True)  # starts, goals, goals against, finals, value
+        assert db_router.calls[-1][1][4:10] == (False, True, False, True, True, True)  # starts, goals, goals against, finals, value, breaking_news
+
+    def test_falls_back_cleanly_before_breaking_news_migration_runs(self, client, db_router):
+        import psycopg2
+
+        db_router.when("from teams where team_abbrev = any", lambda params: [{"team_abbrev": t} for t in params[0]])
+
+        def missing_col(params):
+            raise psycopg2.errors.UndefinedColumn("column notify_breaking_news does not exist")
+
+        db_router.when("notify_breaking_news", missing_col)
+        db_router.when("insert into push_subscriptions", None)
+
+        body = _body(starts=False, goals=True, goals_against=False, finals=True, value=True, breaking_news=True)
+        assert client.post("/push/subscriptions", json=body).status_code == 204
+        query, params = db_router.calls[-1]
+        assert "notify_breaking_news" not in query
+        assert params[4:9] == (False, True, False, True, True)
 
     @pytest.mark.parametrize("key, owner", [("right-key", True), ("wrong-key", False), (None, False), ("", False)])
     def test_the_owners_key_marks_the_device(self, client, db_router, monkeypatch, key, owner):
