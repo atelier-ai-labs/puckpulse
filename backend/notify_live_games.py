@@ -12,6 +12,7 @@ two without touching the database.
 import logging
 import os
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -465,18 +466,29 @@ BREAKING_NEWS_MAX_TEAMS = 4
 _BREAKING_NOISE = re.compile(
     r"\?|\b(?:rumors?|preview|recap|power rankings?|mailbag|fantasy|mock draft|grades?|"
     r"winners and losers|takeaways|predictions?|projections?|tracker|highlights?|"
-    r"32 thoughts|waiver wire|what (?:to|we)|should|could|why|signs? of)\b",
+    r"32 thoughts|waiver wire|what (?:to|we)|should|could|why|signs? of|"
+    r"(?:looking|hoping|trying|wants?|wanting|open|willing|unlikely|considering|mulling)\s+to|"
+    r"not (?:thinking about|planning|ready)|no plans (?:to|for))\b",
     re.I,
 )
 _JERSEY_RETIREMENT = re.compile(r"\b(?:jersey|number|sweater)\b", re.I)
+_GAME_SUSPENDED = re.compile(
+    r"\b(?:(?:the\s+)?(?:game|play|match|contest)\s+(?:is\s+|was\s+|has\s+been\s+)?suspended|"
+    r"suspended\s+(?:due\s+to|because\s+of))\b",
+    re.I,
+)
+_COACHING_ROLE = r"(?:head coach|assistant coach|coach|general manager|gm|team president)"
 _BREAKING_CATEGORIES = (
     ("trade", re.compile(
-        r"\b(?:trad(?:ed|es)|acquir(?:ed|es|e)|"
-        r"trade(?!\s+(?:deadline|rumors?|talk|bait|board|targets?|candidates?|grades?|tracker|block|watch|speculation|value|market|chatter)))\b",
+        r"\b(?:trad(?:ed|es)|acquir(?:ed|es)|(?<!\bto\s)acquire|"
+        r"(?<!no-)(?<!\bto\s)trade(?!\s+(?:deadline|rumors?|talks?|bait|board|targets?|candidates?|grades?|tracker|"
+        r"block|watch|speculation|value|market|chatter|proposals?|ideas?|scenarios?|chips?|assets?|options?|buzz|"
+        r"list|winds?|destinations?|needs?|plans?)))\b",
         re.I,
     )),
     ("signing", re.compile(
-        r"\b(?:re-?sign(?:s|ed|ing)?|sign(?:s|ed)?(?!\s+of\b)|\d+-year.{0,15}(?:contract|deal|extension)|contract extension)\b",
+        r"\b(?:(?<!\bto\s)re-?sign|re-?sign(?:s|ed|ing)|(?<!\bto\s)sign(?!\s+of\b)|sign(?:s|ed)(?!\s+of\b)|"
+        r"\d+-year.{0,15}(?:contract|deal|extension)|contract extension)\b",
         re.I,
     )),
     ("injury", re.compile(
@@ -486,13 +498,65 @@ _BREAKING_CATEGORIES = (
     )),
     ("suspension", re.compile(r"\b(?:suspend(?:ed|s)|suspension)\b", re.I)),
     ("coaching", re.compile(
-        r"\b(?:fired|hired|part(?:s|ed)? ways with|"
-        r"(?:fire|fires|hire|hires|name|named|names)\b.{0,30}\b(?:head coach|coach|general manager|gm))\b",
+        rf"\b(?:part(?:s|ed)? ways with|"
+        rf"(?:fire(?:s|d(?!\s+(?:up|\d+|home|past|a\b)))?|hire[ds]?|name[ds]?|dismiss(?:ed|es)?|relieve[ds]?)\b.{{0,40}}\b{_COACHING_ROLE}|"
+        rf"{_COACHING_ROLE}\b.{{0,40}}\b(?:fired(?!\s+(?:up|\d+|home|past|a\b))|hired|dismissed|relieved))\b",
         re.I,
     )),
-    ("waivers", re.compile(r"\b(?:on waivers|waived|claimed off waivers|buyout|buy(?:s|ing)? out|bought out)\b", re.I)),
-    ("retirement", re.compile(r"\bretir(?:es|ed|ing|ement)\b", re.I)),
+    ("waivers", re.compile(
+        r"\b(?:on waivers|waived(?!\s+(?:his\s+)?no-)|claimed off waivers|"
+        r"buyout(?!\s+(?:candidates?|window|period|options?|rumors?))|(?<!\bto\s)buy\s+out|buy(?:s|ing)\s+out|bought out)\b",
+        re.I,
+    )),
+    ("retirement", re.compile(
+        r"\b(?:announc(?:es|ed|ing)\s+(?:his\s+)?retirement|"
+        r"(?:has|officially)\s+retired|"
+        r"(?<!\bnot\s)(?<!\bisn't\s)(?<!\bwon't\s)retir(?:es|ing))\b",
+        re.I,
+    )),
 )
+
+# Team names, cities, abbreviations, and common headline words excluded when
+# extracting the primary subject (player/coach/GM surname) for deduplication.
+_NON_SUBJECT_WORDS = frozenset({
+    "anaheim", "ducks", "boston", "bruins", "buffalo", "sabres", "carolina", "hurricanes",
+    "columbus", "blue", "jackets", "calgary", "flames", "chicago", "blackhawks", "colorado", "avalanche",
+    "dallas", "stars", "detroit", "red", "wings", "edmonton", "oilers", "florida", "panthers",
+    "los", "angeles", "kings", "minnesota", "wild", "montreal", "canadiens", "new", "jersey", "devils",
+    "nashville", "predators", "york", "islanders", "rangers", "ottawa", "senators", "philadelphia", "flyers",
+    "pittsburgh", "penguins", "seattle", "kraken", "san", "jose", "sharks", "st", "louis", "blues",
+    "tampa", "bay", "lightning", "toronto", "maple", "leafs", "utah", "mammoth", "hockey", "club",
+    "vancouver", "canucks", "vegas", "las", "golden", "knights", "winnipeg", "jets", "washington", "capitals",
+    "ana", "bos", "buf", "car", "cbj", "cgy", "chi", "col", "dal", "det", "edm", "fla", "lak", "min", "mtl", "njd",
+    "nsh", "nyi", "nyr", "ott", "phi", "pit", "sea", "sjs", "stl", "tbl", "tor", "uta", "van", "vgk", "wpg", "wsh",
+    "nhl", "ahl", "khl", "ltir", "ir", "gm", "hc", "espn", "sportsnet", "tsn",
+    "breaking", "report", "reports", "sources", "source", "update", "official", "watch", "per",
+    "trade", "trades", "traded", "signing", "signings", "signed", "injury", "injuries", "suspension", "suspended",
+    "waivers", "waived", "buyout", "retirement", "retires", "coach", "head", "general", "manager", "president",
+    "game", "games", "season", "playoffs", "stanley", "cup", "draft", "deadline", "first", "second", "third",
+    "round", "pick", "picks", "deal", "contract", "extension", "blockbuster", "the", "and", "for", "with", "from",
+    "after", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+})
+_NAME_PHRASE = re.compile(r"\b[A-Z][A-Za-z'.-]*(?:\s+(?:(?:van|von|de|del|di|la|le)\s+)?[A-Z][A-Za-z'.-]*)*\b")
+
+
+def _breaking_subject(title):
+    """Primary subject surname/slug from a headline (e.g. 'karlsson'), or None if no person is named."""
+    plain = unicodedata.normalize("NFKD", title or "").encode("ascii", "ignore").decode()
+    plain = re.sub(r"['’]s\b|['’](?=\s|$)", "", plain)
+    for match in _NAME_PHRASE.finditer(plain):
+        tokens = []
+        for raw in match.group(0).split():
+            cleaned = re.sub(r"[^a-z0-9-]", "", raw.lower())
+            if cleaned and cleaned not in _NON_SUBJECT_WORDS:
+                tokens.append(cleaned)
+        if tokens:
+            # Surname is the last token of a full name ("Erik Karlsson" -> "karlsson", "Karlsson" -> "karlsson").
+            slug = tokens[-1].strip("-")[:32]
+            if len(slug) >= 2:
+                return slug
+    return None
 
 
 def breaking_news_category(item):
@@ -504,17 +568,20 @@ def breaking_news_category(item):
         if pattern.search(title):
             if category == "retirement" and _JERSEY_RETIREMENT.search(title):
                 return None
+            if category == "suspension" and _GAME_SUSPENDED.search(title):
+                return None
             return category
     return None
 
 
 def breaking_news_events(headlines, now):
     """
-    Turn fresh breaking headlines into push events. Keyed by day + teams +
-    category so a second outlet covering the same trade or a busy free-agency
-    day never double-alerts.
+    Turn fresh breaking headlines into push events. Keyed by day + category +
+    primary subject (falling back to day + teams + category when no person is
+    named) so two outlets naming different subsets of teams deduplicate to one
+    alert, while a second real deal by the same team pair still alerts.
     """
-    events, seen = [], set()
+    events, by_key = [], {}
     for item in headlines or ():
         raw_teams = item.get("teams") or []
         teams = sorted({str(t).upper() for t in raw_teams if t})
@@ -533,14 +600,24 @@ def breaking_news_events(headlines, now):
         if not category:
             continue
         day = published.astimezone(EASTERN).date().isoformat()
-        team_slug = "-".join(teams)
-        key = f"news:{day}:{team_slug}:{category}"
-        if key in seen:
-            continue
-        seen.add(key)
         title = item["title"].strip()
+        subject = _breaking_subject(title)
+        if subject:
+            key = f"news:{day}:{category}:{subject}"
+            tag = f"news-{day}-{category}-{subject}"
+        else:
+            team_slug = "-".join(teams)
+            key = f"news:{day}:{team_slug}:{category}"
+            tag = f"news-{day}-{team_slug}-{category}"
+        if key in by_key:
+            existing = by_key[key]
+            merged = sorted(set(existing["teams"]) | set(teams))
+            if len(merged) <= BREAKING_NEWS_MAX_TEAMS:
+                existing["teams"] = merged
+                existing["payload"]["title"] = f"📰 Breaking ({', '.join(merged)})"
+            continue
         source = (item.get("source") or "").strip()
-        events.append({
+        event = {
             "key": key,
             "kind": "breaking_news",
             "ttl": 6 * 3600,
@@ -549,9 +626,11 @@ def breaking_news_events(headlines, now):
                 "title": f"📰 Breaking ({', '.join(teams)})",
                 "body": f"{title} — {source}" if source else title,
                 "url": "/news",
-                "tag": f"news-{day}-{team_slug}-{category}",
+                "tag": tag,
             },
-        })
+        }
+        by_key[key] = event
+        events.append(event)
     return events
 
 
@@ -579,7 +658,17 @@ def breaking_news_alert(now=None, fetch=None):
             _claimed.clear()
         _claimed.update(keys)
         for event in (e for e in events if e["key"] in fresh):
-            subs = subscribers(cur, event["teams"], "breaking_news")
+            try:
+                cur.execute("SAVEPOINT breaking_subs")
+                subs = subscribers(cur, event["teams"], "breaking_news")
+                cur.execute("RELEASE SAVEPOINT breaking_subs")
+            except psycopg2.errors.UndefinedColumn:
+                cur.execute("ROLLBACK TO SAVEPOINT breaking_subs")
+                cur.execute(
+                    "ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS notify_breaking_news BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+                conn.commit()
+                subs = []
             accepted = sum(deliver(cur, event["key"], sub, event["payload"], event["ttl"]) for sub in subs)
             sent += accepted
             logger.info("%s -> %s [%d of %d accepted]", event["key"], event["payload"]["title"], accepted, len(subs))

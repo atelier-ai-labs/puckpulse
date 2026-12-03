@@ -458,12 +458,16 @@ class TestBreakingNewsAlert:
         ("Sidney Crosby out 4-6 weeks with lower-body injury", "injury"),
         ("Connor McDavid week-to-week with ankle injury", "injury"),
         ("Capitals' Tom Wilson suspended 5 games for boarding", "suspension"),
+        ("In Game 2, Tom Wilson was suspended 3 games", "suspension"),
         ("Sabres fire head coach Don Granato", "coaching"),
+        ("Head coach Don Granato fired by Sabres", "coaching"),
+        ("Penguins part ways with GM Ron Hextall", "coaching"),
         ("Sharks hire Ryan Warsofsky as head coach", "coaching"),
         ("Flyers name Danny Briere general manager", "coaching"),
         ("Flames place Jonathan Huberdeau on waivers", "waivers"),
         ("Wild buy out Zach Parise, Ryan Suter", "waivers"),
         ("Patrice Bergeron retires after 19 seasons with Bruins", "retirement"),
+        ("Joe Pavelski announces retirement from NHL", "retirement"),
     ])
     def test_classifies_real_breaking_news(self, title, expected):
         assert n.breaking_news_category({"title": title}) == expected
@@ -471,6 +475,18 @@ class TestBreakingNewsAlert:
     @pytest.mark.parametrize("title", [
         "Kraken overcome Ovechkin's first goal of season, edge Capitals",
         "Oilers fire 45 shots in win over Flames",
+        "Oilers fired up for Game 7",
+        "Oilers coach fired up for Game 7",
+        "McDavid fired 8 shots in win over Flames",
+        "Bruins looking to acquire a defenseman",
+        "Canucks hoping to sign top free agent",
+        "Ovechkin not thinking about retirement yet",
+        "Ovechkin says he is not retiring",
+        "Retired star Bobby Orr visits Bruins",
+        "Game suspended due to power outage",
+        "Penguins-Bruins game was suspended due to ice issues",
+        "Crosby has no-trade clause in contract",
+        "Buyout candidates around the NHL",
         "NHL trade rumors: Could the Penguins deal Crosby?",
         "Should the Maple Leafs trade Mitch Marner?",
         "Trade grades: Winners and losers from the deadline",
@@ -499,17 +515,61 @@ class TestBreakingNewsAlert:
         assert payload["title"] == "📰 Breaking (COL, PIT)"
         assert payload["body"] == "Penguins trade Erik Karlsson to Avalanche — NHL.com"
         assert payload["url"] == "/news"
-        assert payload["key"] == "news:2026-10-24:COL-PIT:trade"
+        assert payload["key"] == "news:2026-10-24:trade:karlsson"
         assert ttl == 6 * 3600
         # Event key must pass receipt validation too.
         assert PushReceiptIn(endpoint=SUB["endpoint"], key=payload["key"]).key == payload["key"]
         assert any("notify_breaking_news" in q for q, _ in cur.sql)
 
-    def test_deduplicates_same_story_across_outlets(self, monkeypatch):
-        nhl = _headline("Penguins trade Erik Karlsson to Avalanche", teams=("PIT", "COL"), source="NHL.com")
+    def test_deduplicates_same_story_across_outlets_even_with_different_team_sets(self, monkeypatch):
+        # One outlet names only PIT; another names PIT and COL. Still one alert, covering both teams.
+        nhl = _headline("Penguins trade Erik Karlsson", teams=("PIT",), source="NHL.com")
         espn = _headline("Avalanche acquire Karlsson in blockbuster deal with Penguins", teams=("COL", "PIT"), source="ESPN")
         count, sent, _ = _breaking(monkeypatch, [nhl, espn])
         assert count == 1 and len(sent) == 1
+        assert sent[0][0]["title"] == "📰 Breaking (COL, PIT)"
+
+    def test_deduplicates_same_story_across_runs_with_different_team_sets(self, monkeypatch):
+        nhl = _headline("Penguins trade Erik Karlsson", teams=("PIT",), source="NHL.com")
+        espn = _headline("Avalanche acquire Karlsson in blockbuster deal with Penguins", teams=("COL", "PIT"), source="ESPN")
+        assert _breaking(monkeypatch, [nhl])[0] == 1
+        n._claimed.clear()
+        count, sent, _ = _breaking(monkeypatch, [espn], already_sent={"news:2026-10-24:trade:karlsson"})
+        assert count == 0 and sent == []
+
+    def test_two_different_trades_between_same_teams_same_day_both_alert(self, monkeypatch):
+        first = _headline("Penguins trade Erik Karlsson to Avalanche", teams=("PIT", "COL"))
+        second = _headline("Penguins trade Rickard Rakell to Avalanche", teams=("PIT", "COL"))
+        count, sent, _ = _breaking(monkeypatch, [first, second])
+        assert count == 2 and len(sent) == 2
+        assert {p["key"] for p, _ in sent} == {"news:2026-10-24:trade:karlsson", "news:2026-10-24:trade:rakell"}
+
+    def test_headline_without_player_name_falls_back_to_team_key(self):
+        item = _headline("Penguins trade first-round pick to Avalanche", teams=("PIT", "COL"))
+        (event,) = n.breaking_news_events([item], NOON)
+        assert event["key"] == "news:2026-10-24:COL-PIT:trade"
+
+    def test_missing_breaking_news_column_runs_migration_without_crashing(self, monkeypatch):
+        class MissingColCursor(_ReminderCursor):
+            def execute(self, query, params=None):
+                if "notify_breaking_news" in query and query.strip().startswith("SELECT"):
+                    raise n.psycopg2.errors.UndefinedColumn("column notify_breaking_news does not exist")
+                super().execute(query, params)
+
+        cur = MissingColCursor(subs=[SUB])
+
+        def fake_execute_values(cursor, query, rows, fetch=False):
+            fresh = [(k,) for (k,) in rows if k not in cursor.already_sent]
+            cursor.already_sent.update(k for (k,) in rows)
+            return fresh
+
+        monkeypatch.setattr(n.psycopg2, "connect", lambda url: _Conn(cur))
+        monkeypatch.setattr(n.psycopg2.extras, "execute_values", fake_execute_values)
+        monkeypatch.setattr(push, "send", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("should not send")))
+
+        item = _headline("Oilers sign Leon Draisaitl to 8-year extension", teams=("EDM",))
+        assert n.breaking_news_alert(now=NOON, fetch=lambda: {"headlines": [item]}) == 0
+        assert any("ADD COLUMN IF NOT EXISTS notify_breaking_news" in q for q, _ in cur.sql)
 
     def test_ignores_stale_league_wide_and_roundup_headlines_without_waking_db(self, monkeypatch):
         monkeypatch.setattr(n.psycopg2, "connect", lambda url: (_ for _ in ()).throw(AssertionError("connected")))
