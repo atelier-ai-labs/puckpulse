@@ -17,6 +17,12 @@ Investigator cases replay known failures against fixed NHL lookups, so
 they're repeatable; each is scored on the lookups it made, its Action
 line, the cause it names, and a judge.
 
+The posts suite drafts two weeks of made-up nights (evals/post_cases.py), each with a swing, an
+upset and a playoff-odds move, giving the agent its own earlier picks as history, and scores
+variety: no kind of story over 60% of the picks, and at least 2 kinds.
+
+    .venv/bin/python -m evals.agents posts --providers groq
+
 Like evals.run: real free-tier requests, on demand, results saved to
 evals/results/.
 """
@@ -31,14 +37,15 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-from app import briefs, investigate
+from app import briefs, investigate, posts
 from app.dashboard import DashboardClient
 from app.main import today_eastern
 from app.providers import ProviderChain, providers_from_env
 from app.tools import ToolRunner
 
 from .checks import (CheckResult, action_matches, back_to_back, bet_prices, goalie_status, goalies_named,
-                     mentions_any, odds_on_team, team_aliases)
+                     mentions_any, odds_on_team, pick_variety, team_aliases)
+from . import post_cases
 from .investigator_cases import CASES as INVESTIGATOR_CASES
 from .judge import judge
 from .run import DEFAULT_API, JUDGES, RESULTS
@@ -156,9 +163,41 @@ async def run_investigation(chain, judge_chain, case) -> dict:
             "passed": all(c.passed for c in checks)}
 
 
+async def run_post_variety(chain, pace: float) -> dict:
+    """
+    Draft each of two weeks of made-up nights (post_cases), feeding the agent its own earlier picks as
+    history the way the backend does (every draft posted as drafted), and check the picks are varied.
+    """
+    started = time.monotonic()
+    kinds, history, notes = [], [], []
+    for i in range(len(post_cases.NIGHTS)):
+        if i:
+            await asyncio.sleep(pace)
+        day = f"2026-03-{i + 1:02d}"
+        stories = post_cases.night(i)
+        try:
+            post, _ = await posts.draft_post(chain, FixedLookups({}), day, stories, history)
+        except Exception as exc:  # a provider outage is a missing pick, not a crashed run
+            notes.append(f"{day}: {type(exc).__name__}")
+            continue
+        story = next((s for s in stories if post and s["id"] == post["pick"]), None)
+        if not story:
+            notes.append(f"{day}: no valid draft")
+            continue
+        kinds.append(story["kind"].split(":")[0])
+        history.append({"day": day, "story": kinds[-1], "passed_over": sorted({s["kind"].split(":")[0] for s in stories if s is not story}),
+                        "draft": post["x"], "outcome": "as drafted"})
+    check = pick_variety(kinds)
+    if notes:
+        check.detail += f" [{'; '.join(notes)}]"
+    published = CheckResult("published", len(kinds) == len(post_cases.NIGHTS), f"{len(kinds)} of {len(post_cases.NIGHTS)} nights drafted")
+    return {"case": "two_weeks", "picks": kinds, "seconds": round(time.monotonic() - started, 1),
+            "checks": [vars(published), vars(check)], "passed": published.passed and check.passed}
+
+
 async def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("suite", choices=("briefs", "investigator"))
+    parser.add_argument("suite", choices=("briefs", "investigator", "posts"))
     parser.add_argument("--providers", default="gemini,groq")
     parser.add_argument("--games", type=int, default=5, help="briefs: how many of today's games")
     parser.add_argument("--cases", default="", help="investigator: comma-separated case ids (default: all)")
@@ -183,6 +222,8 @@ async def main():
             aliases = team_aliases(await api("/standings/latest"))
             if not cases:
                 raise SystemExit("No games left to brief today.")
+        elif args.suite == "posts":
+            cases = [None]
         else:
             cases = [c for c in INVESTIGATOR_CASES if not args.cases or c.id in args.cases.split(",")]
 
@@ -202,6 +243,8 @@ async def main():
                     await asyncio.sleep(pace)
                 if args.suite == "briefs":
                     result = await run_brief(chain, judge_chain, DashboardClient(args.api), case, aliases)
+                elif args.suite == "posts":
+                    result = await run_post_variety(chain, PACE_SECONDS.get(name, 10))
                 else:
                     result = await run_investigation(chain, judge_chain, case)
                 results.append(result)
