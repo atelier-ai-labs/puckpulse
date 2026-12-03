@@ -170,8 +170,10 @@ def usage_details(usage) -> dict[str, int] | None:
     """Langfuse's token fields from an OpenAI-style usage object."""
     if usage is None:
         return None
-    return {"input": getattr(usage, "prompt_tokens", None) or 0,
-            "output": getattr(usage, "completion_tokens", None) or 0}
+    prompt = getattr(usage, "prompt_tokens", None) or 0
+    completion = getattr(usage, "completion_tokens", None) or 0
+    total = getattr(usage, "total_tokens", None) or (prompt + completion)
+    return {"input": prompt, "output": completion, "total": total}
 
 
 def reply(message) -> dict:

@@ -20,6 +20,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 
 from . import briefs, investigate, posts, tracing, usage
+from .budget import BudgetExceeded, CostTracker, QuestionBudget
 from .config import Settings, get_settings
 from .dashboard import ContextBundle, DashboardClient, DashboardUnavailable
 from .providers import AllProvidersFailed, ProviderChain, echo_tool_call as _echo
@@ -168,6 +169,7 @@ class ChatResponse(BaseModel):
 NOT_CONFIGURED = "PuckPulse AI is not configured yet."
 ALL_BUSY = "PuckPulse AI is taking a breather (its free AI providers are busy). Try again in a minute."
 MID_ANSWER_FAILURE = "PuckPulse AI lost its connection mid-answer. Try asking again."
+BUDGET_EXCEEDED = "This question took too much work to finish. Try asking a narrower question."
 RETRY_AFTER_SECONDS = 20  # what "busy" tells the app to wait before trying again
 
 # Answers to fresh questions (no conversation before them), reused for the
@@ -215,6 +217,7 @@ class IntelligenceService:
         self.lookups = investigate.Lookups()  # the data-check investigator's NHL lookups
         self._answers: OrderedDict = OrderedDict()  # question key -> (saved_at, text, evidence, model label)
         self._clock = clock
+        self.stats = CostTracker()
 
     def _cached(self, request: "ChatRequest", max_age: float):
         key = _question_key(request)
@@ -268,27 +271,42 @@ class IntelligenceService:
 
     async def run_agent(self, request: ChatRequest, *, stream: bool = True):
         """_agent_steps(), as one trace: the question in, the answer out, every model and tool call inside."""
+        budget = QuestionBudget(
+            self.settings.max_question_tokens,
+            self.settings.max_question_seconds,
+            clock=self._clock,
+        )
         trace = tracing.start("chat", input=request.message, metadata={
             "context": request.context.model_dump(exclude_none=True), "history_turns": len(request.history),
         })
         try:
-            async with aclosing(self._agent_steps(request, trace, stream=stream)) as steps:
+            async with aclosing(self._agent_steps(request, trace, budget, stream=stream)) as steps:
                 async for event in steps:
                     if event[0] == "answer":
                         _, text, provider, evidence = event
-                        trace.end(output=text, metadata={"answered_by": provider.label,
-                                                         "evidence": [e["label"] for e in evidence]})
+                        usage.record_question(provider.label, budget)
+                        self.stats.record(budget)
+                        trace.end(output=text, metadata={
+                            "answered_by": provider.label,
+                            "evidence": [e["label"] for e in evidence],
+                            **budget.to_metadata(),
+                        })
                     yield event
+        except BudgetExceeded as exc:
+            usage.record_question(None, budget)
+            self.stats.record(budget)
+            trace.end(level="WARNING", status_message=f"budget exceeded: {exc.reason}", metadata=budget.to_metadata())
+            raise
         except GeneratorExit:  # the reader stopped early (after the answer, or the visitor left)
-            trace.fail("stopped before the answer", level="WARNING")
+            trace.end(level="WARNING", status_message="stopped before the answer", metadata=budget.to_metadata())
             raise
         except BaseException as exc:
-            trace.fail(type(exc).__name__)
+            trace.end(level="ERROR", status_message=type(exc).__name__, metadata=budget.to_metadata())
             raise
         finally:
             trace.end()
 
-    async def _agent_steps(self, request: ChatRequest, trace: tracing.Span, *, stream: bool = True):
+    async def _agent_steps(self, request: ChatRequest, trace: tracing.Span, budget: QuestionBudget, *, stream: bool = True):
         """
         The agent loop. The model sees the page data and the tools; each round
         it either answers or asks for tools, which run here (in parallel) and
@@ -296,7 +314,8 @@ class IntelligenceService:
         ("tool_result", name, arguments, result) as each finishes (for evals
         and tracing), ("text", piece) as the answer streams in, ("reset",)
         if a turn that streamed text turns out to call tools after all, then
-        ("answer", text, provider, evidence).
+        ("answer", text, provider, evidence). Stops cleanly with BudgetExceeded
+        if the question goes over its token or time budget.
         """
         context = await self._context(request)
         runner = ToolRunner(self.dashboard)
@@ -308,38 +327,56 @@ class IntelligenceService:
         evidence = list(context.evidence)
         start = 0
         for round_number in range(MAX_TOOL_ROUNDS + 1):
+            budget.check()
+            budget.rounds += 1
             last_round = round_number == MAX_TOOL_ROUNDS
             if last_round:
                 messages.append({"role": "user", "content": "Answer now using the results you have; no more tools."})
             streamed = False
             offered = None if last_round else TOOLS
-            if stream:
-                async with aclosing(self.chain.stream_with_tools(
-                    messages, offered, self.settings.max_output_tokens, start=start, trace=trace,
-                )) as turn_events:
-                    async for event in turn_events:
-                        if event[0] == "text":
-                            streamed = True
-                            yield event
-                        else:
-                            _, message, provider, start = event
-            else:
-                message, provider, start = await self.chain.complete_with_tools(
-                    messages, offered, self.settings.max_output_tokens, start=start, trace=trace,
-                )
+            budget.record_model_call()
+            try:
+                async with asyncio.timeout(budget.remaining_seconds()):
+                    if stream:
+                        async with aclosing(self.chain.stream_with_tools(
+                            messages, offered, self.settings.max_output_tokens, start=start, trace=trace,
+                            on_usage=budget.record_usage,
+                        )) as turn_events:
+                            async for event in turn_events:
+                                if event[0] == "text":
+                                    streamed = True
+                                    yield event
+                                else:
+                                    _, message, provider, start = event
+                    else:
+                        message, provider, start = await self.chain.complete_with_tools(
+                            messages, offered, self.settings.max_output_tokens, start=start, trace=trace,
+                            on_usage=budget.record_usage,
+                        )
+            except TimeoutError:
+                raise budget.mark_exceeded("time") from None
             calls = [] if last_round else list(message.tool_calls or [])
             if calls and streamed:
                 yield ("reset",)  # it "thought out loud" before calling a tool
             if not calls:
                 yield ("answer", (message.content or "").strip(), provider, evidence)
                 return
+            # Model wants more tool rounds: stop cleanly if we've hit the budget.
+            budget.check()
+            budget.record_tool_calls(len(calls))
             messages.append({"role": "assistant", "content": message.content, "tool_calls": [_echo(c) for c in calls]})
             for call in calls:
                 status, source = LABELS.get(call.function.name, ("Looking that up", "Dashboard data"))
                 yield ("tool", status)
                 if not any(e["label"] == source for e in evidence):
                     evidence.append({"label": source, "endpoint": f"tool:{call.function.name}"})
-            results = await asyncio.gather(*(tracing.tool(trace, runner, c.function.name, c.function.arguments) for c in calls))
+            try:
+                async with asyncio.timeout(budget.remaining_seconds()):
+                    results = await asyncio.gather(
+                        *(tracing.tool(trace, runner, c.function.name, c.function.arguments) for c in calls)
+                    )
+            except TimeoutError:
+                raise budget.mark_exceeded("time") from None
             messages.extend({"role": "tool", "tool_call_id": c.id, "content": r} for c, r in zip(calls, results))
             for c, r in zip(calls, results):
                 yield ("tool_result", c.function.name, c.function.arguments, r)
@@ -347,6 +384,7 @@ class IntelligenceService:
     async def answer(self, request: ChatRequest) -> ChatResponse:
         hit = self._cached(request, CACHE_FRESH_SECONDS)
         if hit:
+            self.stats.record_cache_hit()
             text, evidence, model = hit
             return ChatResponse(answer=text, evidence=[Evidence(**e) for e in evidence], model=model)
         try:
@@ -356,6 +394,8 @@ class IntelligenceService:
                         _, text, provider, evidence = event
                         self._remember(request, text, evidence, provider.label)
                         return ChatResponse(answer=text, evidence=[Evidence(**e) for e in evidence], model=provider.label)
+        except BudgetExceeded:
+            return ChatResponse(answer=BUDGET_EXCEEDED, evidence=[], model=None)
         except (AllProvidersFailed, OpenAIError):
             pass
         stale = self._cached(request, CACHE_STALE_SECONDS)
@@ -368,6 +408,7 @@ class IntelligenceService:
         """Server-sent events: a status line per tool while the agent works, then the answer."""
         hit = self._cached(request, CACHE_FRESH_SECONDS)
         if hit:
+            self.stats.record_cache_hit()
             text, evidence, model = hit
             yield f"data: {json.dumps({'type': 'delta', 'text': text})}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'evidence': evidence, 'model': model})}\n\n"
@@ -391,6 +432,9 @@ class IntelligenceService:
                             yield f"data: {json.dumps({'type': 'delta', 'text': text})}\n\n"
                         self._remember(request, text, evidence, provider.label)
                         yield f"data: {json.dumps({'type': 'done', 'evidence': evidence, 'model': provider.label})}\n\n"
+        except BudgetExceeded:
+            yield f"data: {json.dumps({'type': 'error', 'message': BUDGET_EXCEEDED})}\n\n"
+            return
         except HTTPException as exc:  # not configured, or the dashboard is down
             error = exc.detail
         except AllProvidersFailed:
@@ -538,6 +582,15 @@ async def health_ai():
     body = {"status": "error" if failed else "ok", "providers": [p.name for p in providers],
             "commit": os.getenv("GIT_SHA") or "unknown", **({"failed": failed} if failed else {})}
     return JSONResponse(body, status_code=503 if failed else 200)
+
+
+@app.get("/stats")
+async def stats():
+    """Average token and time cost per question for this running instance."""
+    intel = getattr(app.state, "intelligence", None)
+    if intel is None:
+        return CostTracker().summary(settings.max_question_tokens, settings.max_question_seconds)
+    return intel.stats.summary(intel.settings.max_question_tokens, intel.settings.max_question_seconds)
 
 
 def _require_job_token(request: Request) -> None:

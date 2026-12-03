@@ -61,7 +61,7 @@ applied-AI job postings ask for.
 
 #### PP-002 — A token budget and a cost for every question
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** ai
 - **Goal:** Know what one question costs in tokens and time, and stop runaway questions cleanly.

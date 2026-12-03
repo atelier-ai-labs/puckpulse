@@ -46,3 +46,18 @@ def record(provider, usage) -> None:
     completion = getattr(usage, "completion_tokens", None) or 0
     logger.info("AI usage: purpose=%s provider=%s model=%s prompt=%d completion=%d",
                 _purpose.get(), provider.name, provider.model, prompt, completion)
+
+
+def record_question(provider_label: str | None, budget) -> None:
+    """Log one chat question's total tokens and elapsed time."""
+    logger.info(
+        "AI question: provider=%s prompt=%d completion=%d total=%d elapsed_ms=%d rounds=%d tools=%d budget_exceeded=%s",
+        provider_label or "none",
+        budget.prompt_tokens,
+        budget.completion_tokens,
+        budget.total_tokens,
+        budget.elapsed_ms(),
+        budget.rounds,
+        budget.tool_calls,
+        str(budget.exceeded_reason is not None).lower(),
+    )

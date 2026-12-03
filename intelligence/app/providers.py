@@ -153,7 +153,7 @@ class ProviderChain:
         return f"HTTP {status}" if status else type(exc).__name__
 
     async def complete_with_tools(self, messages: list[dict], tools: list[dict], max_tokens: int, start: int = 0,
-                                  trace: tracing.Span | None = None):
+                                  trace: tracing.Span | None = None, on_usage=None):
         """
         One agent turn: the reply message (text and/or tool calls) and the
         provider that gave it, plus its index so later turns of the same
@@ -173,9 +173,12 @@ class ProviderChain:
                     response = await self._client(provider).chat.completions.create(
                         model=provider.model, messages=messages, max_tokens=max_tokens, **extra,
                     )
-                    usage.record(provider, getattr(response, "usage", None))
+                    call_usage = getattr(response, "usage", None)
+                    usage.record(provider, call_usage)
+                    if on_usage is not None:
+                        on_usage(call_usage)
                     message = response.choices[0].message if response.choices else None
-                    details = tracing.usage_details(getattr(response, "usage", None))
+                    details = tracing.usage_details(call_usage)
                     if message and (message.tool_calls or (message.content or "").strip()):
                         generation.end(output=tracing.reply(message), usage_details=details)
                         return message, provider, index
@@ -198,7 +201,7 @@ class ProviderChain:
         raise AllProvidersFailed()
 
     async def stream_with_tools(self, messages: list[dict], tools: list[dict], max_tokens: int, start: int = 0,
-                                trace: tracing.Span | None = None):
+                                trace: tracing.Span | None = None, on_usage=None):
         """
         complete_with_tools(), streamed: yields ("text", piece) as the
         answer is written, then ("done", message, provider, index). Falls
@@ -221,8 +224,11 @@ class ProviderChain:
                     )
                     text, calls, details, first = [], {}, None, None
                     async for chunk in stream:
-                        usage.record(provider, getattr(chunk, "usage", None))
-                        details = tracing.usage_details(getattr(chunk, "usage", None)) or details
+                        chunk_usage = getattr(chunk, "usage", None)
+                        usage.record(provider, chunk_usage)
+                        if chunk_usage is not None and on_usage is not None:
+                            on_usage(chunk_usage)
+                        details = tracing.usage_details(chunk_usage) or details
                         delta = chunk.choices[0].delta if chunk.choices else None
                         if delta is None:
                             continue
