@@ -93,7 +93,7 @@ bets into a real bet journal.
 
 #### PP-004 — Smart alerts
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** growth
 - **Goal:** Ship at least one new alert type that matters, such as "your team's playoff odds jumped 15%",

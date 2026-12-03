@@ -1510,8 +1510,9 @@ def push_subscribe(request: Request, body: PushSubscriptionIn):
             cur.execute(
                 """
                 INSERT INTO push_subscriptions (endpoint, p256dh, auth, teams, notify_starts, notify_goals,
-                                                notify_goals_against, notify_finals, notify_value, is_creator)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                                notify_goals_against, notify_finals, notify_value, notify_breaking_news,
+                                                is_creator)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (endpoint) DO UPDATE SET
                     p256dh = EXCLUDED.p256dh,
                     auth = EXCLUDED.auth,
@@ -1521,11 +1522,12 @@ def push_subscribe(request: Request, body: PushSubscriptionIn):
                     notify_goals_against = EXCLUDED.notify_goals_against,
                     notify_finals = EXCLUDED.notify_finals,
                     notify_value = EXCLUDED.notify_value,
+                    notify_breaking_news = EXCLUDED.notify_breaking_news,
                     is_creator = push_subscriptions.is_creator OR EXCLUDED.is_creator,
                     updated_at = NOW()
                 """,
                 (body.endpoint, body.keys.p256dh, body.keys.auth, teams, body.starts, body.goals, body.goals_against,
-                 body.finals, body.value, push.is_creator_key(body.creator_key)),
+                 body.finals, body.value, body.breaking_news, push.is_creator_key(body.creator_key)),
             )
         conn.commit()
     except HTTPException:

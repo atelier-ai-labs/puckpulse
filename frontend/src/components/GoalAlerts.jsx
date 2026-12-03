@@ -7,6 +7,7 @@ const KINDS = [
   ["goals_against", "Goals against"],
   ["finals", "Final scores"],
   ["value", "Value of the night (any team)"],
+  ["breaking_news", "Breaking news (trades, signings, injuries)"],
 ];
 
 // What this device is alerted about, and for which followed teams. Each

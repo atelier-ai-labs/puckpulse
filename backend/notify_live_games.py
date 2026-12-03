@@ -11,6 +11,7 @@ two without touching the database.
 
 import logging
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -31,6 +32,7 @@ logger = setup_logging("notify_live_games", log_to_file=False)
 SCORE_URL = "https://api-web.nhle.com/v1/score/now"
 SWING_URL = "https://nhl-dashboard-api.bravecoast-a5240643.westus2.azurecontainerapps.io/swing-of-the-night?date={day}"
 VALUE_URL = "https://nhl-dashboard-api.bravecoast-a5240643.westus2.azurecontainerapps.io/value-of-the-night?date={day}"
+NEWS_URL = "https://nhl-dashboard-api.bravecoast-a5240643.westus2.azurecontainerapps.io/news?limit=40"
 EASTERN = ZoneInfo("America/New_York")
 REMINDER_HOURS = range(10, 14)  # ET: the morning after, once the nightly run has finished
 RECENT = timedelta(hours=6)  # ignore games that started longer ago (yesterday's finals linger in the feed)
@@ -258,7 +260,7 @@ def subscribers(cur, teams, kind, scorer=None):
             (teams, scorer, scorer),
         )
     else:
-        column = {"starts": "notify_starts", "finals": "notify_finals"}[kind]
+        column = {"starts": "notify_starts", "finals": "notify_finals", "breaking_news": "notify_breaking_news"}[kind]
         cur.execute(
             f"SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE teams && %s::text[] AND {column}",
             (teams,),
@@ -451,6 +453,137 @@ def value_alert(now=None, fetch=None):
         sent = sum(deliver(cur, key, sub, payload, 6 * 3600) for sub in subs)
         logger.info("%s -> %s [%d of %d accepted]", key, payload["title"], sent, len(subs))
         return sent
+
+
+# Breaking news (opt-in, followed teams only): trades, signings/extensions,
+# major injuries/LTIR/surgery, suspensions, coaching/GM changes, waivers/buyouts,
+# and retirements. Opinion, rumors, previews, recaps, and multi-team roundups
+# are filtered out so this stays quiet until something real happens.
+BREAKING_NEWS_MAX_AGE = timedelta(hours=2)
+BREAKING_NEWS_MAX_TEAMS = 4
+
+_BREAKING_NOISE = re.compile(
+    r"\?|\b(?:rumors?|preview|recap|power rankings?|mailbag|fantasy|mock draft|grades?|"
+    r"winners and losers|takeaways|predictions?|projections?|tracker|highlights?|"
+    r"32 thoughts|waiver wire|what (?:to|we)|should|could|why|signs? of)\b",
+    re.I,
+)
+_JERSEY_RETIREMENT = re.compile(r"\b(?:jersey|number|sweater)\b", re.I)
+_BREAKING_CATEGORIES = (
+    ("trade", re.compile(
+        r"\b(?:trad(?:ed|es)|acquir(?:ed|es|e)|"
+        r"trade(?!\s+(?:deadline|rumors?|talk|bait|board|targets?|candidates?|grades?|tracker|block|watch|speculation|value|market|chatter)))\b",
+        re.I,
+    )),
+    ("signing", re.compile(
+        r"\b(?:re-?sign(?:s|ed|ing)?|sign(?:s|ed)?(?!\s+of\b)|\d+-year.{0,15}(?:contract|deal|extension)|contract extension)\b",
+        re.I,
+    )),
+    ("injury", re.compile(
+        r"\b(?:surgery|LTIR|injured reserve|out for (?:the )?season|out indefinitely|"
+        r"out \d+(?:-\d+)?\+? (?:weeks?|months?)|week-to-week|month-to-month)\b",
+        re.I,
+    )),
+    ("suspension", re.compile(r"\b(?:suspend(?:ed|s)|suspension)\b", re.I)),
+    ("coaching", re.compile(
+        r"\b(?:fired|hired|part(?:s|ed)? ways with|"
+        r"(?:fire|fires|hire|hires|name|named|names)\b.{0,30}\b(?:head coach|coach|general manager|gm))\b",
+        re.I,
+    )),
+    ("waivers", re.compile(r"\b(?:on waivers|waived|claimed off waivers|buyout|buy(?:s|ing)? out|bought out)\b", re.I)),
+    ("retirement", re.compile(r"\bretir(?:es|ed|ing|ement)\b", re.I)),
+)
+
+
+def breaking_news_category(item):
+    """Return a breaking-news category ('trade', 'signing', ...) for a headline, or None if it's routine/noise."""
+    title = (item.get("title") or "").strip()
+    if not title or _BREAKING_NOISE.search(title):
+        return None
+    for category, pattern in _BREAKING_CATEGORIES:
+        if pattern.search(title):
+            if category == "retirement" and _JERSEY_RETIREMENT.search(title):
+                return None
+            return category
+    return None
+
+
+def breaking_news_events(headlines, now):
+    """
+    Turn fresh breaking headlines into push events. Keyed by day + teams +
+    category so a second outlet covering the same trade or a busy free-agency
+    day never double-alerts.
+    """
+    events, seen = [], set()
+    for item in headlines or ():
+        raw_teams = item.get("teams") or []
+        teams = sorted({str(t).upper() for t in raw_teams if t})
+        if not (1 <= len(teams) <= BREAKING_NEWS_MAX_TEAMS):
+            continue
+        published_raw = item.get("published")
+        if not published_raw:
+            continue
+        try:
+            published = datetime.fromisoformat(published_raw.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if now - published > BREAKING_NEWS_MAX_AGE:
+            continue
+        category = breaking_news_category(item)
+        if not category:
+            continue
+        day = published.astimezone(EASTERN).date().isoformat()
+        team_slug = "-".join(teams)
+        key = f"news:{day}:{team_slug}:{category}"
+        if key in seen:
+            continue
+        seen.add(key)
+        title = item["title"].strip()
+        source = (item.get("source") or "").strip()
+        events.append({
+            "key": key,
+            "kind": "breaking_news",
+            "ttl": 6 * 3600,
+            "teams": teams,
+            "payload": {
+                "title": f"📰 Breaking ({', '.join(teams)})",
+                "body": f"{title} — {source}" if source else title,
+                "url": "/news",
+                "tag": f"news-{day}-{team_slug}-{category}",
+            },
+        })
+    return events
+
+
+def breaking_news_alert(now=None, fetch=None):
+    """
+    Breaking news (trades, signings, major injuries) to devices that opted in
+    (notify_breaking_news) and follow at least one team in the story. Fetches
+    from the API first so quiet runs never wake the database. Returns pushes sent.
+    """
+    now = now or datetime.now(timezone.utc)
+    try:
+        data = (fetch or (lambda: requests.get(NEWS_URL, timeout=30).json()))()
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning("Breaking news check unavailable (%s)", exc.__class__.__name__)
+        return 0
+    events = breaking_news_events(data.get("headlines", []), now)
+    keys = {e["key"] for e in events}
+    if not events or keys <= _claimed:
+        return 0
+    sent = 0
+    with psycopg2.connect(DATABASE_URL) as conn, conn.cursor() as cur:
+        fresh = claim(cur, [e["key"] for e in events])
+        conn.commit()
+        if len(_claimed) > CLAIMED_MAX:
+            _claimed.clear()
+        _claimed.update(keys)
+        for event in (e for e in events if e["key"] in fresh):
+            subs = subscribers(cur, event["teams"], "breaking_news")
+            accepted = sum(deliver(cur, event["key"], sub, event["payload"], event["ttl"]) for sub in subs)
+            sent += accepted
+            logger.info("%s -> %s [%d of %d accepted]", event["key"], event["payload"]["title"], accepted, len(subs))
+    return sent
 
 
 if __name__ == "__main__":
