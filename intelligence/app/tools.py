@@ -13,10 +13,10 @@ import inspect
 import json
 import logging
 import math
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from . import compact
 from .dashboard import DashboardClient, DashboardUnavailable
@@ -42,6 +42,23 @@ def _validate_iso_date(value: str | None, field_name: str) -> str | None:
         raise ValueError(f"{field_name} must be YYYY-MM-DD") from exc
 
 
+def _coerce_int(value: Any) -> Any:
+    """Accept whole-number floats (5.0) and integer strings ("5") that providers sometimes emit."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        digits = stripped[1:] if stripped[:1] in "+-" else stripped
+        if digits.isdigit():
+            return int(stripped)
+    return value
+
+
+ToolInt = Annotated[int, BeforeValidator(_coerce_int)]
+
+
 class ToolInput(BaseModel):
     """Base schema for every assistant tool's arguments."""
 
@@ -62,7 +79,16 @@ class GetPlayoffOddsInput(ToolInput):
 
 class GetScheduleInput(ToolInput):
     team: str = Field(min_length=1, description=TEAM_DESC)
-    games: int = Field(default=5, ge=1, le=20, description="How many upcoming games. Default 5.")
+    games: ToolInt = Field(
+        default=5,
+        description="How many upcoming games. Default 5.",
+        json_schema_extra={"minimum": 1, "maximum": 20},
+    )
+
+    @field_validator("games")
+    @classmethod
+    def _cap_games(cls, value: int) -> int:
+        return max(1, min(value, 20))
 
 
 class ExplainOddsInput(ToolInput):
@@ -76,9 +102,9 @@ class RankScheduleStrengthInput(ToolInput):
 
 class SimulateScenarioInput(ToolInput):
     team: str = Field(min_length=1, description=TEAM_DESC)
-    games: int = Field(ge=1, le=30, description="How many of its next games.")
-    wins: int = Field(ge=0, le=30)
-    ot_losses: int = Field(default=0, ge=0, le=30, description="Losses in overtime/shootout (still a point). Default 0.")
+    games: ToolInt = Field(ge=1, le=30, description="How many of its next games.")
+    wins: ToolInt = Field(ge=0, le=30)
+    ot_losses: ToolInt = Field(default=0, ge=0, le=30, description="Losses in overtime/shootout (still a point). Default 0.")
 
     @model_validator(mode="after")
     def _record_fits_games(self) -> "SimulateScenarioInput":
@@ -105,7 +131,7 @@ class SimulateInjuryReturnInput(ToolInput):
 
 class PlayoffPathInput(ToolInput):
     team: str = Field(min_length=1, description=TEAM_DESC)
-    games: int = Field(default=10, ge=1, le=15, description="Default 10.")
+    games: ToolInt = Field(default=10, ge=1, le=15, description="Default 10.")
 
 
 class GetRecentResultsInput(ToolInput):
@@ -222,8 +248,8 @@ def _parameters(model: type[ToolInput]) -> dict[str, Any]:
                 clean = {**non_null[0], **clean}
             else:
                 clean["anyOf"] = non_null
-        if clean.get("default") is None:
-            clean.pop("default", None)
+        clean.pop("default", None)
+        clean.pop("minLength", None)
         properties[name] = clean
     return {"type": "object", "properties": properties, "required": list(schema.get("required", []))}
 

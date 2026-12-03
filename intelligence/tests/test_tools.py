@@ -718,6 +718,8 @@ class TestToolInputSchemas:
             for prop in params["properties"].values():
                 assert "title" not in prop
                 assert "anyOf" not in prop
+                assert "default" not in prop
+                assert "minLength" not in prop
 
 
 @pytest.mark.asyncio
@@ -729,21 +731,36 @@ class TestToolInputValidation:
     async def test_strict_type_checks_reject_wrong_types_without_calling_dashboard(self):
         seen = []
         bad_team = await self.call("get_team", {"team": 123}, seen)
-        bad_games_str = await self.call("get_schedule", {"team": "PIT", "games": "5"}, seen)
+        bad_games_str = await self.call("get_schedule", {"team": "PIT", "games": "five"}, seen)
+        bad_games_float = await self.call("get_schedule", {"team": "PIT", "games": 5.5}, seen)
         bad_games_bool = await self.call("get_schedule", {"team": "PIT", "games": True}, seen)
 
         assert "team" in bad_team["error"] and "string" in bad_team["error"]
         assert "games" in bad_games_str["error"] and "integer" in bad_games_str["error"]
+        assert "games" in bad_games_float["error"] and "integer" in bad_games_float["error"]
         assert "games" in bad_games_bool["error"] and "integer" in bad_games_bool["error"]
         assert seen == []
 
+    async def test_integer_strings_whole_floats_and_schedule_capping_are_accepted(self):
+        seen = []
+        scenario = await self.call("simulate_scenario", {"team": "PIT", "games": "4", "wins": 4.0}, seen)
+        assert scenario == SCENARIO_FOR_MODEL
+        assert "/season-sim/scenario?team=PIT&games=4&wins=4&ot_losses=0" in seen
+
+        assert TOOL_INPUTS["get_schedule"].model_validate({"team": "PIT", "games": 25}).games == 20
+        assert TOOL_INPUTS["get_schedule"].model_validate({"team": "PIT", "games": 0}).games == 1
+        assert TOOL_INPUTS["get_schedule"].model_validate({"team": "PIT", "games": "2"}).games == 2
+        assert TOOL_INPUTS["get_schedule"].model_validate({"team": "PIT", "games": 2.0}).games == 2
+        capped = await self.call("get_schedule", {"team": "PIT", "games": 25})
+        assert "error" not in capped and len(capped["next"]) == 2
+
     async def test_range_and_record_bounds_return_readable_errors(self):
         seen = []
-        too_many = await self.call("get_schedule", {"team": "PIT", "games": 25}, seen)
+        too_many = await self.call("simulate_scenario", {"team": "PIT", "games": 35, "wins": 10}, seen)
         too_few = await self.call("playoff_path", {"team": "PIT", "games": 0}, seen)
         impossible = await self.call("simulate_scenario", {"team": "PIT", "games": 5, "wins": 4, "ot_losses": 2}, seen)
 
-        assert "games" in too_many["error"] and "20" in too_many["error"]
+        assert "games" in too_many["error"] and "30" in too_many["error"]
         assert "games" in too_few["error"] and "1" in too_few["error"]
         assert "wins + ot_losses cannot exceed games" in impossible["error"]
         assert seen == []
