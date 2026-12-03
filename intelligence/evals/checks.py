@@ -232,3 +232,18 @@ def action_matches(text: str, expected: str) -> CheckResult:
     else:
         ok = expected.lower() in action.lower()
     return CheckResult("action", ok, f"wanted {expected!r}, got {action[:90]!r}")
+
+
+def pick_variety(kinds: list[str], max_share=0.6, min_kinds=2) -> CheckResult:
+    """
+    The picks (one kind of story per night) aren't all the same: no kind is more than `max_share` of them,
+    and at least `min_kinds` different kinds appear.
+    """
+    if not kinds:
+        return CheckResult("variety", False, "no picks")
+    counts = {k: kinds.count(k) for k in dict.fromkeys(kinds)}
+    top, n = max(counts.items(), key=lambda kv: kv[1])
+    share = n / len(kinds)
+    ok = share <= max_share and len(counts) >= min_kinds
+    return CheckResult("variety", ok, f"{len(counts)} kinds in {len(kinds)} picks, top '{top}' {share:.0%} "
+                                      f"(need at most {max_share:.0%} and {min_kinds}+ kinds): {counts}")
