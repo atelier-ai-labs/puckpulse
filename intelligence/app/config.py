@@ -11,6 +11,8 @@ class Settings:
     providers: list[Provider] = field(default_factory=list)
     max_output_tokens: int = 600
     max_context_chars: int = 24000
+    max_question_tokens: int = 20000
+    max_question_seconds: float = 30.0
     digest_token: str = ""  # shared secret: only the daily job may ask for a digest
 
 
@@ -38,5 +40,7 @@ def get_settings() -> Settings:
         providers=providers_from_env(),
         max_output_tokens=int(_env("AI_MAX_OUTPUT_TOKENS", "OPENAI_MAX_OUTPUT_TOKENS", "600")),
         max_context_chars=int(_env("AI_MAX_CONTEXT_CHARS", "OPENAI_MAX_CONTEXT_CHARS", "24000")),
+        max_question_tokens=int(os.getenv("AI_MAX_QUESTION_TOKENS") or "20000"),
+        max_question_seconds=float(os.getenv("AI_MAX_QUESTION_SECONDS") or "30"),
         digest_token=os.getenv("DIGEST_TOKEN", ""),
     )

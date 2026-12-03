@@ -44,17 +44,29 @@ JUDGES = ("gemini", "groq")
 
 async def run_case(service, case, truth, judge_chain):
     calls = 0
+    tokens = [0, 0]  # [prompt, completion]
     real = service.chain.complete_with_tools
     real_stream = service.chain.stream_with_tools
+
+    def track_usage(orig):
+        def hook(u):
+            if u is not None:
+                tokens[0] += getattr(u, "prompt_tokens", None) or 0
+                tokens[1] += getattr(u, "completion_tokens", None) or 0
+            if orig is not None:
+                orig(u)
+        return hook
 
     async def counted(*args, **kwargs):
         nonlocal calls
         calls += 1
+        kwargs["on_usage"] = track_usage(kwargs.get("on_usage"))
         return await real(*args, **kwargs)
 
     async def counted_stream(*args, **kwargs):
         nonlocal calls
         calls += 1
+        kwargs["on_usage"] = track_usage(kwargs.get("on_usage"))
         async for event in real_stream(*args, **kwargs):
             yield event
 
@@ -98,7 +110,9 @@ async def run_case(service, case, truth, judge_chain):
             checks.append(vars(await judge(judge_chain, truth.get("question", case.question), answer, truth["rubric"])))
     return {
         "case": case.id, "question": truth.get("question", case.question), "answer": answer, "seconds": round(seconds, 1),
-        "model_calls": calls, "tools": [f"{n}({a})" for n, a, _ in trace if n != "facts"], "checks": checks,
+        "model_calls": calls, "prompt_tokens": tokens[0], "completion_tokens": tokens[1],
+        "total_tokens": tokens[0] + tokens[1],
+        "tools": [f"{n}({a})" for n, a, _ in trace if n != "facts"], "checks": checks,
         "passed": all(c["passed"] for c in checks),
     }
 
@@ -157,7 +171,7 @@ async def main():
 
     print("\nScorecard")
     check_names = ["tool", "facts", "number", "grounded", "judge"]
-    print(f"  {'provider':<9}{'cases':>8}  " + "  ".join(f"{c:>8}" for c in check_names))
+    print(f"  {'provider':<9}{'cases':>8}  " + "  ".join(f"{c:>8}" for c in check_names) + f"  {'avg_s':>6}  {'avg_tok':>8}")
     for name, run in report["runs"].items():
         scored = [r for r in run["results"] if "skipped" not in r]
         row = []
@@ -165,7 +179,9 @@ async def main():
             relevant = [c for r in scored for c in r["checks"] if c["name"] == check]
             row.append(f"{sum(c['passed'] for c in relevant)}/{len(relevant)}" if relevant else "-")
         passed = sum(r["passed"] for r in scored)
-        print(f"  {name:<9}{passed:>4}/{len(scored):<3}  " + "  ".join(f"{v:>8}" for v in row))
+        avg_s = sum(r.get("seconds", 0) for r in scored) / len(scored) if scored else 0.0
+        avg_tok = round(sum(r.get("total_tokens", 0) for r in scored) / len(scored)) if scored else 0
+        print(f"  {name:<9}{passed:>4}/{len(scored):<3}  " + "  ".join(f"{v:>8}" for v in row) + f"  {avg_s:>5.1f}s  {avg_tok:>8}")
 
     RESULTS.mkdir(exist_ok=True)
     path = RESULTS / f"{datetime.now().strftime('%Y-%m-%d_%H%M')}.json"
