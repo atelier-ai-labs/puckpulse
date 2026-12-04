@@ -34,7 +34,7 @@ import psycopg2.extras
 import sentry_sdk
 from dotenv import load_dotenv
 from pydantic import TypeAdapter
-from fastapi import FastAPI, HTTPException, Path, Query, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -1691,7 +1691,7 @@ def _pickem_tables_missing(exc):
 
 @app.post("/feedback")
 @limiter.limit(FEEDBACK_RATE_LIMIT)
-def send_feedback(request: Request, body: FeedbackIn):
+def send_feedback(request: Request, body: FeedbackIn, background: BackgroundTasks):
     """
     A visitor's idea or bug report, stored for Nate to read (feedback.py).
     Never read back by the API. A filled-in honeypot gets the same "thanks"
@@ -1717,6 +1717,7 @@ def send_feedback(request: Request, body: FeedbackIn):
         raise HTTPException(status_code=503, detail="Feedback isn't set up yet.")
     finally:
         conn.close()
+    background.add_task(feedback.push_to_verre, body.kind, message, feedback.clean(body.page, 200))
     return {"ok": True}
 
 
