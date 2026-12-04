@@ -13,8 +13,14 @@ Usage:
 """
 
 import argparse
+import hashlib
+import hmac
+import json
+import logging
 import os
 import re
+import uuid
+from datetime import datetime, timezone
 
 KINDS = ("idea", "bug")
 MAX_MESSAGE = 1000
@@ -43,6 +49,34 @@ def clean(text, limit):
     """Trimmed, without control characters (newlines kept), at most `limit` characters; None if empty."""
     text = _CONTROL.sub("", (text or "")).strip()[:limit]
     return text or None
+
+
+def push_to_verre(kind, message, page, post=None):
+    """Hand the new item to Verre (Atelier HQ) so she can read it and tell Nate. Never the contact details:
+    only what was written, its kind, the page and when. Signed with VERRE_EVIDENCE_SECRET (HMAC-SHA256 of the
+    body, like GitHub's webhooks). Off unless VERRE_EVIDENCE_URL and the secret are both set. Best effort:
+    runs after the visitor's "thanks", and a failure is logged without the message.
+    The API role can't read rows back (no RETURNING id), so the reference is a random id."""
+    url, secret = os.environ.get("VERRE_EVIDENCE_URL"), os.environ.get("VERRE_EVIDENCE_SECRET")
+    if not (url and secret):
+        return False
+    now = datetime.now(timezone.utc).isoformat()
+    body = json.dumps({"id": uuid.uuid4().hex, "kind": kind, "message": message, "page": page,
+                       "created_at": now, "sent_at": now}).encode()
+    sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if post is None:
+        import requests
+        post = requests.post
+    try:
+        r = post(url, data=body, timeout=5,
+                 headers={"Content-Type": "application/json", "X-Evidence-Signature": sig})
+        if r.status_code >= 300:
+            logging.getLogger(__name__).warning("Verre didn't take the feedback: HTTP %s", r.status_code)
+            return False
+        return True
+    except Exception as e:  # noqa: BLE001 - the feedback is already stored; Verre can do without it
+        logging.getLogger(__name__).warning("Couldn't reach Verre with the feedback: %s", type(e).__name__)
+        return False
 
 
 def main():
