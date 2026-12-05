@@ -221,7 +221,7 @@ class TestTools:
         assert result["moves"] == ["8477946:PIT"]
 
     async def test_roster_change_errors_reach_the_model(self):
-        assert "goalie" in (await self.call("simulate_roster_change", {"player": "Jarry"}))["error"]
+        assert "not on a roster" in (await self.call("simulate_roster_change", {"player": "Jarry"}))["error"]
         assert "multiple_matches" in await self.call("simulate_roster_change", {"player": "Sidney"})
 
     async def test_playoff_odds_history(self):
