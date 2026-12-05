@@ -77,7 +77,7 @@ def dashboard(seen=None):
         if request.url.path == "/season-sim/roster-change":
             moves = request.url.params.get_list("move")
             if moves[0].startswith("8471000"):
-                return httpx.Response(404, json={"detail": "No value for player 8471000 (goalie, or not on a roster)."})
+                return httpx.Response(404, json={"detail": "No value for player 8471000 (not on a roster)."})
             return httpx.Response(200, json={"moves": moves, "teams": []})
         if request.url.path == "/season-sim/scenario":
             return httpx.Response(200, json=SCENARIO)

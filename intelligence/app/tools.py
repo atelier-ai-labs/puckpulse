@@ -122,6 +122,7 @@ class SimulateRosterChangeInput(ToolInput):
 class SimulateInjuryReturnInput(ToolInput):
     player: str = Field(min_length=1, description="e.g. 'Seth Jarvis'.")
     return_date: str | None = Field(default=None, description="Optional YYYY-MM-DD, for a hypothetical; default his expected return.")
+    games_out: ToolInt | None = Field(default=None, ge=1, le=82, description="Optional: out for his team's next N games, then back (instead of a date).")
 
     @field_validator("return_date")
     @classmethod
@@ -301,11 +302,11 @@ TOOLS = [
     _fn("simulate_roster_change",
         "Simulate a hypothetical trade with the playoff-odds model: each affected team's playoff odds with and without "
         "the move, from the player's value in goals/game. Use for 'what if they traded X', 'what if X goes to Y', or "
-        "'X for Y'. Not for injuries (use simulate_injury_return). Skaters only."),
+        "'X for Y'. Not for injuries (use simulate_injury_return). Skaters and goalies."),
     _fn("simulate_injury_return",
         "What a player's return from injury is worth to his team (not a trade: he stays put): its playoff odds healthy, "
         "back on his expected return date (from the injury report), and out for the rest of the season. Also for "
-        "'what if X is out until <date>' or 'for the season'. Skaters only."),
+        "'what if X is out until <date>', 'for N games' or 'for the season'. Skaters and goalies."),
     _fn("playoff_path",
         "What a team needs: its playoff odds for every possible record over its next games (e.g. 0-10 up to 10-0), from the model."),
     _fn("get_recent_results", "A team's most recent results (up to its last 5 games): scores, opponents, W/L/OT, and any game in progress."),
@@ -708,7 +709,7 @@ class ToolRunner:
                            "of the season, a rough estimate that ignores line chemistry and the salary cap: say so.",
         }
 
-    async def _tool_simulate_injury_return(self, player: str, return_date: str | None = None):
+    async def _tool_simulate_injury_return(self, player: str, return_date: str | None = None, games_out: int | None = None):
         matches = await self._match_players(player)
         if len(matches) > 1:
             return self._ambiguous(matches)
@@ -718,7 +719,9 @@ class ToolRunner:
         injury = next((compact._clean(i) for rows in (report.get("teams") or {}).values() for i in rows
                        if (i.get("player") or "").lower() == name), None)
         latest = next((u for u in feed.get("updates", []) if (u.get("player") or "").lower() == name), None)
-        if return_date:
+        if games_out:
+            back, basis = None, f"out for his team's next {games_out} games, as asked"
+        elif return_date:
             try:
                 back, basis = str(_parse_date(return_date)), "the date asked about"
             except ValueError as exc:
@@ -729,7 +732,7 @@ class ToolRunner:
             back, basis = None, "on the injury report with no expected return"
         else:
             back, basis = _today(), "not on the injury report, so available now"
-        query = f"/season-sim/injury?player={who['player_id']}" + (f"&back={back}" if back else "")
+        query = f"/season-sim/injury?player={who['player_id']}" + (f"&back={back}" if back else "") + (f"&games={games_out}" if games_out else "")
         try:
             result = await self.dashboard._get(query)
         except DashboardUnavailable as exc:
@@ -741,15 +744,19 @@ class ToolRunner:
         pts = {k: v["avg_points"] for k, v in result["scenarios"].items()}
         with_him = pct.get("back_on_return_date", pct["healthy_now"])
         with_him_pts = pts.get("back_on_return_date", pts["healthy_now"])
+        # Out N games: what missing them costs (healthy vs. out N games), not the return-date framing.
+        lost = "out_n_games" if games_out else "out_for_season"
+        if games_out:
+            with_him, with_him_pts = pct["healthy_now"], pts["healthy_now"]
         return compact._clean({
             "player": result["player"], "team": result["team"], "return_date": back, "return_date_basis": basis,
             "injury_report": injury, "latest_update": {"update": latest.get("title"), "detail": latest.get("summary"),
                                                        "published": (latest.get("published") or "")[:16]} if latest else None,
             "team_games_missed_before_return": result.get("team_games_missed_before_return"),
             "playoff_odds_pct": pct,
-            "worth_to_team_pct_points": round(with_him - pct["out_for_season"], 1),
+            "worth_to_team_pct_points": round(with_him - pct[lost], 1),
             "projected_standings_points": pts,
-            "worth_to_team_standings_points": round(with_him_pts - pts["out_for_season"], 1),
+            "worth_to_team_standings_points": round(with_him_pts - pts[lost], 1),
             "value_goals_per_game": result["value_goals_per_game"],
             "how_to_read": "healthy_now is the published playoff odds: the model already counts injured players as "
                            "healthy. What his return is worth = his team's odds (and projected standings points) with him "

@@ -841,6 +841,29 @@ def compute_player_values(season_id):
         logger.warning(f"Couldn't compute player values ({exc}); roster-change scenarios unavailable today")
         return {}
     logger.info(f"Player values for {len(values)} skaters")
+    values.update(compute_goalie_values(season_id))
+    return values
+
+
+def compute_goalie_values(season_id):
+    """
+    Goalie values for the same scenarios (player_values.goalie_values()),
+    on the goalie prior's inputs. Best effort: {} costs only goalie
+    scenarios, not the skater ones.
+    """
+    import player_values as pv
+
+    start = season_id // 10000
+    try:
+        last, before_last = (goalie_season(y, stored_goalie_xg(y * 10000 + y + 1)) for y in (start - 1, start - 2))
+        rosters = load_rosters(goalies=True)
+        regulars = {pid: {"name": g["name"], "value": 1.0} for pid, g in last.items() if g["gp"] >= GOALIE_LOOKUP_MIN_GP}
+        rosters.update(missing_player_teams(regulars, last, rosters))
+        values = pv.goalie_values(pv.goalie_rates(last, before_last), last, rosters)
+    except Exception as exc:  # network, parse, or DB
+        logger.warning(f"Couldn't compute goalie values ({exc}); goalie scenarios unavailable today")
+        return {}
+    logger.info(f"Player values for {len(values)} goalies")
     return values
 
 

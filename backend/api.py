@@ -1352,7 +1352,7 @@ def season_sim_roster_change(
         try:
             return season_scenarios.roster_change(payload, list(moves))
         except season_scenarios.UnknownPlayer as exc:
-            raise HTTPException(status_code=404, detail=f"No value for player {exc} (goalie, or not on a roster).") from exc
+            raise HTTPException(status_code=404, detail=f"No value for player {exc} (not on a roster).") from exc
         except season_scenarios.UnknownTeam as exc:
             raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
         except ValueError as exc:
@@ -1367,21 +1367,23 @@ def season_sim_injury(
     request: Request,
     player: int = Query(..., gt=0, description="The injured player's NHL id"),
     back: Optional[date] = Query(None, description="His expected return date; without it, only healthy vs. out for the season"),
+    games: Optional[int] = Query(None, ge=0, le=100, description="Out for his team's next N games, then back"),
 ):
     """
     What an injured player's return is worth: his team's playoff odds
     healthy now, back on `back` (missing the games before it), and out for
-    the rest of the season (season_scenarios.injury_return). Not a trade:
+    the rest of the season, or his next `games` games; skaters and goalies
+    (season_scenarios.injury_return). Not a trade:
     see /season-sim/roster-change for that.
     """
     payload = _latest_sim_inputs()
-    key = (payload["as_of_date"], "injury", player, str(back) if back else None)
+    key = (payload["as_of_date"], "injury", player, str(back) if back else None, games)
 
     def run():
         try:
-            return season_scenarios.injury_return(payload, player, str(back) if back else None)
+            return season_scenarios.injury_return(payload, player, str(back) if back else None, games=games)
         except season_scenarios.UnknownPlayer as exc:
-            raise HTTPException(status_code=404, detail=f"No value for player {exc} (a goalie, or not on an NHL team).") from exc
+            raise HTTPException(status_code=404, detail=f"No value for player {exc} (not on an NHL team).") from exc
         except season_scenarios.UnknownTeam as exc:
             raise HTTPException(status_code=404, detail=f"Unknown team '{exc}'.") from exc
         except ValueError as exc:
