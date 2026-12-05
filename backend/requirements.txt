@@ -4,9 +4,9 @@ psycopg2-binary==2.9.13
 pillow==13.0.0          # link preview images (og_image.py)
 python-dotenv==1.2.4
 fastapi==0.165.0
-uvicorn[standard]==0.54.0
+uvicorn[standard]==0.55.0
 gunicorn==27.0.1
 slowapi==0.1.10
-sentry-sdk==3.0.0
+sentry-sdk==3.0.2
 pywebpush==2.5.0
 numpy==2.5.5        # war_v2.py / rapm.py (the nightly WAR step); also train_xg.py
