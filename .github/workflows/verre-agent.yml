@@ -23,6 +23,7 @@ on:
       model: { description: "Model for the agent", required: true }
       brief: { description: "The work order (base64)", required: true }
       fix: { description: "1 for a fix round on the existing PR", required: false, default: "" }
+      sources: { description: "Data source hosts the agent may read, comma-separated (HQ-021)", required: false, default: "" }
 
 permissions: {}   # each job asks for only what it needs
 
@@ -46,6 +47,7 @@ jobs:
       MODEL: ${{ inputs.model }}
       BRIEF: ${{ inputs.brief }}
       FIX: ${{ inputs.fix }}
+      SOURCES: ${{ inputs.sources }}
     steps:
       - name: Check the inputs
         run: |
@@ -56,6 +58,7 @@ jobs:
           [[ "$AGENT" == claude || "$AGENT" == gemini ]] || { echo "::error::unknown agent"; exit 1; }
           [[ "$MODEL" =~ ^[a-z0-9.-]+$ ]] || { echo "::error::bad model name"; exit 1; }
           [[ -z "$FIX" || "$FIX" == 1 ]] || { echo "::error::fix must be empty or 1"; exit 1; }
+          [[ -z "$SOURCES" || "$SOURCES" =~ ^[a-z0-9.-]+(,[a-z0-9.-]+){0,4}$ ]] || { echo "::error::bad data sources"; exit 1; }
 
       - uses: actions/checkout@v7
         with:
@@ -112,6 +115,20 @@ jobs:
             echo "$eof"
           } >> "$GITHUB_OUTPUT"
 
+      # HQ-021: the project's data sources (Verre's project setting), so the agent can look at real data instead
+      # of guessing or stopping. Only these hosts, read-only: WebFetch for each; curl and wget stay blocked.
+      - name: Data sources the agent may read
+        id: sources
+        run: |
+          allow=""
+          IFS=',' read -ra hosts <<< "$SOURCES"
+          for h in "${hosts[@]}"; do
+            [[ "$h" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || { echo "::error::bad host $h"; exit 1; }
+            allow="$allow \"WebFetch(domain:$h)\""
+          done
+          echo "allow=$allow" >> "$GITHUB_OUTPUT"
+          echo "Data sources: ${SOURCES:-none}"
+
       - name: Claude Code
         id: claude
         if: env.AGENT == 'claude'
@@ -130,7 +147,7 @@ jobs:
             --model ${{ inputs.model }}
             --max-turns 80
             --add-dir ${{ runner.temp }}/verre
-            --allowedTools "Edit" "MultiEdit" "Write" "Bash(cd:*)" "Bash(npm ci)" "Bash(npm install:*)" "Bash(npm run:*)" "Bash(npm --prefix:*)" "Bash(npx vitest:*)" "Bash(npx eslint:*)" "Bash(npm test:*)" "Bash(npx tsc:*)" "Bash(npx expo lint:*)" "Bash(pip install:*)" "Bash(python -m pytest:*)" "Bash(pytest:*)" "Bash(ruff:*)" "Bash(bash .verre/checks.sh)" "Bash(python -m pip install:*)" "Bash(python3 -m pytest:*)" "Bash(git status:*)" "Bash(git diff:*)" "Bash(ls:*)"
+            --allowedTools "Edit" "MultiEdit" "Write" "Bash(cd:*)" "Bash(npm ci)" "Bash(npm install:*)" "Bash(npm run:*)" "Bash(npm --prefix:*)" "Bash(npx vitest:*)" "Bash(npx eslint:*)" "Bash(npm test:*)" "Bash(npx tsc:*)" "Bash(npx expo lint:*)" "Bash(pip install:*)" "Bash(python -m pytest:*)" "Bash(pytest:*)" "Bash(ruff:*)" "Bash(bash .verre/checks.sh)" "Bash(python -m pip install:*)" "Bash(python3 -m pytest:*)" "Bash(git status:*)" "Bash(git diff:*)" "Bash(ls:*)" ${{ steps.sources.outputs.allow }}
             --disallowedTools "Bash(git push:*)" "Bash(git commit:*)" "Bash(gh:*)" "Bash(curl:*)" "Bash(wget:*)"
 
       # Antigravity CLI on a free Gemini API key (a subscription sign-in can't run in CI). NOT VERIFIED YET: the
