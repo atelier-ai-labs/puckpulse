@@ -1,0 +1,39 @@
+# After a release (dev -> main, merge commit), move dev to main so the two don't drift apart.
+# Without this, every release left one "Merge pull request" commit on main that dev never got, and the
+# GitHub page showed dev "49 commits behind main" while main had nothing dev lacked (2026-12-05).
+#
+# Only a fast-forward: if dev has new commits main doesn't, it's left alone with a warning. If dev is gone
+# (auto-delete removed it as the release PR's head branch, 2026-12-05), it's recreated at main.
+# The push uses GITHUB_TOKEN, so it doesn't start any other workflow (no extra CI runs).
+name: Sync dev with main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-dev
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fast-forward dev to main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if ! gh api "repos/$REPO/branches/dev" --silent 2>/dev/null; then
+            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/heads/dev -f sha="$SHA" --silent
+            echo "dev was missing: recreated at main ($SHA)"
+          elif gh api -X PATCH "repos/$REPO/git/refs/heads/dev" -f sha="$SHA" -F force=false --silent; then
+            echo "dev fast-forwarded to main ($SHA)"
+          else
+            echo "::warning::dev has commits main doesn't, so it wasn't moved. Release dev to main to bring them together."
+          fi
