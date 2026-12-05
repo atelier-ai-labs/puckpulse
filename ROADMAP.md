@@ -226,7 +226,7 @@ into June.
 
 #### PP-012 — Scoreboard fixes
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Goal:** Fix scoreboard display and layout issues on PuckPulse.
 
