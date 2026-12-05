@@ -241,3 +241,6 @@ class TestGoalieValues:
     def test_a_newcomer_with_no_history_is_replacement_level(self):
         values = pv.goalie_values({}, {}, {9: "BOS"})
         assert values[9]["value"] == 0.0 and values[9]["name"] == "9"
+
+    def test_a_newcomer_takes_his_name_from_the_roster(self):
+        assert pv.goalie_values({}, {}, {9: "BOS"}, names={9: "Rookie Goalie"})[9]["name"] == "Rookie Goalie"

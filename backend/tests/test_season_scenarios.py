@@ -228,6 +228,12 @@ class TestInjuryEndpoint:
         assert len(calls) == 1 and calls[0][1:] == (8470001, "2026-11-02")
         assert set(first.json()["scenarios"]) == {"healthy_now", "back_on_return_date", "out_for_season"}
 
+    def test_games_param_adds_out_n_games(self, client, db_router):
+        db_router.when("from season_sim_inputs", [{"payload": _with_players()}])
+        body = client.get("/season-sim/injury?player=8470001&games=3").json()
+        assert "out_n_games" in body["scenarios"] and body["games_out"] == 3
+        assert client.get("/season-sim/injury?player=8470001&games=-1").status_code == 422
+
     def test_bad_requests(self, client, db_router):
         db_router.when("from season_sim_inputs", [{"payload": _with_players()}])
         assert client.get("/season-sim/injury?player=8479999").status_code == 404

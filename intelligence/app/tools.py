@@ -720,7 +720,7 @@ class ToolRunner:
                        if (i.get("player") or "").lower() == name), None)
         latest = next((u for u in feed.get("updates", []) if (u.get("player") or "").lower() == name), None)
         if games_out:
-            back, basis = None, f"out for his team's next {games_out} games, as asked"
+            back, basis = None, f"out for his team's next {games_out} games, as asked (fewer if his team has fewer left)"
         elif return_date:
             try:
                 back, basis = str(_parse_date(return_date)), "the date asked about"
@@ -753,14 +753,19 @@ class ToolRunner:
             "injury_report": injury, "latest_update": {"update": latest.get("title"), "detail": latest.get("summary"),
                                                        "published": (latest.get("published") or "")[:16]} if latest else None,
             "team_games_missed_before_return": result.get("team_games_missed_before_return"),
+            "games_out": result.get("games_out"),
             "playoff_odds_pct": pct,
             "worth_to_team_pct_points": round(with_him - pct[lost], 1),
             "projected_standings_points": pts,
             "worth_to_team_standings_points": round(with_him_pts - pts[lost], 1),
             "value_goals_per_game": result["value_goals_per_game"],
             "how_to_read": "healthy_now is the published playoff odds: the model already counts injured players as "
-                           "healthy. What his return is worth = his team's odds (and projected standings points) with him "
-                           "back on the return date minus out_for_season. When the odds are near 0% or 100% they barely "
+                           + ("healthy. With games_out set, worth_to_team = healthy_now minus out_n_games: what missing "
+                              "games_out of his team's games costs (games_out is the count actually simulated, capped at "
+                              "the games left). " if games_out else
+                              "healthy. What his return is worth = his team's odds (and projected standings points) with him "
+                              "back on the return date minus out_for_season. ") +
+                           "When the odds are near 0% or 100% they barely "
                            "move, so lead with standings points. A simulation from his value over a replacement player; "
                            "say it's an estimate.",
         })

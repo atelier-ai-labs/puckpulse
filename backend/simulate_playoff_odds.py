@@ -697,6 +697,17 @@ def load_rosters(goalies=False):
             return dict(cur.fetchall())
 
 
+def load_goalie_names():
+    """{player_id: "First Last"} for goalies on an NHL roster now. Best effort: {} on a DB hiccup."""
+    try:
+        with psycopg2.connect(DATABASE_URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT player_id, first_name, last_name FROM players WHERE on_roster AND position_code = 'G'")
+                return {pid: f"{first} {last}".strip() for pid, first, last in cur.fetchall()}
+    except psycopg2.Error:
+        return {}
+
+
 def roster_rating_prior(season_id):
     """
     {team: goals/game its current skaters add vs. a league-average roster},
@@ -859,7 +870,7 @@ def compute_goalie_values(season_id):
         rosters = load_rosters(goalies=True)
         regulars = {pid: {"name": g["name"], "value": 1.0} for pid, g in last.items() if g["gp"] >= GOALIE_LOOKUP_MIN_GP}
         rosters.update(missing_player_teams(regulars, last, rosters))
-        values = pv.goalie_values(pv.goalie_rates(last, before_last), last, rosters)
+        values = pv.goalie_values(pv.goalie_rates(last, before_last), last, rosters, names=load_goalie_names())
     except Exception as exc:  # network, parse, or DB
         logger.warning(f"Couldn't compute goalie values ({exc}); goalie scenarios unavailable today")
         return {}
