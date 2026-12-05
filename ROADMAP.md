@@ -231,7 +231,13 @@ into June.
 - **Goal:** Fix scoreboard display and layout issues on PuckPulse.
 
 **Done when:**
-- Every game on the scoreboard displays a correct network (national broadcast or ESPN+)
+- every scoreboard card shows a US network: market N, countryCode US, with ESPN+/HULU/Disney+ as ESPN+ and
+  TNT/HBO MAX as TNT, or ESPN+ when there is no US national
+- next to it goes the Canadian national network: market N, countryCode CA, preferring SN/SN1/SNW/SN+ over
+  TVAS, or nothing if there is none
+- live cards show the US one only
+- tests use real games: COL at STL shows ESPN+, NJD at PIT shows ESPN+, EDM at MIN shows TNT · SN1, WPG at VGK
+  shows NHLN · SNW
 
 #### PP-013 — Creating a Twitter bot
 
