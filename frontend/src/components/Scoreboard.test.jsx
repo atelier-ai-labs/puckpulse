@@ -16,7 +16,7 @@ function game(id, overrides = {}) {
     startTimeUTC: "2026-10-08T23:00:00Z",
     awayTeam: { abbrev: "UTA", logo: "https://example.com/uta.svg", record: "2-2-0" },
     homeTeam: { abbrev: "BOS", logo: "https://example.com/bos.svg", record: "3-1-0" },
-    tvBroadcasts: [{ market: "N", network: "TNT" }, { market: "H", network: "NESN" }],
+    tvBroadcasts: [{ market: "N", countryCode: "US", network: "TNT" }, { market: "H", countryCode: "US", network: "NESN" }],
     ...overrides,
   };
 }
@@ -89,10 +89,28 @@ describe("Scoreboard", () => {
   });
 
   it("keeps national TV on live games (the main network only, to fit beside the clock), but not on finals", async () => {
-    const tv = [{ market: "N", network: "TNT" }, { market: "N", network: "SN" }];
+    const tv = [{ market: "N", countryCode: "US", network: "TNT" }, { market: "N", countryCode: "CA", network: "SN" }];
     await renderWith([{ ...live, tvBroadcasts: tv }, finalOT]);
     expect(within(screen.getByRole("button", { name: /^PIT at WSH/ })).getByText("TNT")).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: /^NSH at TOR/ })).queryByText("TNT")).toBeNull();
+  });
+
+  it("shows the US network, then the Canadian one, on real games", async () => {
+    const n = (countryCode, network) => ({ market: "N", countryCode, network });
+    const mk = (id, away, home, tvBroadcasts) => game(id, { awayTeam: { abbrev: away }, homeTeam: { abbrev: home }, tvBroadcasts });
+    await renderWith([
+      mk(10, "COL", "STL", [n("US", "ESPN+"), n("US", "HULU")]),
+      mk(11, "NJD", "PIT", [n("US", "Disney+"), n("CA", "TVAS")]),
+      mk(12, "EDM", "MIN", [n("US", "TNT"), n("US", "HBO MAX"), n("CA", "TVAS"), n("CA", "SN1")]),
+      mk(13, "WPG", "VGK", [n("US", "NHLN"), n("CA", "SNW")]),
+      mk(14, "SEA", "LAK", []),
+    ]);
+    const tvOf = (re) => screen.getByRole("button", { name: re }).querySelector(".game-card-tv").textContent;
+    expect(tvOf(/^COL at STL/)).toBe("ESPN+");
+    expect(tvOf(/^NJD at PIT/)).toBe("ESPN+ · TVAS");
+    expect(tvOf(/^EDM at MIN/)).toBe("TNT · SN1");
+    expect(tvOf(/^WPG at VGK/)).toBe("NHLN · SNW");
+    expect(tvOf(/^SEA at LAK/)).toBe("ESPN+");
   });
 
   it("shows live games first, with scores and the clock", async () => {

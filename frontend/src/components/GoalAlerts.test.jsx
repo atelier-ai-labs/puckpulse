@@ -9,7 +9,7 @@ vi.mock("../utils/push.js", () => ({
   enableAlerts: vi.fn(async () => "granted"),
   disableAlerts: vi.fn(async () => {}),
   updateAlertTeams: vi.fn(async () => {}),
-  alertPrefs: vi.fn(() => ({ starts: true, goals: true, goals_against: true, finals: true, value: false, muted: [] })),
+  alertPrefs: vi.fn(() => ({ starts: true, goals: true, goals_against: true, finals: true, value: false, breaking_news: false, muted: [] })),
   setAlertPrefs: vi.fn(),
 }));
 
@@ -41,6 +41,11 @@ describe("GoalAlerts", () => {
     expect(value).not.toBeChecked(); // opt-in
     await userEvent.click(value);
     expect(push.setAlertPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ value: true }));
+
+    const breakingNews = screen.getByRole("checkbox", { name: "Breaking news (trades, signings, injuries)" });
+    expect(breakingNews).not.toBeChecked(); // opt-in
+    await userEvent.click(breakingNews);
+    expect(push.setAlertPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ breaking_news: true }));
 
     await userEvent.click(screen.getByRole("checkbox", { name: "VGK" }));
     expect(push.setAlertPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ muted: ["VGK"] }));

@@ -9,6 +9,29 @@ from evals.checks import grounded_percentages, mentions_any, percent_near, score
 SCENARIO = json.dumps({"baseline": {"playoff_pct": 0.597}, "with_scenario": {"playoff_pct": 0.728, "avg_points": 100.3}})
 
 
+def test_pick_variety():
+    from evals.checks import pick_variety
+    assert pick_variety(["swing"] * 6 + ["upset"] * 4 + ["odds"] * 4).passed  # top kind 43%
+    assert not pick_variety(["swing"] * 13 + ["upset"]).passed
+    assert not pick_variety(["swing"] * 14).passed
+    assert not pick_variety([]).passed
+    assert not pick_variety(["swing"] * 5 + ["upset"] * 2).passed  # 71% > 60%
+
+
+@pytest.mark.asyncio
+async def test_post_variety_run_scores_the_picks(monkeypatch):
+    from app import posts
+    from evals import agents, post_cases
+
+    async def always_swing(chain, runner, day, stories, history):
+        return {"pick": "swing", "x": "x", "reddit": "r"}, None
+
+    monkeypatch.setattr(posts, "draft_post", always_swing)
+    result = await agents.run_post_variety(None, 0)
+    assert len(result["picks"]) == len(post_cases.NIGHTS) and not result["passed"]
+    assert len(post_cases.night(0)) == 3
+
+
 def test_mentions_any_is_case_insensitive():
     assert mentions_any("The Dallas Stars visit tonight.", ["DAL", "Dallas Stars"]).passed
     assert not mentions_any("They play Chicago.", ["DAL", "Dallas Stars"]).passed

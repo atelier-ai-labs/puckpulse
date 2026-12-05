@@ -39,7 +39,7 @@ Architecture and setup are in [README.md](README.md).
 
 #### PP-001 — Pydantic models for the AI's tool inputs
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** S · **Area:** ai
 - **Goal:** Every assistant tool validates its input with a strict schema, so a bad call from the model gets a
@@ -61,7 +61,7 @@ applied-AI job postings ask for.
 
 #### PP-002 — A token budget and a cost for every question
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** ai
 - **Goal:** Know what one question costs in tokens and time, and stop runaway questions cleanly.
@@ -93,7 +93,7 @@ bets into a real bet journal.
 
 #### PP-004 — Smart alerts
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** growth
 - **Goal:** Ship at least one new alert type that matters, such as "your team's playoff odds jumped 15%",
@@ -147,26 +147,9 @@ the audience before the test ends.
 
 ### Planned
 
-#### PP-005 — LangGraph experiment
-
-- **Status:** planned
-- **Priority:** P2
-- **Size:** M · **Area:** ai
-- **Goal:** Rebuild the assistant's tool loop in LangGraph on a side branch and compare it with the
-  hand-written loop.
-
-**Why it matters:** An honest interview answer: "I've built agents with and without a framework, and here's
-when I'd pick each."
-
-**Done when:**
-- Both versions answer the same eval cases.
-- A learning-log entry compares them.
-
-**Out of scope:** Changing production. This is learning only.
-
 #### PP-006 — Post agent: stop always picking "Swing"
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** S · **Area:** ai
 - **Goal:** The post drafting agent picks a wider variety of stories instead of almost always the swing of the
@@ -243,9 +226,28 @@ into June.
 
 #### PP-012 — Scoreboard fixes
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Goal:** Fix scoreboard display and layout issues on PuckPulse.
+
+**Done when:**
+- every scoreboard card shows a US network: market N, countryCode US, with ESPN+/HULU/Disney+ as ESPN+ and
+  TNT/HBO MAX as TNT, or ESPN+ when there is no US national
+- next to it goes the Canadian national network: market N, countryCode CA, preferring SN/SN1/SNW/SN+ over
+  TVAS, or nothing if there is none
+- live cards show the US one only
+- tests use real games: COL at STL shows ESPN+, NJD at PIT shows ESPN+, EDM at MIN shows TNT · SN1, WPG at VGK
+  shows NHLN · SNW
+
+#### PP-013 — Creating a Twitter bot
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Create a Twitter bot to share updates or highlights automatically.
+
+**Done when:**
+- Twitter bot posts automated updates or highlights.
+- Runs cleanly on schedule without errors.
 
 ## Future ideas
 
@@ -259,6 +261,7 @@ into June.
 - Parked: social posts (X/Bluesky) in the news feed. No good free source.
 - Parked: making money (ads, PuckPulse+). Not until traffic is steady and people clearly use the AI features.
 - Parked: a second sport. If it ever happens, MLB fills the NHL off-season.
+- LangGraph experiment: Rebuild the assistant's tool loop in LangGraph on a side branch and compare it with the hand-written loop.
 
 ## Dated checks
 

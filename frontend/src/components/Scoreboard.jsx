@@ -13,10 +13,19 @@ import FavoriteStar from "./FavoriteStar.jsx";
 const scoresUrl = (date) => `${API_BASE}/games/date/${date || todayISO()}`;
 const gamesIn = (response) => (Array.isArray(response?.games) ? response.games : undefined);
 
-// max: how many national networks fit (a live card's clock leaves room for one).
-function networks(game, max = 2) {
-  const names = (game.tvBroadcasts || []).filter((b) => b.market === "N").map((b) => b.network);
-  return [...new Set(names)].slice(0, max).join(", ");
+// Every card shows a US network (ESPN+/HULU/Disney+ -> ESPN+, TNT/HBO MAX -> TNT, ESPN+ when there's no
+// US national), then the Canadian national one (SN family preferred over TVAS) if any.
+// usOnly: a live card's clock leaves room for one network.
+const US_ALIASES = { "ESPN+": "ESPN+", HULU: "ESPN+", "DISNEY+": "ESPN+", TNT: "TNT", "HBO MAX": "TNT" };
+const CA_PREFERRED = ["SN", "SN1", "SNW", "SN+"];
+function networks(game, usOnly = false) {
+  const national = (game.tvBroadcasts || []).filter((b) => b.market === "N");
+  const us = national.find((b) => b.countryCode === "US");
+  const usName = us ? US_ALIASES[String(us.network).toUpperCase()] || us.network : "ESPN+";
+  if (usOnly) return usName;
+  const ca = national.filter((b) => b.countryCode === "CA").map((b) => b.network);
+  const caName = ca.find((n) => CA_PREFERRED.includes(String(n).toUpperCase())) || ca[0];
+  return caName ? `${usName} · ${caName}` : usName;
 }
 
 // chance: PuckPulse's pregame chance for this team (upcoming games only).
@@ -40,7 +49,7 @@ function GameCard({ game, onOpen, mine, inputs }) {
   const decided = p === "final" && away?.score != null && home?.score != null && away.score !== home.score;
   const awayWon = decided && away.score > home.score;
   // National TV stays up once the puck drops, so you can find the game you want to watch (not on finals).
-  const tv = p === "final" ? "" : networks(game, p === "live" ? 1 : 2);
+  const tv = p === "final" ? "" : networks(game, p === "live");
   const recap = p === "final" ? nhlVideoUrl(game.threeMinRecap) : null;
   const chance = p === "upcoming" ? pregameChance(inputs, game.gameDate, home?.abbrev, away?.abbrev) : null;
   const odds = chance ? `, PuckPulse: ${away?.abbrev} ${Math.round((1 - chance.home) * 100)}%, ${home?.abbrev} ${Math.round(chance.home * 100)}%` : "";

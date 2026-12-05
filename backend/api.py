@@ -34,7 +34,7 @@ import psycopg2.extras
 import sentry_sdk
 from dotenv import load_dotenv
 from pydantic import TypeAdapter
-from fastapi import FastAPI, HTTPException, Path, Query, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -1507,26 +1507,54 @@ def push_subscribe(request: Request, body: PushSubscriptionIn):
             cur.execute("SELECT team_abbrev FROM teams WHERE team_abbrev = ANY(%s)", (teams,))
             if len(cur.fetchall()) != len(teams):
                 raise HTTPException(status_code=400, detail="Unknown team.")
-            cur.execute(
-                """
-                INSERT INTO push_subscriptions (endpoint, p256dh, auth, teams, notify_starts, notify_goals,
-                                                notify_goals_against, notify_finals, notify_value, is_creator)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (endpoint) DO UPDATE SET
-                    p256dh = EXCLUDED.p256dh,
-                    auth = EXCLUDED.auth,
-                    teams = EXCLUDED.teams,
-                    notify_starts = EXCLUDED.notify_starts,
-                    notify_goals = EXCLUDED.notify_goals,
-                    notify_goals_against = EXCLUDED.notify_goals_against,
-                    notify_finals = EXCLUDED.notify_finals,
-                    notify_value = EXCLUDED.notify_value,
-                    is_creator = push_subscriptions.is_creator OR EXCLUDED.is_creator,
-                    updated_at = NOW()
-                """,
-                (body.endpoint, body.keys.p256dh, body.keys.auth, teams, body.starts, body.goals, body.goals_against,
-                 body.finals, body.value, push.is_creator_key(body.creator_key)),
-            )
+            is_creator = push.is_creator_key(body.creator_key)
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO push_subscriptions (endpoint, p256dh, auth, teams, notify_starts, notify_goals,
+                                                    notify_goals_against, notify_finals, notify_value, notify_breaking_news,
+                                                    is_creator)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (endpoint) DO UPDATE SET
+                        p256dh = EXCLUDED.p256dh,
+                        auth = EXCLUDED.auth,
+                        teams = EXCLUDED.teams,
+                        notify_starts = EXCLUDED.notify_starts,
+                        notify_goals = EXCLUDED.notify_goals,
+                        notify_goals_against = EXCLUDED.notify_goals_against,
+                        notify_finals = EXCLUDED.notify_finals,
+                        notify_value = EXCLUDED.notify_value,
+                        notify_breaking_news = EXCLUDED.notify_breaking_news,
+                        is_creator = push_subscriptions.is_creator OR EXCLUDED.is_creator,
+                        updated_at = NOW()
+                    """,
+                    (body.endpoint, body.keys.p256dh, body.keys.auth, teams, body.starts, body.goals, body.goals_against,
+                     body.finals, body.value, body.breaking_news, is_creator),
+                )
+            except psycopg2.errors.UndefinedColumn:
+                # API deployed before notify_breaking_news migration ran: save all other settings so alerts still work.
+                conn.rollback()
+                logger.warning("push_subscriptions.notify_breaking_news missing; saving subscription without it")
+                cur.execute(
+                    """
+                    INSERT INTO push_subscriptions (endpoint, p256dh, auth, teams, notify_starts, notify_goals,
+                                                    notify_goals_against, notify_finals, notify_value, is_creator)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (endpoint) DO UPDATE SET
+                        p256dh = EXCLUDED.p256dh,
+                        auth = EXCLUDED.auth,
+                        teams = EXCLUDED.teams,
+                        notify_starts = EXCLUDED.notify_starts,
+                        notify_goals = EXCLUDED.notify_goals,
+                        notify_goals_against = EXCLUDED.notify_goals_against,
+                        notify_finals = EXCLUDED.notify_finals,
+                        notify_value = EXCLUDED.notify_value,
+                        is_creator = push_subscriptions.is_creator OR EXCLUDED.is_creator,
+                        updated_at = NOW()
+                    """,
+                    (body.endpoint, body.keys.p256dh, body.keys.auth, teams, body.starts, body.goals, body.goals_against,
+                     body.finals, body.value, is_creator),
+                )
         conn.commit()
     except HTTPException:
         raise
@@ -1663,7 +1691,7 @@ def _pickem_tables_missing(exc):
 
 @app.post("/feedback")
 @limiter.limit(FEEDBACK_RATE_LIMIT)
-def send_feedback(request: Request, body: FeedbackIn):
+def send_feedback(request: Request, body: FeedbackIn, background: BackgroundTasks):
     """
     A visitor's idea or bug report, stored for Nate to read (feedback.py).
     Never read back by the API. A filled-in honeypot gets the same "thanks"
@@ -1689,6 +1717,7 @@ def send_feedback(request: Request, body: FeedbackIn):
         raise HTTPException(status_code=503, detail="Feedback isn't set up yet.")
     finally:
         conn.close()
+    background.add_task(feedback.push_to_verre, body.kind, message, feedback.clean(body.page, 200))
     return {"ok": True}
 
 

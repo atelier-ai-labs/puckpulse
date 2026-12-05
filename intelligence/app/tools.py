@@ -13,9 +13,10 @@ import inspect
 import json
 import logging
 import math
-from typing import Any
+from typing import Annotated, Any, Literal
 
 import httpx
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from . import compact
 from .dashboard import DashboardClient, DashboardUnavailable
@@ -23,115 +24,320 @@ from .dashboard import DashboardClient, DashboardUnavailable
 logger = logging.getLogger(__name__)
 
 SCOPES = ["league", "Eastern", "Western", "Atlantic", "Metropolitan", "Central", "Pacific"]
+Scope = Literal["league", "Eastern", "Western", "Atlantic", "Metropolitan", "Central", "Pacific"]
+Conference = Literal["Eastern", "Western"]
 LEADER_CATEGORIES = ["points", "goals", "assists", "plus_minus", "power_play_points", "goalie_wins", "save_pct", "gaa", "gsax",
                      "war"]
-TEAM = {"type": "string", "description": "Team abbreviation, e.g. PIT, TOR, VGK."}
+LeaderCategory = Literal["points", "goals", "assists", "plus_minus", "power_play_points", "goalie_wins", "save_pct", "gaa",
+                         "gsax", "war"]
+TEAM_DESC = "Team abbreviation, e.g. PIT, TOR, VGK."
 
 
-def _fn(name, description, properties=None, required=()):
+def _validate_iso_date(value: str | None, field_name: str) -> str | None:
+    if value is None or value == "":
+        return None
+    try:
+        return str(_parse_date(value))
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be YYYY-MM-DD") from exc
+
+
+def _coerce_int(value: Any) -> Any:
+    """Accept whole-number floats (5.0) and integer strings ("5") that providers sometimes emit."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        digits = stripped[1:] if stripped[:1] in "+-" else stripped
+        if digits.isdigit():
+            return int(stripped)
+    return value
+
+
+ToolInt = Annotated[int, BeforeValidator(_coerce_int)]
+
+
+class ToolInput(BaseModel):
+    """Base schema for every assistant tool's arguments."""
+
+    model_config = ConfigDict(strict=True, extra="ignore", str_strip_whitespace=True)
+
+
+class GetStandingsInput(ToolInput):
+    scope: Scope = Field(default="league", description="Defaults to league.")
+
+
+class GetTeamInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+
+
+class GetPlayoffOddsInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+
+
+class GetScheduleInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+    games: ToolInt = Field(
+        default=5,
+        description="How many upcoming games. Default 5.",
+        json_schema_extra={"minimum": 1, "maximum": 20},
+    )
+
+    @field_validator("games")
+    @classmethod
+    def _cap_games(cls, value: int) -> int:
+        return max(1, min(value, 20))
+
+
+class ExplainOddsInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+    opponent: str | None = Field(default=None, description="Optional second team to compare, e.g. NYR.")
+
+
+class RankScheduleStrengthInput(ToolInput):
+    conference: Conference | None = Field(default=None, description="Optional: only one conference.")
+
+
+class SimulateScenarioInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+    games: ToolInt = Field(ge=1, le=30, description="How many of its next games.")
+    wins: ToolInt = Field(ge=0, le=30)
+    ot_losses: ToolInt = Field(default=0, ge=0, le=30, description="Losses in overtime/shootout (still a point). Default 0.")
+
+    @model_validator(mode="after")
+    def _record_fits_games(self) -> "SimulateScenarioInput":
+        if self.wins + self.ot_losses > self.games:
+            raise ValueError("wins + ot_losses cannot exceed games")
+        return self
+
+
+class SimulateRosterChangeInput(ToolInput):
+    player: str = Field(min_length=1, description="The player who moves, e.g. 'Dylan Larkin'.")
+    to_team: str | None = Field(default=None, description="Optional team he goes to. Leave out if traded for an unknown return.")
+    player_back: str | None = Field(default=None, description="Optional player coming back in the trade (he joins the first player's team).")
+
+
+class SimulateInjuryReturnInput(ToolInput):
+    player: str = Field(min_length=1, description="e.g. 'Seth Jarvis'.")
+    return_date: str | None = Field(default=None, description="Optional YYYY-MM-DD, for a hypothetical; default his expected return.")
+
+    @field_validator("return_date")
+    @classmethod
+    def _check_return_date(cls, value: str | None) -> str | None:
+        return _validate_iso_date(value, "return_date")
+
+
+class PlayoffPathInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+    games: ToolInt = Field(default=10, ge=1, le=15, description="Default 10.")
+
+
+class GetRecentResultsInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+
+
+class GetGameInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+    date: str | None = Field(default=None, description="Optional, YYYY-MM-DD.")
+    opponent: str | None = Field(default=None, description="Optional opponent abbreviation, e.g. CBJ.")
+
+    @field_validator("date")
+    @classmethod
+    def _check_date(cls, value: str | None) -> str | None:
+        return _validate_iso_date(value, "date")
+
+
+class FindPlayerInput(ToolInput):
+    name: str = Field(description="Full or last name, e.g. 'Crosby'.")
+
+    @field_validator("name")
+    @classmethod
+    def _check_name(cls, value: str) -> str:
+        if len(value) < 2:
+            raise ValueError("Give at least part of the player's name.")
+        return value
+
+
+class GetInjuriesInput(ToolInput):
+    player: str | None = Field(default=None, description="Optional player name, e.g. 'Drew Helleson'.")
+    team: str | None = Field(default=None, description="Optional team abbreviation, e.g. PIT.")
+
+
+class GetNewsInput(ToolInput):
+    team: str | None = Field(default=None, description="Optional team abbreviation, e.g. PIT.")
+
+
+class GetLeadersInput(ToolInput):
+    category: LeaderCategory | None = Field(default=None, description="Default: points, goals, and goalie wins.")
+
+
+class GetScoresInput(ToolInput):
+    date: str | None = Field(default=None, description="YYYY-MM-DD. Default today; yesterday for 'last night'.")
+
+    @field_validator("date")
+    @classmethod
+    def _check_date(cls, value: str | None) -> str | None:
+        return _validate_iso_date(value, "date")
+
+
+class GetBetsInput(ToolInput):
+    team: str | None = Field(default=None, description="Optional, e.g. PIT.")
+    date: str | None = Field(default=None, description="Optional YYYY-MM-DD; default today.")
+
+    @field_validator("date")
+    @classmethod
+    def _check_date(cls, value: str | None) -> str | None:
+        return _validate_iso_date(value, "date")
+
+
+class GetReportCardInput(ToolInput):
+    pass
+
+
+class GetLineupInput(ToolInput):
+    team: str = Field(min_length=1, description=TEAM_DESC)
+
+
+class GetFantasyNewsInput(ToolInput):
+    player: str | None = Field(default=None, description="Optional, e.g. 'Wallstedt'.")
+    team: str | None = Field(default=None, description="Optional, e.g. MIN.")
+
+
+class GetDraftLotteryInput(ToolInput):
+    team: str | None = Field(default=None, description="Optional, e.g. PIT.")
+
+
+TOOL_INPUTS: dict[str, type[ToolInput]] = {
+    "get_standings": GetStandingsInput,
+    "get_team": GetTeamInput,
+    "get_playoff_odds": GetPlayoffOddsInput,
+    "get_schedule": GetScheduleInput,
+    "explain_odds": ExplainOddsInput,
+    "rank_schedule_strength": RankScheduleStrengthInput,
+    "simulate_scenario": SimulateScenarioInput,
+    "simulate_roster_change": SimulateRosterChangeInput,
+    "simulate_injury_return": SimulateInjuryReturnInput,
+    "playoff_path": PlayoffPathInput,
+    "get_recent_results": GetRecentResultsInput,
+    "get_game": GetGameInput,
+    "find_player": FindPlayerInput,
+    "get_injuries": GetInjuriesInput,
+    "get_news": GetNewsInput,
+    "get_leaders": GetLeadersInput,
+    "get_scores": GetScoresInput,
+    "get_bets": GetBetsInput,
+    "get_report_card": GetReportCardInput,
+    "get_lineup": GetLineupInput,
+    "get_fantasy_news": GetFantasyNewsInput,
+    "get_draft_lottery": GetDraftLotteryInput,
+}
+
+
+def _parameters(model: type[ToolInput]) -> dict[str, Any]:
+    """Build a compact OpenAI-compatible JSON Schema from a Pydantic model."""
+    schema = model.model_json_schema()
+    properties: dict[str, Any] = {}
+    for name, prop in schema.get("properties", {}).items():
+        clean = dict(prop)
+        clean.pop("title", None)
+        if "anyOf" in clean:
+            non_null = [branch for branch in clean.pop("anyOf") if branch.get("type") != "null"]
+            if len(non_null) == 1:
+                clean = {**non_null[0], **clean}
+            else:
+                clean["anyOf"] = non_null
+        clean.pop("default", None)
+        clean.pop("minLength", None)
+        properties[name] = clean
+    return {"type": "object", "properties": properties, "required": list(schema.get("required", []))}
+
+
+def _format_validation_error(tool_name: str, exc: ValidationError) -> str:
+    """Turn a Pydantic ValidationError into one short, readable line for the model."""
+    parts = []
+    for err in exc.errors(include_url=False, include_input=False):
+        field = ".".join(str(p) for p in err.get("loc", ()))
+        msg = err.get("msg", "Invalid value")
+        if err.get("type") == "literal_error" and "expected" in (err.get("ctx") or {}):
+            expected = err["ctx"]["expected"]
+            parts.append(f"{field} must be one of {expected}" if field else f"must be one of {expected}")
+            continue
+        if msg.startswith("Value error, "):
+            msg = msg.removeprefix("Value error, ")
+        if field and not msg.startswith(f"{field} "):
+            parts.append(f"{field}: {msg}")
+        else:
+            parts.append(msg)
+    return f"Invalid arguments for {tool_name}: {'; '.join(parts)}"
+
+
+def _fn(name: str, description: str):
     return {
         "type": "function",
         "function": {
             "name": name,
             "description": description,
-            "parameters": {"type": "object", "properties": properties or {}, "required": list(required)},
+            "parameters": _parameters(TOOL_INPUTS[name]),
         },
     }
 
 
 TOOLS = [
-    _fn("get_standings", "Current standings with playoff spots and playoff odds for the league, a conference, or a division.",
-        {"scope": {"type": "string", "enum": SCOPES, "description": "Defaults to league."}}),
-    _fn("get_team", "One team's full season: record, ranks, goal and xG numbers, playoff odds, and its top players.",
-        {"team": TEAM}, ["team"]),
-    _fn("get_playoff_odds", "A team's playoff odds now, a week ago, at the start of the season, and its high and low this season.",
-        {"team": TEAM}, ["team"]),
-    _fn("get_schedule", "A team's next games, each opponent's strength rank (1 = strongest), and games left.",
-        {"team": TEAM, "games": {"type": "integer", "minimum": 1, "maximum": 20, "description": "How many upcoming games. Default 5."}},
-        ["team"]),
+    _fn("get_standings", "Current standings with playoff spots and playoff odds for the league, a conference, or a division."),
+    _fn("get_team", "One team's full season: record, ranks, goal and xG numbers, playoff odds, and its top players."),
+    _fn("get_playoff_odds", "A team's playoff odds now, a week ago, at the start of the season, and its high and low this season."),
+    _fn("get_schedule", "A team's next games, each opponent's strength rank (1 = strongest), and games left."),
     _fn("explain_odds",
         "Why the playoff-odds model rates a team the way it does: its rating split into this season's goals, this season's "
         "expected goals (xG), its roster's players, and its goaltending, plus how its remaining schedule helps or hurts. With an opponent, "
         "also compares the two and gives the model's win probability for their next meeting. Use for any 'why are their odds "
-        "X', 'why is the model high/low on them', or 'why is X favored over Y' question.",
-        {"team": TEAM, "opponent": {"type": "string", "description": "Optional second team to compare, e.g. NYR."}},
-        ["team"]),
-    _fn("rank_schedule_strength", "Every team ranked from easiest to hardest remaining schedule, by average opponent strength.",
-        {"conference": {"type": "string", "enum": ["Eastern", "Western"], "description": "Optional: only one conference."}}),
+        "X', 'why is the model high/low on them', or 'why is X favored over Y' question."),
+    _fn("rank_schedule_strength", "Every team ranked from easiest to hardest remaining schedule, by average opponent strength."),
     _fn("simulate_scenario",
         "Simulate the rest of the season with the playoff-odds model if a team goes a given record over its next games. "
-        "Returns its playoff odds and projected points with and without the scenario. Use for any 'what if' question.",
-        {"team": TEAM,
-         "games": {"type": "integer", "minimum": 1, "maximum": 30, "description": "How many of its next games."},
-         "wins": {"type": "integer", "minimum": 0, "maximum": 30},
-         "ot_losses": {"type": "integer", "minimum": 0, "maximum": 30, "description": "Losses in overtime/shootout (still a point). Default 0."}},
-        ["team", "games", "wins"]),
+        "Returns its playoff odds and projected points with and without the scenario. Use for any 'what if' question."),
     _fn("simulate_roster_change",
         "Simulate a hypothetical trade with the playoff-odds model: each affected team's playoff odds with and without "
         "the move, from the player's value in goals/game. Use for 'what if they traded X', 'what if X goes to Y', or "
-        "'X for Y'. Not for injuries (use simulate_injury_return). Skaters only.",
-        {"player": {"type": "string", "description": "The player who moves, e.g. 'Dylan Larkin'."},
-         "to_team": {"type": "string", "description": "Optional team he goes to. Leave out if traded for an unknown return."},
-         "player_back": {"type": "string", "description": "Optional player coming back in the trade (he joins the first player's team)."}},
-        ["player"]),
+        "'X for Y'. Not for injuries (use simulate_injury_return). Skaters only."),
     _fn("simulate_injury_return",
         "What a player's return from injury is worth to his team (not a trade: he stays put): its playoff odds healthy, "
         "back on his expected return date (from the injury report), and out for the rest of the season. Also for "
-        "'what if X is out until <date>' or 'for the season'. Skaters only.",
-        {"player": {"type": "string", "description": "e.g. 'Seth Jarvis'."},
-         "return_date": {"type": "string", "description": "Optional YYYY-MM-DD, for a hypothetical; default his expected return."}},
-        ["player"]),
+        "'what if X is out until <date>' or 'for the season'. Skaters only."),
     _fn("playoff_path",
-        "What a team needs: its playoff odds for every possible record over its next games (e.g. 0-10 up to 10-0), from the model.",
-        {"team": TEAM, "games": {"type": "integer", "minimum": 1, "maximum": 15, "description": "Default 10."}},
-        ["team"]),
-    _fn("get_recent_results", "A team's most recent results (up to its last 5 games): scores, opponents, W/L/OT, and any game in progress.",
-        {"team": TEAM}, ["team"]),
+        "What a team needs: its playoff odds for every possible record over its next games (e.g. 0-10 up to 10-0), from the model."),
+    _fn("get_recent_results", "A team's most recent results (up to its last 5 games): scores, opponents, W/L/OT, and any game in progress."),
     _fn("get_game",
         "One game's box score (scoring summary, three stars, team and player stats). Finds the team's most recent game, "
-        "or the one on a date, or the latest one against an opponent.",
-        {"team": TEAM,
-         "date": {"type": "string", "description": "Optional, YYYY-MM-DD."},
-         "opponent": {"type": "string", "description": "Optional opponent abbreviation, e.g. CBJ."}},
-        ["team"]),
-    _fn("find_player", "Look up a player by name: season stats, career, and 5-on-5 advanced stats.",
-        {"name": {"type": "string", "description": "Full or last name, e.g. 'Crosby'."}}, ["name"]),
+        "or the one on a date, or the latest one against an opponent."),
+    _fn("find_player", "Look up a player by name: season stats, career, and 5-on-5 advanced stats."),
     _fn("get_injuries",
         "The current injury report (ESPN): each injured player's status (injured reserve, out, day-to-day), injury, "
         "expected return, and a short note. Ask about one player by name (searches every team, so no need to know his "
-        "team), one team, or the whole league.",
-        {"player": {"type": "string", "description": "Optional player name, e.g. 'Drew Helleson'."},
-         "team": {"type": "string", "description": "Optional team abbreviation, e.g. PIT."}}),
+        "team), one team, or the whole league."),
     _fn("get_news",
         "Recent NHL headlines (NHL.com, ESPN, Sportsnet) with short summaries, plus recent transactions (signings, "
-        "trades, recalls, IR moves). For one team, or the whole league if none is given.",
-        {"team": {"type": "string", "description": "Optional team abbreviation, e.g. PIT."}}),
+        "trades, recalls, IR moves). For one team, or the whole league if none is given."),
     _fn("get_leaders",
         "League leaders. Skaters: points, goals, assists, plus_minus, power_play_points. Goalies: goalie_wins, save_pct, "
         "gaa, or gsax (goals saved above expected, PuckPulse xG: the best single measure of who's stopping the most). "
-        "war: wins above replacement this season (PuckPulse's estimate), top forwards, defensemen, and goalies.",
-        {"category": {"type": "string", "enum": LEADER_CATEGORIES, "description": "Default: points, goals, and goalie wins."}}),
+        "war: wins above replacement this season (PuckPulse's estimate), top forwards, defensemen, and goalies."),
     _fn("get_scores",
         "Every NHL game on a date: final scores (with OT/SO), live scores, or start times. Use for 'who won last night', "
-        "'scores', or 'what's on tonight'.",
-        {"date": {"type": "string", "description": "YYYY-MM-DD. Default today; yesterday for 'last night'."}}),
+        "'scores', or 'what's on tonight'."),
     _fn("get_bets",
         "Today's betting board: best moneyline price and book, PuckPulse's fair odds and win chance, value flags; for one "
-        "team's game also the puck line, total, and starting goalies. Use for odds, lines, value, or who's favored.",
-        {"team": {"type": "string", "description": "Optional, e.g. PIT."},
-         "date": {"type": "string", "description": "Optional YYYY-MM-DD; default today."}}),
+        "team's game also the puck line, total, and starting goalies. Use for odds, lines, value, or who's favored."),
     _fn("get_report_card", "How PuckPulse's odds have done against the sportsbooks (Brier score), last week and all season."),
     _fn("get_lineup",
         "A team's game today: starting goalie (reporters, NHL.com, or PuckPulse's projection) and NHL.com's projected "
-        "lines and scratches, or its last game's lines before those post.",
-        {"team": TEAM}, ["team"]),
+        "lines and scratches, or its last game's lines before those post."),
     _fn("get_fantasy_news",
-        "Fantasy news: RotoWire player updates (starts, injuries, line changes), newest first, plus fantasy articles.",
-        {"player": {"type": "string", "description": "Optional, e.g. 'Wallstedt'."},
-         "team": {"type": "string", "description": "Optional, e.g. MIN."}}),
+        "Fantasy news: RotoWire player updates (starts, injuries, line changes), newest first, plus fantasy articles."),
     _fn("get_draft_lottery",
-        "Draft lottery odds (No. 1 pick, top 3) and PuckPulse's mock first round, for one team or the top of the order.",
-        {"team": {"type": "string", "description": "Optional, e.g. PIT."}}),
+        "Draft lottery odds (No. 1 pick, top 3) and PuckPulse's mock first round, for one team or the top of the order."),
 ]
 
 # What the chat shows while a tool runs, and the evidence label after.
@@ -188,14 +394,24 @@ class ToolRunner:
             handler = getattr(self, f"_tool_{name}", None)
             if handler is None:
                 raise ToolError(f"Unknown tool '{name}'.")
-            # Small models sometimes send junk keys (Groq's gpt-oss called
-            # get_leaders with {"": ""}); drop what the tool doesn't take.
-            accepted = inspect.signature(handler).parameters
-            extra = [k for k in args if k not in accepted]
-            if extra:
-                logger.info("Ignoring unexpected arguments to %s: %s", name, extra)
-                args = {k: v for k, v in args.items() if k in accepted}
-            result = await handler(**args)
+            model = TOOL_INPUTS.get(name)
+            if model is not None:
+                # Small models sometimes send junk keys (Groq's gpt-oss called
+                # get_leaders with {"": ""}); drop what the tool doesn't take.
+                extra = [k for k in args if k not in model.model_fields]
+                if extra:
+                    logger.info("Ignoring unexpected arguments to %s: %s", name, extra)
+                validated = model.model_validate(args)
+                kwargs = validated.model_dump()
+            else:
+                accepted = inspect.signature(handler).parameters
+                extra = [k for k in args if k not in accepted]
+                if extra:
+                    logger.info("Ignoring unexpected arguments to %s: %s", name, extra)
+                kwargs = {k: v for k, v in args.items() if k in accepted}
+            result = await handler(**kwargs)
+        except ValidationError as exc:  # bad arguments from the model
+            result = {"error": _format_validation_error(name, exc)}
         except (ToolError, TypeError, ValueError) as exc:  # bad arguments from the model
             result = {"error": str(exc)}
         except DashboardUnavailable:
