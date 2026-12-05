@@ -27,6 +27,9 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
   data, streamed AI answers, and Sentry real-user monitoring.
 - Introduced a `dev` → `main` promotion workflow with branch protection and
   required frontend and backend test checks on every PR.
+- Cleaned up 189 stale branches safely (each verified merged, commit ids saved), then caught
+  and fixed a side effect of auto-delete removing the long-lived `dev` branch: deletion
+  rulesets on main/dev plus an automatic fast-forward of dev after each release.
 
 **Cloud and cost**
 - Launched the app on a custom domain (puckpulse.io): DNS ownership validation (TXT), apex
@@ -229,6 +232,40 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
   parallel, with graceful degradation when the optional feeds fail.
 
 ---
+
+## 2026-12-05 — A cleanup setting that deleted the dev branch
+
+**What happened.** GitHub showed 203 branches, almost all from merged PRs that were never removed.
+I deleted the 189 that were safely merged (each checked against its PR or against dev/main first,
+with a saved list of names and commit ids) and turned on "Automatically delete head branches" so
+it wouldn't build up again. An hour later the dev → main release PR merged, and that setting
+deleted `dev`: to GitHub, the branch a PR comes *from* is its head branch, and the release PR
+comes from dev. GitHub then moved the 4 open PRs that targeted dev (an agent's trade simulator
+and 3 Dependabot updates) over to `main`.
+
+**Why nothing was lost.** Deleting a branch deletes a label, not commits. Everything on dev had
+just merged into main, so recreating `dev` at main's commit was one API call. The real risk was
+the retargeted PRs: merging one would have skipped dev and gone straight to production. They
+were pointed back at dev within minutes.
+
+**The fix.**
+- A ruleset, "Keep main and dev", blocks deleting either branch. Auto-delete skips them and still
+  cleans up feature branches.
+- A small workflow fast-forwards dev to main after each release. Each release used to leave a
+  "Merge pull request" commit on main that dev never got, which is why GitHub showed dev "49
+  commits behind" when main had nothing dev lacked. It only moves dev if no work would be lost.
+
+**When it would have been bad.** If dev had held unreleased work, the commits would only be
+reachable by their id, and GitHub eventually throws away commits nothing points to. That's why
+the cleanup kept a list of every deleted branch's commit.
+
+**Interview line.** "I turned on auto-delete for merged branches and it deleted our long-lived
+dev branch, because our release PR uses dev as its head. Nothing was lost since it had just
+merged, and I recreated it and retargeted the open PRs. Then I protected main and dev with a
+deletion ruleset and added a fast-forward sync after releases. The lesson: a repo-wide setting
+touches every flow, so walk it through the release process before flipping it."
+- *Follow-up: "Why did dev show 49 commits behind main?"* Merge commits. Each release created one
+  on main, and dev never received them back. The files were identical; only the history differed.
 
 ## 2026-11-15 — Telling Google which URL is the real one
 
