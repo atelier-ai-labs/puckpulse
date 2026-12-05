@@ -230,6 +230,9 @@ into June.
 - **Priority:** P2
 - **Goal:** Fix scoreboard display and layout issues on PuckPulse.
 
+**Done when:**
+- Every game on the scoreboard displays a correct network (national broadcast or ESPN+)
+
 #### PP-013 — Creating a Twitter bot
 
 - **Status:** planned
