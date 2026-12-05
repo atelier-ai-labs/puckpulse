@@ -147,23 +147,6 @@ the audience before the test ends.
 
 ### Planned
 
-#### PP-005 — LangGraph experiment
-
-- **Status:** planned
-- **Priority:** P2
-- **Size:** M · **Area:** ai
-- **Goal:** Rebuild the assistant's tool loop in LangGraph on a side branch and compare it with the
-  hand-written loop.
-
-**Why it matters:** An honest interview answer: "I've built agents with and without a framework, and here's
-when I'd pick each."
-
-**Done when:**
-- Both versions answer the same eval cases.
-- A learning-log entry compares them.
-
-**Out of scope:** Changing production. This is learning only.
-
 #### PP-006 — Post agent: stop always picking "Swing"
 
 - **Status:** done
@@ -269,6 +252,7 @@ into June.
 - Parked: social posts (X/Bluesky) in the news feed. No good free source.
 - Parked: making money (ads, PuckPulse+). Not until traffic is steady and people clearly use the AI features.
 - Parked: a second sport. If it ever happens, MLB fills the NHL off-season.
+- LangGraph experiment: Rebuild the assistant's tool loop in LangGraph on a side branch and compare it with the hand-written loop.
 
 ## Dated checks
 
