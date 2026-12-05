@@ -31,7 +31,7 @@ def _next_games(payload, team, n, played=frozenset()):
     return found[:n]
 
 
-def _simulate(payload, trials, seed, team, window, forced=None, shift=None, track=None, shift_until=None):
+def _simulate(payload, trials, seed, team, window, forced=None, shift=None, track=None, shift_until=None, shift_games=None):
     """
     Plays out the season `trials` times and returns `team`'s playoff odds
     and average final points. `window` is the team's next games.
@@ -42,7 +42,8 @@ def _simulate(payload, trials, seed, team, window, forced=None, shift=None, trac
     comparison isn't drowned in simulation noise.
     `shift` = {team: goals/game} moves teams' ratings (a roster change);
     with `shift_until` (YYYY-MM-DD), only for games before that date (a
-    player out until he's back). With `track` (a list of teams), returns
+    player out until he's back). `shift_games` (a set of game indexes)
+    limits the shift to those games (a player out N games). With `track` (a list of teams), returns
     results for each of them.
     """
     shift = shift or {}
@@ -74,7 +75,8 @@ def _simulate(payload, trials, seed, team, window, forced=None, shift=None, trac
         for i, (day, home, away, *_) in enumerate(games):
             if home not in rec or away not in rec:
                 continue
-            strength = shifted if shift_until is None or day < shift_until else talent
+            on = (shift_until is None or day < shift_until) and (shift_games is None or i in shift_games)
+            strength = shifted if on else talent
             x = (strength[home] - strength[away] + margins[i]) / scale
             home_wins = rng.random() < 1 / (1 + 2.718281828459045 ** -x)
             went_ot = rng.random() < ot_p
@@ -211,12 +213,14 @@ def roster_change(payload, moves, trials=DEFAULT_TRIALS, seed=13):
     }
 
 
-def injury_return(payload, player_id, back=None, trials=DEFAULT_TRIALS, seed=13):
+def injury_return(payload, player_id, back=None, trials=DEFAULT_TRIALS, seed=13, games=None):
     """
     What an injured player's return is worth to his team: its playoff odds
     healthy now, back on `back` (YYYY-MM-DD, his expected return; he
     misses the team's games before it), and out for the rest of the
-    season. Not a trade: he stays on his team throughout. While he's out,
+    season. With `games` (N), also: out for the team's next N games, then
+    back. Goalies work too (value = the team's goaltending he supplies).
+    Not a trade: he stays on his team throughout. While he's out,
     his minutes go to a replacement-level player, like roster_change().
 
     The daily odds count injured players as healthy (their value is in the
@@ -231,6 +235,8 @@ def injury_return(payload, player_id, back=None, trials=DEFAULT_TRIALS, seed=13)
     team = player["team"]
     if team not in payload["teams"]:
         raise UnknownTeam(team)
+    if games is not None and games < 0:
+        raise ValueError("games can't be negative")
     out = {team: -player["value"]}
     healthy = _simulate(payload, trials, seed, team, [])
     gone = _simulate(payload, trials, seed, team, [], shift=out)
@@ -239,11 +245,17 @@ def injury_return(payload, player_id, back=None, trials=DEFAULT_TRIALS, seed=13)
     if back:
         scenarios["back_on_return_date"] = _simulate(payload, trials, seed, team, [], shift=out, shift_until=back)
         missed = sum(1 for day, home, away, *_ in payload["games"] if team in (home, away) and day < back)
+    games_out = None
+    if games is not None:
+        window = set(_next_games(payload, team, games))
+        scenarios["out_n_games"] = _simulate(payload, trials, seed, team, [], shift=out, shift_games=window)
+        games_out = len(window)  # fewer than asked if the season has fewer left
     return {
         "as_of": payload["as_of_date"],
         "player": player["name"], "position": player["pos"], "team": team,
         "value_goals_per_game": player["value"], "games_this_season": player["gp"],
         "expected_return": back, "team_games_missed_before_return": missed,
+        "games_out": games_out,
         "scenarios": {k: {"playoff_pct": round(v["playoff_pct"], 3), "avg_points": round(v["avg_points"], 1)}
                       for k, v in scenarios.items()},
         "trials": trials,

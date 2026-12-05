@@ -227,3 +227,20 @@ class TestOurGoalies:
     def test_xg_scale_puts_league_goals_over_league_xg(self):
         assert pv.xg_scale({1: (10.0, 11), 2: (10.0, 9)}) == 1.0
         assert pv.xg_scale({1: (8.0, 10)}) == 1.25 and pv.xg_scale({}) == 1.0
+
+
+class TestGoalieValues:
+    def test_a_starter_is_worth_his_share_over_a_replacement_goalie(self):
+        last = {1: {"name": "Starter", "gp": 60}, 2: {"name": "Backup", "gp": 20}}
+        values = pv.goalie_values({1: 0.1, 2: -0.1}, last, {1: "OTT", 2: "OTT", 3: "BOS"})
+
+        assert values[1]["pos"] == "G" and values[1]["team"] == "OTT" and values[1]["gp"] == 0
+        assert values[1]["value"] == round(0.75 * (0.1 - pv.GOALIE_REPLACEMENT), 4)
+        assert values[1]["value"] > values[2]["value"] > 0
+
+    def test_a_newcomer_with_no_history_is_replacement_level(self):
+        values = pv.goalie_values({}, {}, {9: "BOS"})
+        assert values[9]["value"] == 0.0 and values[9]["name"] == "9"
+
+    def test_a_newcomer_takes_his_name_from_the_roster(self):
+        assert pv.goalie_values({}, {}, {9: "BOS"}, names={9: "Rookie Goalie"})[9]["name"] == "Rookie Goalie"
