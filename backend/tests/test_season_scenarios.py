@@ -228,6 +228,12 @@ class TestInjuryEndpoint:
         assert len(calls) == 1 and calls[0][1:] == (8470001, "2026-11-02")
         assert set(first.json()["scenarios"]) == {"healthy_now", "back_on_return_date", "out_for_season"}
 
+    def test_games_param_adds_out_n_games(self, client, db_router):
+        db_router.when("from season_sim_inputs", [{"payload": _with_players()}])
+        body = client.get("/season-sim/injury?player=8470001&games=3").json()
+        assert "out_n_games" in body["scenarios"] and body["games_out"] == 3
+        assert client.get("/season-sim/injury?player=8470001&games=-1").status_code == 422
+
     def test_bad_requests(self, client, db_router):
         db_router.when("from season_sim_inputs", [{"payload": _with_players()}])
         assert client.get("/season-sim/injury?player=8479999").status_code == 404
@@ -255,3 +261,40 @@ def test_scenario_cache_is_thread_safe_under_concurrent_writes_and_evictions(mon
             assert len(api._SCENARIO_CACHE) <= 16
     finally:
         api._SCENARIO_CACHE.clear()
+
+
+def _with_goalie():
+    p = _with_players()
+    p["players"]["8480001"] = {"name": "Starting Goalie", "team": "OTT", "pos": "G", "gp": 0, "value": 0.25}
+    return p
+
+
+class TestGoalieAndGames:
+    def test_trading_a_goalie_moves_odds_both_ways(self):
+        result = sc.roster_change(_with_goalie(), [(8480001, "BOS")], trials=600)
+        by_team = {t["team"]: t for t in result["teams"]}
+        assert result["moves"][0]["position"] == "G"
+        assert by_team["OTT"]["with_change"]["avg_points"] < by_team["OTT"]["baseline"]["avg_points"]
+        assert by_team["BOS"]["with_change"]["avg_points"] > by_team["BOS"]["baseline"]["avg_points"]
+
+    def test_out_n_games_sits_between_healthy_and_out_for_the_season(self):
+        s = sc.injury_return(_with_goalie(), 8480001, games=4, trials=600)["scenarios"]
+        assert s["healthy_now"]["avg_points"] > s["out_n_games"]["avg_points"] > s["out_for_season"]["avg_points"]
+
+    def test_more_games_out_costs_more(self):
+        p = _with_goalie()
+        few = sc.injury_return(p, 8480001, games=2, trials=400)["scenarios"]["out_n_games"]
+        many = sc.injury_return(p, 8480001, games=10, trials=400)["scenarios"]["out_n_games"]
+        assert many["avg_points"] < few["avg_points"] and many["playoff_pct"] <= few["playoff_pct"]
+
+    def test_the_extremes_match_healthy_and_out_for_the_season(self):
+        p = _with_goalie()
+        zero = sc.injury_return(p, 8480001, games=0, trials=200)
+        everything = sc.injury_return(p, 8480001, games=500, trials=200)
+        assert zero["scenarios"]["out_n_games"] == zero["scenarios"]["healthy_now"]
+        assert everything["scenarios"]["out_n_games"] == everything["scenarios"]["out_for_season"]
+        assert zero["games_out"] == 0 and everything["games_out"] < 500  # capped at the games left
+
+    def test_negative_games_rejected(self):
+        with pytest.raises(ValueError):
+            sc.injury_return(_with_goalie(), 8480001, games=-1, trials=10)

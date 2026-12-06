@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -51,7 +51,10 @@ describe("TonightPage", () => {
     expect(within(section).getByText("COL is 6-1 at home.")).toBeInTheDocument();
     expect(within(section).getByRole("link", { name: /Full preview/ })).toHaveAttribute("href", "/games/7");
     expect(screen.queryByText(/value/i)).not.toBeInTheDocument(); // the Bets tab's value badge isn't a fact
-    expect(globalThis.umami.track).toHaveBeenCalledWith("tonight-game-open", { framing: "none", game: "7", from: "scoreboard" });
+    // The open is counted in an effect that runs after the game appears, so wait for it: asserting right away
+    // raced the effect and failed now and then in CI (2026-12-05, #440).
+    await waitFor(() => expect(globalThis.umami.track).toHaveBeenCalledWith(
+      "tonight-game-open", { framing: "none", game: "7", from: "scoreboard" }));
   });
 
   it("keeps other games closed until tapped, and counts the open", async () => {

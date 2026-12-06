@@ -23,7 +23,7 @@ GS_TO_GOALS and the replacement levels come from `--calibrate` (3 seasons,
 Tried first and dropped: relative 5-on-5 xG alone, which rated Crosby and
 Makar below average and third-pair defensemen among the league's best.
 
-Known limits: skaters only (no goalies); line-mates and team quality leak
+Known limits: skaters only here (goalie_values() does goalies); line-mates and team quality leak
 into on-ice numbers; a player coming in is assumed to replace a
 replacement-level player. Answers should say "roughly".
 
@@ -347,6 +347,33 @@ def team_goalie_strength(rates, last, rosters, starts=None, prior_starts=None):
         return {}
     mean = sum(level.values()) / len(level)
     return {t: round(v - mean, 4) for t, v in level.items()}
+
+
+def goalie_values(rates, last, rosters, names=None):
+    """
+    {player_id: {"name", "team", "pos", "gp", "value"}} for goalies, in the
+    same goals/game units as player_values(): what his team loses if a
+    replacement-level goalie takes his share of its starts (the weights
+    team_goalie_strength() uses: games last season, a newcomer
+    GOALIE_NEWCOMER_GAMES). Negative if he's below replacement. A goalie
+    who moves is assumed to take the same share of starts on his new team.
+    `last` and `rates` are season_goalies()'s and goalie_rates()'s shapes;
+    `names` ({player_id: name}) names goalies who didn't play last season.
+    """
+    names = names or {}
+    games = {pid: last.get(pid, {}).get("gp", 0) or GOALIE_NEWCOMER_GAMES for pid in rosters}
+    team_games = defaultdict(float)
+    for pid, team in rosters.items():
+        team_games[team] += games[pid]
+    out = {}
+    for pid, team in rosters.items():
+        known = last.get(pid) or {}
+        share = games[pid] / team_games[team]
+        out[pid] = {
+            "name": known.get("name") or names.get(pid) or str(pid), "team": team, "pos": "G", "gp": 0, "gp_last_season": known.get("gp", 0),
+            "value": round(share * (rates.get(pid, GOALIE_REPLACEMENT) - GOALIE_REPLACEMENT), 4),
+        }
+    return out
 
 
 # Aging: the change in a skater's Game Score per game from one season to the

@@ -197,7 +197,7 @@ work there.
 
 #### PP-009 — Trade simulator v2
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** M · **Area:** model
 - **Goal:** The "what if" simulator handles goalies and a player missing part of the season.

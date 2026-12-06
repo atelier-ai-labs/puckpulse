@@ -77,7 +77,7 @@ def dashboard(seen=None):
         if request.url.path == "/season-sim/roster-change":
             moves = request.url.params.get_list("move")
             if moves[0].startswith("8471000"):
-                return httpx.Response(404, json={"detail": "No value for player 8471000 (goalie, or not on a roster)."})
+                return httpx.Response(404, json={"detail": "No value for player 8471000 (not on a roster)."})
             return httpx.Response(200, json={"moves": moves, "teams": []})
         if request.url.path == "/season-sim/scenario":
             return httpx.Response(200, json=SCENARIO)
@@ -221,7 +221,7 @@ class TestTools:
         assert result["moves"] == ["8477946:PIT"]
 
     async def test_roster_change_errors_reach_the_model(self):
-        assert "goalie" in (await self.call("simulate_roster_change", {"player": "Jarry"}))["error"]
+        assert "not on a roster" in (await self.call("simulate_roster_change", {"player": "Jarry"}))["error"]
         assert "multiple_matches" in await self.call("simulate_roster_change", {"player": "Sidney"})
 
     async def test_playoff_odds_history(self):
@@ -620,6 +620,27 @@ class TestInjuryReturnTool:
         result = await self.call({"player": "Jarvis", "return_date": "2026-12-15"}, seen=seen)
         assert any("back=2026-12-15" in s for s in seen) and result["return_date_basis"] == "the date asked about"
         assert "return_date must be" in (await self.call({"player": "Jarvis", "return_date": "december"}))["error"]
+
+    async def test_out_for_n_games(self):
+        seen = []
+        scenarios = {"healthy_now": {"playoff_pct": 0.9, "avg_points": 100.0}, "out_n_games": {"playoff_pct": 0.8, "avg_points": 97.0}}
+
+        def handler(request):
+            seen.append(f"{request.url.path}?{request.url.query.decode()}")
+            if request.url.path == "/season-sim/injury":
+                return httpx.Response(200, json={"player": "Seth Jarvis", "team": "CAR", "value_goals_per_game": 0.18,
+                                                 "games_out": 3, "scenarios": scenarios})
+            if request.url.path == "/players/leaders":
+                return httpx.Response(200, json=[{"player_id": 8482093, "first_name": "Seth", "last_name": "Jarvis",
+                                                  "team_abbrev": "CAR", "position_code": "R"}])
+            return httpx.Response(200, json={})
+        async with httpx.AsyncClient(base_url="https://dashboard.test", transport=httpx.MockTransport(handler)) as client:
+            runner = ToolRunner(DashboardClient("https://dashboard.test", client))
+            result = json.loads(await runner.run("simulate_injury_return", json.dumps({"player": "Jarvis", "games_out": 5})))
+        assert any("player=8482093" in s and "games=5" in s and "back=" not in s for s in seen)
+        assert result["games_out"] == 3  # what the backend actually simulated
+        assert result["worth_to_team_pct_points"] == 10.0 and result["worth_to_team_standings_points"] == 3.0
+        assert "out_n_games" in result["how_to_read"] and "minus out_for_season" not in result["how_to_read"]
 
 
 @pytest.mark.asyncio
