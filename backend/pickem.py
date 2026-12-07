@@ -97,6 +97,9 @@ def name_problem(name):
 
 
 def _offensive(name):
+    # name_problem has already capped names at 20 characters; the cap here keeps the CamelCase split below
+    # fast if this is ever called on longer text (CodeQL py/polynomial-redos).
+    name = (name or "")[:64]
     if "1488" in re.sub(r"[^0-9]", "", name):
         return True
     letters = re.sub(r"[^a-z]", "", name.lower().translate(LEET))
