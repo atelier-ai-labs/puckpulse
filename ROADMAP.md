@@ -109,18 +109,18 @@ retention than any new page.
 - At least one new alert type (such as breaking news) ships behind the existing alert settings, opt-in.
 - It doesn't add noise.
 
-#### PP-011 — Tonight's games, and a fair test of who it's for
+#### PP-011 — Tonight's games, ready for a fair test of who it's for
 
 - **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** growth
 - **Goal:** Give PuckPulse one clear job: the site for tonight's hockey decision, whether that's a bet, a
   fantasy lineup or a pick'em pick. One "Tonight" page brings each game's facts together, built on the pregame
-  briefs. Then a two-week test shows which audience actually comes back: bettors or fantasy players.
+  briefs, with two framings ready for the audience test (PP-014).
 
 **Why it matters:** Today PuckPulse has a lot of features but no single reason to visit: ESPN and NHL.com already
 cover general info. Bettors, fantasy players and pick'em players all ask the same question on game day ("what
-do I do about tonight?") and need the same facts. A fair test lets users pick the audience, instead of a guess.
+do I do about tonight?") and need the same facts.
 
 **Requirements:**
 - A Tonight page: per game, the confirmed or likely goalies, injuries, back-to-backs and travel, recent form
@@ -129,23 +129,44 @@ do I do about tonight?") and need the same facts. A fair test lets users pick th
   stays uncluttered.
 - Two framings of the same page, the same data and the same layout: "before you bet" and "before you set your
   lineup". Only the wording changes.
-- Each framing gets its own tagged link, so Umami can tell the two groups apart, plus Umami events for opening a
-  game and coming back on a later game day.
-- The winning rule is written down before anything is posted: a framing wins if at least 20% of the visitors it
-  sends come back on another game day within 14 days, beats the other by at least 10 percentage points, and
-  has at least 30 visitors. Compare return rates, never raw traffic.
-- Both are posted on the same days, in communities of a similar size, with the same kind of post.
+- Each framing gets its own tagged link (/tonight?for=bet and /tonight?for=lineup), so Umami can tell the two
+  groups apart, plus Umami events for opening a game and coming back on a later game day.
 - Research, not advice: no picks or "locks", and the 21+ and 1-800-GAMBLER notes stay on the betting framing.
 
 **Done when:**
 - The Tonight page is live and every game on the scoreboard opens its section.
+- Both framings and their tagged links work, ready for PP-014.
+
+**Out of scope:** Running the test (PP-014). Paid ads or promotion. New data sources that cost money. Redesigning
+the home page.
+
+### Planned
+
+#### PP-014 — Run the bettor-vs-fantasy test
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** S · **Area:** growth
+- **Goal:** Find out which audience actually comes back: post the two Tonight links (PP-011) and compare how many
+  of each group return over two weeks.
+
+**Why it matters:** A fair test lets users pick the audience, instead of a guess. It's also the first run of the
+studio's way of finding users (Atelier HQ's HQ-016).
+
+**Requirements:**
+- The winning rule is written down before anything is posted: a framing wins if at least 20% of the visitors it
+  sends come back on another game day within 14 days, beats the other by at least 10 percentage points, and
+  has at least 30 visitors. Compare return rates, never raw traffic.
+- Both are posted on the same days, in communities of a similar size, with the same kind of post.
+- Posting is the owner's. Verre and the agents never post, reply or message on the owner's behalf.
+
+**Done when:**
 - Both framings have run for two weeks, and the return rate of each group is reported as "x of n".
 - The result is written up here: which audience won, or that neither did, and what PuckPulse focuses on next.
 
-**Out of scope:** Paid ads or promotion. New data sources that cost money. Redesigning the home page. Choosing
-the audience before the test ends.
+**Out of scope:** Paid ads or promotion. Choosing the audience before the test ends.
 
-### Planned
+**Depends on:** PP-011
 
 #### PP-006 — Post agent: stop always picking "Swing"
 
