@@ -108,3 +108,21 @@ class TestRoutes:
         db_router.when("from game_predictions gp join results", {"correct": 30, "graded": 45})
         body = client.get("/pickem/leaderboard").json()
         assert body == {"players": [{"name": "Nate", "correct": 7, "graded": 10}], "puckpulse": {"correct": 30, "graded": 45}}
+
+
+def test_split_words_matches_the_old_regex():
+    import random
+    import re
+    old = r"[A-Z]?[a-z0-9]+|[A-Z0-9]+(?![a-z])"
+    rng = random.Random(0)
+    for _ in range(5000):
+        s = "".join(rng.choice("aAbB01 _.-Zz") for _ in range(rng.randint(0, 12)))
+        assert pickem._split_words(s) == re.findall(old, s), s
+
+
+def test_split_words_is_fast_on_long_repetitive_input():
+    import time
+    start = time.perf_counter()
+    pickem._split_words("0" * 200000 + "!")
+    pickem._split_words("A" * 200000 + "!")
+    assert time.perf_counter() - start < 2
