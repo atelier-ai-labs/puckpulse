@@ -270,6 +270,17 @@ into June.
 - Twitter bot posts automated updates or highlights.
 - Runs cleanly on schedule without errors.
 
+#### PP-015 — Update frontend dependencies for security alerts
+
+- **Status:** planned
+- **Priority:** P1
+- **Goal:** Update frontend dependencies in package-lock.json to resolve Dependabot security alerts for glob
+  and minimatch.
+
+**Done when:**
+- frontend/package-lock.json vulnerabilities in glob and minimatch are resolved by updating the packages.
+- npm test passes cleanly after the update.
+
 ## Future ideas
 
 - xG rink bias correction: some arenas record shots differently, which skews xG.
