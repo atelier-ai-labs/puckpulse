@@ -96,6 +96,34 @@ def name_problem(name):
     return None
 
 
+def _split_words(name):
+    """Linear-time equivalent of re.findall(r"[A-Z]?[a-z0-9]+|[A-Z0-9]+(?![a-z])", name)."""
+    lower_digit = "abcdefghijklmnopqrstuvwxyz0123456789"
+    upper_digit = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    words, i, n = [], 0, len(name)
+    while i < n:
+        j = i + 1 if "A" <= name[i] <= "Z" else i
+        k = j
+        while k < n and name[k] in lower_digit:
+            k += 1
+        if k > j:
+            words.append(name[i:k])
+            i = k
+            continue
+        if name[i] in upper_digit:
+            e = i
+            while e < n and name[e] in upper_digit:
+                e += 1
+            if e < n and "a" <= name[e] <= "z":
+                e -= 1  # leave the last capital to start the next CamelCase word
+            if e > i:
+                words.append(name[i:e])
+                i = e
+                continue
+        i += 1
+    return words
+
+
 def _offensive(name):
     # name_problem has already capped names at 20 characters; the cap here keeps the CamelCase split below
     # fast if this is ever called on longer text (CodeQL py/polynomial-redos).
@@ -107,7 +135,7 @@ def _offensive(name):
     if any(term in letters or term in squeezed for term in BLOCKED):
         return True
     # Whole words: split on spaces and punctuation, and on capitals in CamelCase names.
-    words = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z0-9]+(?![a-z])", name)
+    words = _split_words(name)
     return any(re.sub(r"[^a-z]", "", form) in WORDS for w in words for form in (w.lower(), w.lower().translate(LEET)))
 
 
