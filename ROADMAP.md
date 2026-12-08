@@ -272,7 +272,7 @@ into June.
 
 #### PP-015 — Update frontend dependencies for security alerts
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Goal:** Update frontend dependencies in package-lock.json to resolve Dependabot security alerts for glob
   and minimatch.
