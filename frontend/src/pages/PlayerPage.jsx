@@ -3,6 +3,7 @@ import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import PlayerPanel from "../components/PlayerPanel.jsx";
+import { playerDescription, setPageMeta } from "../seo/meta.js";
 
 function PlayerPage() {
   const { playerId } = useParams();
@@ -25,11 +26,16 @@ function PlayerPage() {
     else navigate(team ? `/teams/${team}` : "/players");
   };
 
-  // The tab names the player once loaded ("Connor McDavid (EDM) | PuckPulse"), like game pages.
+  // Once loaded, the page names the player ("Connor McDavid (EDM) stats | PuckPulse") and describes them from
+  // their own numbers. With only the site-wide description, Google read every player page as a copy of one
+  // other player's page and indexed none of them (Search Console, Nov 2026).
   const name = playerDetail ? `${playerDetail.first_name} ${playerDetail.last_name}` : null;
   useEffect(() => {
-    if (name) document.title = `${name}${team ? ` (${team})` : ""} | PuckPulse`;
-  }, [name, team]);
+    if (!name) return;
+    const title = `${name}${team ? ` (${team})` : ""} stats | PuckPulse`;
+    document.title = title;
+    setPageMeta({ title, description: playerDescription(playerDetail) });
+  }, [name, team, playerDetail]);
 
   return (
     <>

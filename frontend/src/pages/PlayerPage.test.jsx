@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import PlayerPage from "./PlayerPage.jsx";
+import usePageTitle from "../hooks/usePageTitle.js";
 
 const player = {
   player_id: 8477492,
@@ -56,7 +57,7 @@ describe("PlayerPage", () => {
     renderAt("/players/8477492"); // no state -- e.g. a bookmarked/shared URL
     await waitFor(() => screen.getByText(/mackinnon/i));
 
-    expect(document.title).toMatch(/^Nathan MacKinnon \(COL\) \| PuckPulse$/);
+    expect(document.title).toMatch(/^Nathan MacKinnon \(COL\) stats \| PuckPulse$/);
     expect(screen.getByRole("button", { name: /back to col roster/i })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /back to col roster/i }));
@@ -73,5 +74,35 @@ describe("PlayerPage", () => {
     await userEvent.click(screen.getByRole("button", { name: /back to players/i }));
 
     expect(screen.getByText("Leaderboard page")).toBeInTheDocument();
+  });
+});
+
+describe("PlayerPage for search engines", () => {
+  function WithRouteHook() {
+    usePageTitle();
+    return <PlayerPage />;
+  }
+
+  function show(path) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes><Route path="/players/:playerId" element={<WithRouteHook />} /></Routes>
+      </MemoryRouter>
+    );
+  }
+
+  it("describes the player from his own data, and keeps it when he's shown again from the cache", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(player) });
+    const first = show("/players/8477492");
+    await waitFor(() => expect(document.title).toBe("Nathan MacKinnon (COL) stats | PuckPulse"));
+    const description = () => document.head.querySelector('meta[name="description"]').getAttribute("content");
+    expect(description()).toMatch(/^Nathan MacKinnon, center\. /);
+    first.unmount();
+
+    // Second visit: the cached copy shows at once. The route hook used to overwrite the title afterwards.
+    globalThis.fetch = vi.fn(() => new Promise(() => {}));
+    show("/players/8477492");
+    expect(document.title).toBe("Nathan MacKinnon (COL) stats | PuckPulse");
+    expect(description()).toMatch(/^Nathan MacKinnon/);
   });
 });
