@@ -233,6 +233,50 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
 
 ---
 
+## 2026-12-08 — Why Google called every player page a copy
+
+**What happened.** The Nov 15 canonical fix worked: Search Console now lists 427 copies
+("Alternate page with proper canonical tag") folded into their real pages. But 22 player pages
+showed up under "Duplicate, Google chose different canonical than user." For
+`/players/8480075` (Cameron Crotty), our tag said "this page is its own original," and Google
+picked `/players/8480023` (Robert Thomas) instead. Google decided the player pages were copies of
+each other and kept one.
+
+**Why.** A Search Console live test showed Googlebot renders the full player card, so the stats
+weren't the problem. What every player page shared was everything around them: index.html's one
+site-wide description and link-preview text, and on a return visit, the generic tab title
+"Player | PuckPulse." The parts Google weighs most heavily were identical on hundreds of pages.
+
+**The fix.**
+- Each player page now writes its own description from its own numbers ("Robert Thomas, St. Louis
+  Blues center: 6 G, 26 A, 32 PTS in 30 games this season, WAR +0.48 (67th of 534 forwards)…")
+  and its own title ("Robert Thomas (STL) stats | PuckPulse"). Goalies get record, save % and GAA.
+- The link-preview tags (`og:` and `twitter:`) get the same text, so a shared player link
+  previews as that player.
+- Leaving a player page puts the site-wide text back, so it never sticks to the next page.
+- A small bug fixed on the way: going back to a player you'd already viewed showed the cached
+  data instantly, and the site-wide title hook then overwrote the player's title. That hook now
+  runs as a layout effect, which React runs before any page's own effects.
+
+**Following one request.** Googlebot opens `/players/8480023`. The route hook sets the canonical
+and resets the description. The player data arrives, and the page sets "Robert Thomas (STL)
+stats" plus his own stat line. Google now sees a page that differs from Cameron Crotty's in its
+title, description and content.
+
+**Alternatives I skipped.**
+- *Hide player pages from Google (`noindex`).* Cleaner report, but people do search for player
+  stats, so I chose to make the pages distinct instead.
+- *Pre-render real HTML per player.* Best for search, but a big build change. Google runs the
+  JavaScript, as the live test showed.
+
+**Interview line.** "Google treated my single-page app's player pages as duplicates, because they
+shared one site-wide description. I generated each page's title and meta description from its own
+data, and fixed an effect-ordering bug where a cached page's title got overwritten."
+- *Follow-up: "Why a layout effect?"* React runs child effects before parent effects in the same
+  render. With data already cached, the player page set its title first, then the app-level hook
+  replaced it. Layout effects all run before regular effects, so the app-level reset happens
+  first and the page's own title wins.
+
 ## 2026-12-05 — A cleanup setting that deleted the dev branch
 
 **What happened.** GitHub showed 203 branches, almost all from merged PRs that were never removed.
