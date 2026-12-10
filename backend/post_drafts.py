@@ -152,9 +152,29 @@ def mover_stories(cur, day) -> list[dict]:
             "kind": "Playoff odds move: one of the night's biggest changes in PuckPulse's playoff odds",
             "link": f"{SITE}/t/{r['team_abbrev']}",
             "image": None,
-            "facts": {"team": r["team_abbrev"], "playoff_odds_before_pct": pct(before), "playoff_odds_after_pct": pct(after)},
+            "facts": {"team": r["team_abbrev"], "playoff_odds_before_pct": pct(before), "playoff_odds_after_pct": pct(after),
+                      **standing(cur, r["team_abbrev"], day + timedelta(days=1))},
         })
     return out
+
+
+def standing(cur, team, on) -> dict:
+    """Where the team actually sits, from the newest standings snapshot on or before `on`: in a playoff spot means
+    top 3 in its division or one of the 2 wild cards (the NHL's own ranks, as in api._today_lottery). Odds are a
+    chance, not a place: 2026-12-09 the Kings went 45% -> 50% and the draft said "back in a playoff spot" while they
+    were outside it, because the facts held only the odds."""
+    cur.execute(
+        """
+        SELECT points, games_played, division_sequence, wildcard_sequence FROM standings_snapshots
+        WHERE team_abbrev = %s AND snapshot_date <= %s ORDER BY snapshot_date DESC LIMIT 1
+        """,
+        (team, on),
+    )
+    row = cur.fetchone()
+    if not row or row["division_sequence"] is None:
+        return {}
+    spot = row["division_sequence"] <= 3 or row["wildcard_sequence"] in (1, 2)
+    return {"in_playoff_spot_now": bool(spot), "points": row["points"], "games_played": row["games_played"]}
 
 
 def _label(kind: str) -> str:

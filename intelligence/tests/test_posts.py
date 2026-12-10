@@ -99,3 +99,37 @@ async def test_history_goes_in_the_instructions_not_the_sources():
     assert "Short one." in system and "Short one." not in prompt
     # A number only in a past post isn't a source for tonight's.
     assert any("7" in p for p in check(GOOD.replace("from 1% to 50%", "from 7% to 50%"), SOURCES))
+
+
+KINGS = [{"id": "odds-LAK", "kind": "Playoff odds move", "facts": {"team": "LAK", "playoff_odds_before_pct": 45,
+                                                                   "playoff_odds_after_pct": 50, "in_playoff_spot_now": False,
+                                                                   "points": 30, "games_played": 29}}]
+
+
+class TestPlayoffSpot:
+    """2026-12-09: "kings back in a playoff spot! 👑 LAK saw its playoff odds jump from 45% to 50%", while the Kings
+    were outside the spots. Odds are a chance, not a place."""
+    def post(self, x, reddit="Kings' playoff odds climb to 50%", facts=None):
+        cands = [{**KINGS[0], "facts": {**KINGS[0]["facts"], **(facts or {})}}]
+        return check_post(cands)(f"PICK: odds-LAK\nX: {x}\nREDDIT: {reddit}", str(cands))
+
+    def test_the_real_draft_is_caught(self):
+        problems = self.post("kings back in a playoff spot! 👑\n\nLAK saw its playoff odds jump from 45% to 50%",
+                             "Kings back in a playoff spot after last night's action")
+        assert any("isn't in a playoff spot" in p for p in problems)
+
+    def test_odds_alone_pass(self):
+        assert self.post("LAK's playoff odds jumped from 45% to 50% last night") == []
+
+    def test_saying_they_are_still_outside_passes(self):
+        assert self.post("LAK is still outside a playoff spot, but its odds jumped from 45% to 50%") == []
+
+    def test_a_team_really_in_a_spot_can_say_so(self):
+        assert self.post("LAK is back in a playoff spot, odds up from 45% to 50%", facts={"in_playoff_spot_now": True}) == []
+        assert any("is in a playoff spot" in p for p in
+                   self.post("LAK fell out of a playoff spot", facts={"in_playoff_spot_now": True}))
+
+    def test_a_story_without_standings_cant_claim_a_spot(self):
+        cands = [{**KINGS[0], "facts": {"team": "LAK", "playoff_odds_before_pct": 45, "playoff_odds_after_pct": 50}}]
+        problems = check_post(cands)("PICK: odds-LAK\nX: LAK grabs a wild card spot\nREDDIT: LAK odds up", str(cands))
+        assert any("don't say who's in a playoff spot" in p for p in problems)
