@@ -19,12 +19,13 @@ GAMES = [
      "ended": "REG", "home_won": True},
 ]
 MOVERS = [{"team_abbrev": "OTT", "before": 0.5901, "after": 0.4835}, {"team_abbrev": "BOS", "before": 0.7726, "after": 0.7424}]
+STANDINGS = [{"points": 14, "games_played": 12, "division_sequence": 5, "wildcard_sequence": 3}]
 
 
 class Cursor:
-    def __init__(self, swing=SWING, games=GAMES, movers=MOVERS, drafts=(), actions=()):
+    def __init__(self, swing=SWING, games=GAMES, movers=MOVERS, drafts=(), actions=(), standings=STANDINGS):
         self.answers = {"swing_of_the_night": [swing] if swing else [], "game_predictions": games, "playoff_odds": movers,
-                        "post_drafts": list(drafts), "post_actions": list(actions)}
+                        "post_drafts": list(drafts), "post_actions": list(actions), "standings_snapshots": list(standings)}
         self.sql, self.rows = [], []
 
     def __enter__(self):
@@ -169,3 +170,13 @@ def test_no_history_before_anything_was_recorded():
     cur = Cursor(drafts=[_drafted(date(2026, 10, 26), "swing", "Draft.")], actions=[{"day": date(2026, 10, 25), "text": "x"}])
     pd.history(cur, DAY)
     assert next(p for s, p in cur.sql if "FROM post_drafts" in s)[0] == date(2026, 10, 25)  # starts at the first recorded day
+
+
+def test_a_playoff_odds_move_says_where_the_team_really_sits():
+    """2026-12-09: LAK 45% -> 50% was drafted as "Kings back in a playoff spot!" while they were outside the spots;
+    the facts held only the odds."""
+    [odds] = pd.mover_stories(Cursor(), DAY)
+    assert odds["facts"]["in_playoff_spot_now"] is False and odds["facts"]["points"] == 14
+    wild_card = [{"points": 20, "games_played": 12, "division_sequence": 4, "wildcard_sequence": 2}]
+    assert pd.mover_stories(Cursor(standings=wild_card), DAY)[0]["facts"]["in_playoff_spot_now"] is True
+    assert "in_playoff_spot_now" not in pd.mover_stories(Cursor(standings=[]), DAY)[0]["facts"]
