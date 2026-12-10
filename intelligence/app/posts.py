@@ -38,6 +38,7 @@ You get last night's candidate stories with their facts. Pick the ONE most likel
 Vary the kind of story: Swing of the Night is one kind among several (upsets, playoff-odds moves), not the default, and it is listed first only by habit. Weigh every candidate on its own merits tonight. If the recent drafts below are mostly one kind and another kind is close to as good, pick the other kind; keep to the same kind only when it is clearly the best story. You may call a tool or two for a color detail (a scorer's season totals, the box score), but the facts given are usually enough.
 Write in a plain, confident fan voice: specific, no hype words, no hashtags, at most one emoji. Say "PuckPulse's" model or win probability when you cite one of its numbers. Never give betting advice, never call anything a lock or a sure thing.
 Say how the game ended when it's part of the story (a comeback that still lost is the story).
+Playoff odds are a chance, not a place in the standings: a team at 50% can be outside the playoff spots. Say a team is in, back in, into or out of a playoff spot only when its facts have in_playoff_spot_now, and say it the way that fact says.
 Numbers: write them as digits, and use only numbers that appear in the facts or the tool results (rounding is fine). Never compute new ones.
 Names: write players' names exactly as they appear in the facts or tool results. Never expand an initial ("J. Drysdale") into a first name you weren't given.
 Reply in exactly this format, nothing else:
@@ -77,8 +78,38 @@ def parse(text: str) -> dict | None:
     return {k: v.strip() for k, v in match.groupdict().items()} if match else None
 
 
-def check_post(ids: set[str]):
-    """check(text, sources) for research_and_write, knowing the candidate ids."""
+SPOT = re.compile(r"\b(?:playoff|wild[- ]?card)\s+(?:spot|position|place|berth)s?\b|\bin the playoffs\b"
+                  r"|\babove the (?:playoff )?(?:line|cut)\b", re.I)
+OUTSIDE = re.compile(r"\b(?:out of|outside(?: of)?|short of|chasing|not in|below|back out of|falls? out of|fell out of|"
+                     r"drops? out of|dropped out of)\b[^.!?\n]{0,25}$", re.I)
+
+
+def spot_problem(body: str, facts: dict) -> str | None:
+    """A claim about a team's place in the playoff race that its facts don't back (2026-12-09: "Kings back in a
+    playoff spot!" from odds of 45% -> 50%, while they were outside the spots)."""
+    mentions = list(SPOT.finditer(body))
+    if not mentions:
+        return None
+    if "in_playoff_spot_now" not in facts:
+        return ("The facts don't say who's in a playoff spot: don't say a team is in or out of one. Talk about the "
+                "odds instead.")
+    inside = facts["in_playoff_spot_now"]
+    for m in mentions:
+        outside_said = bool(OUTSIDE.search(body[:m.start()]))
+        if inside and outside_said:
+            return f"{facts.get('team', 'The team')} is in a playoff spot right now (in_playoff_spot_now is true)."
+        if not inside and not outside_said:
+            return (f"{facts.get('team', 'The team')} isn't in a playoff spot right now (in_playoff_spot_now is "
+                    "false); its odds are a chance, not a place. Say what the odds did instead.")
+    return None
+
+
+def check_post(candidates):
+    """check(text, sources) for research_and_write, knowing the candidates (their ids, or the candidates with
+    their facts)."""
+    facts = {c["id"]: c.get("facts") or {} for c in candidates} if candidates and isinstance(next(iter(candidates)), dict) else {}
+    ids = set(facts) or set(candidates)
+
     def check(text: str, sources: str) -> list[str]:
         post = parse(text)
         if not post:
@@ -103,6 +134,8 @@ def check_post(ids: set[str]):
         if guessed:
             problems.append("These first names aren't in the facts or tool results: " + ", ".join(guessed)
                             + ". Write the name as given (e.g. the initial).")
+        if post["pick"] in ids and (spot := spot_problem(body, facts.get(post["pick"], {}))):
+            problems.append(spot)
         unsourced = unsourced_numbers(body, sources)
         if unsourced:
             problems.append("These numbers aren't in the facts or tool results: " + ", ".join(unsourced) + ".")
@@ -131,7 +164,7 @@ async def draft_post(chain: ProviderChain, runner: ToolRunner, day: str, candida
     """
     prompt = f"Last night: {day}.\nCandidate stories (JSON): {json.dumps(candidates, separators=(',', ':'))}"
     instructions = "\n\n".join(filter(None, [INSTRUCTIONS, learned(list(history))]))
-    draft = await research_and_write(chain, runner, instructions, prompt, POST_TOOLS, check_post({c["id"] for c in candidates}),
+    draft = await research_and_write(chain, runner, instructions, prompt, POST_TOOLS, check_post(candidates),
                                      MAX_ROUNDS, MAX_TOKENS, "Write the post now from what you have; no more tools.")
     if draft.text is None:
         logger.warning("No post draft for %s: %s", day, "; ".join(draft.problems))
