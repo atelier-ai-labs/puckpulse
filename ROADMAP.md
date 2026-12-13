@@ -30,15 +30,267 @@ Architecture and setup are in [README.md](README.md).
   with fair odds (30% model / 70% market), My bets graded with closing-line value, Value of the night, Swing
   of the night, pregame briefs, the data-check investigator, post drafts, and the AI assistant with streaming
   answers, Langfuse tracing and an LLM judge in its evals.
-- Recently shipped: canonical URLs for Google (11-15), retrying a failed nightly step right away (11-13), and
-  totals scaled to this season's scoring plus each season's team on player pages (11-12).
-- Limits: the model hasn't beaten the market yet (246 graded games on 2026-11-17, about 47 a week). Totals are
-  still close to a league-average guess. Neon compute hit 80% of the free 100 hours in October.
+- On `dev`: Game Center shows real NHL shot maps and PuckPulse danger maps,
+  with the pregame matchup state leading into the live view.
+- Tonight already shows game facts and AI briefs. Its existing return tracking covers tagged betting and fantasy visitors only.
 - Next major objective — Give fans a reason to return before, during and after each game.
 
 ## Roadmap
 
-### Next
+**What would bring someone back on the next game day?** Start with PP-017 and PP-025. Use the findings
+to choose the next small improvement. The phases below can change as we learn.
+
+- Raye looks for recurring fan frustrations in public sources. Verre checks those reports against the
+  current product, usage data and direct feedback. Record where evidence is thin or contradictory.
+- For each experiment, Verre proposes one change, who it helps, what to measure, what would disprove the
+  idea and when to review it. The owner approves product decisions under the existing Atelier workflow.
+- After the review, record what changed, how many fans returned and what to keep, revise or stop.
+  Reorder or defer items when the evidence changes. Finishing a feature alone does not establish success.
+- Target `dev`. Check affected screens on desktop and mobile. The owner controls production releases
+  and external posts. This plan grants no additional permissions.
+
+### Phase 1 — Understand fans and simplify the app
+
+#### PP-017 — Product audit and audience discovery
+
+- **Status:** planned
+- **Priority:** P1
+- **Size:** M · **Area:** growth
+- **Goal:** Identify where fans get stuck and which features help them understand a game.
+
+**Why it matters:** PuckPulse accumulated features before it had a clear audience. A small audit should guide product choices before more UI work.
+
+**Requirements:**
+- Verre audits the existing routes, components, data sources, analytics events and roadmap items, then Raye researches public hockey-fan frustrations using free sources.
+- Classify current features as keep, improve, combine, hide or retire, with code evidence and a short reason for each.
+- Record the current baseline for visits, returning visitors, game-day visits and meaningful interactions that are already measurable. Do not post externally.
+
+**Done when:**
+- A reviewed audit in `docs/` names the audience, the first retention question, the baseline date, any gaps in tracking and the smallest next product decision.
+- The output identifies at most five high-value gaps and explicitly defers the rest.
+- Cite research sources or explicitly record that there was insufficient evidence. Leave the product unchanged.
+
+**Out of scope:** New UI, paid research, external posting, changing PP-011 cohorts, or choosing monetization.
+
+**References:** `README.md`, `frontend/src`, `backend`, `intelligence`, `docs/PP-011-audience-test.md`
+
+#### PP-025 — Measure return visits on another game day
+
+- **Status:** planned
+- **Priority:** P1
+- **Size:** S · **Area:** growth
+- **Goal:** Learn whether the new fan-first experience brings people back on another game day.
+
+**Requirements:**
+- Use Umami to count an eligible browser's first visit to Scores or Game Center on an NHL game day and its first return on a different game day within 14 days. Keep event names and local storage separate from PP-011. Exclude its tagged groups.
+- Record the enrollment date and page. Count each browser once per study. Skip unavailable schedules and retry on later visits. Avoid personal identifiers.
+
+**Done when:**
+- Tests cover same-day reloads, duplicate events, off days, a failed schedule request, day 14 versus day 15, and the existing PP-011 links.
+- A test report shows x of n enrolled browsers returning, using only groups with 14 days of follow-up. Document how to capture the baseline and what would count as improvement or insufficient evidence before launch.
+
+**Out of scope:** Paid analytics, profiling, changing PP-011 or running a promotion.
+
+**Depends on:** PP-017
+
+**References:** `frontend/src/utils/tonightTest.js`, `frontend/src/hooks/useTonightReturn.js`
+
+#### PP-018 — Declutter navigation and establish a reusable visual system
+
+- **Status:** planned
+- **Priority:** P1
+- **Size:** M · **Area:** fan
+- **Goal:** Make the fan-first product understandable at a glance while preserving access to advanced analysis.
+
+**Why it matters:** The navigation should communicate one product purpose instead of exposing every experiment as a separate destination.
+
+**Requirements:**
+- Start from PP-017's audit. Keep, combine, hide or rename routes only where the decision is supported by that audit.
+- Define reusable typography, color, spacing, cards, state labels and responsive patterns for Scores, Game Center, Tonight and analytics views.
+- Keep advanced details available through progressive disclosure. Preserve responsible gambling copy wherever betting research remains visible.
+
+**Done when:**
+- The approved navigation has a one-sentence purpose for each visible destination and no orphaned route.
+- Shared components render consistently at a desktop and 390px mobile fixture with no horizontal overflow.
+- Existing route, accessibility and frontend tests pass, and visual checks are recorded for `dev`.
+
+**Out of scope:** Rewriting every page, new data sources, paid services, or deleting existing features before the audit decision.
+
+**Depends on:** PP-017
+
+### Phase 2 — Make every game tell a story
+
+#### PP-016 — Fan-first “What to watch” pregame insight
+
+- **Status:** planned
+- **Priority:** P1
+- **Size:** S · **Area:** fan
+- **Goal:** Give a fan one useful reason to watch an upcoming game, with supporting evidence one tap away.
+
+**Why it matters:** Game Center already explains a live game through shots and danger. The pregame state needs a similarly clear hook.
+
+**Requirements:**
+- On desktop Scores and the mobile card’s Tonight destination, show one plain-language “What to watch” insight of at most 25 words. Prefer recent form, rest, projected goalies or a matchup trend supported by existing data.
+- “See the breakdown” reveals the supporting numbers, their time window and whether a starter is projected or confirmed. Hide the insight when evidence is missing.
+- Reuse existing data and keep this fan-facing insight separate from the existing betting-oriented AI brief. Use only verified facts and leave out betting advice.
+
+**Done when:**
+- Selecting one of two upcoming games shows only that game's insight and evidence. Keyboard and touch users can open and close it.
+- A fixture with missing evidence retains its matchup, time and preview link without an empty panel or false zeroes.
+- Live refresh shows the existing shot and danger views. Final, empty-schedule, Tonight tracking and frontend tests still pass.
+
+**Out of scope:** New model calls or providers, rewriting the existing AI brief, navigation changes, analytics changes, production release and external posting.
+
+**Depends on:** PP-017
+
+**References:** `frontend/src/components/Scoreboard.jsx`, `frontend/src/pages/TonightPage.jsx`, `intelligence/app/briefs.py`
+
+#### PP-019 — Explain the live game without hiding the data
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** M · **Area:** fan
+- **Goal:** Add a short plain-language explanation beside the existing shot map, danger map and win-probability views.
+
+**Why it matters:** The maps are valuable to experienced fans but need a readable answer to “what am I looking at?”
+
+**Requirements:**
+- Reuse the existing NHL play-by-play and PuckPulse xG data. Explain a contrast such as leading in shots but trailing in chance quality. Match the selected period and empty-net filter.
+- Keep the shot map and danger map interactive, accessible and available on mobile.
+- Use deterministic copy first. Do not add a new paid AI dependency or make a live-game betting recommendation.
+
+**Done when:**
+- A replay fixture shows the same explanation for the same data and updates when the selected period or map changes.
+- A live, final, unavailable-map and no-game fixture each have a useful state with no broken controls.
+- Desktop and 390px mobile checks plus existing frontend tests pass.
+
+**Depends on:** PP-016
+
+#### PP-020 — Evidence-backed postgame takeaway
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** M · **Area:** fan
+- **Goal:** Explain what decided a finished game and whether the score reflected the chances.
+
+**Requirements:**
+- Show one concise takeaway followed by expandable evidence from shots, danger, xG, goalie performance and turning points.
+- Distinguish observed facts from interpretation. Omit claims that lack evidence.
+- Link back to the relevant Game Center view.
+
+**Done when:**
+- A finished-game fixture renders a takeaway that can be traced to displayed metrics and selected plays.
+- The same game has a useful mobile layout, and unavailable or incomplete data degrades safely.
+- A manual review covers at least one close game and one lopsided game before release.
+
+**Depends on:** PP-019
+
+### Phase 3 — Give fans reasons to return and share
+
+#### PP-021 — Make no-game days useful
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** S · **Area:** fan
+- **Goal:** Give fans a useful next action when no NHL games are scheduled.
+
+**Requirements:**
+- Show the next puck drop, a concise recent-game insight or recap, and a clear path to follow a team or explore an existing analytics view.
+- Keep the state calm and compact. Do not fabricate news or turn an off day into a dashboard of unrelated features.
+
+**Done when:**
+- A no-games fixture has useful desktop and mobile states, while later starts, the offseason and schedule errors remain distinct.
+- The next-game link, team follow action and recent-game link work with keyboard and touch.
+- Existing empty-scoreboard tests pass.
+
+**Depends on:** PP-018, PP-020
+
+#### PP-022 — Favorite-team home experience
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** M · **Area:** fan
+- **Goal:** Let a returning fan see the next meaningful update for a favorite team without losing the league-wide view.
+
+**Requirements:**
+- Use the existing favorite-team and alert foundations. Show upcoming game, latest result, one relevant insight and a way back to all games.
+- Make following optional, reversible and usable without an account using the existing local preferences.
+
+**Done when:**
+- First visit, one favorite, multiple favorites, unfollow and unavailable-schedule fixtures all render safely.
+- The favorite-team view shares the visual system and passes mobile, accessibility and frontend checks.
+
+**Depends on:** PP-018
+
+#### PP-023 — Analytics exploration for curious fans
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** M · **Area:** analytics
+- **Goal:** Create one focused exploration that lets a fan move from a plain-language insight to the underlying team or player evidence.
+
+**Requirements:**
+- Choose one exploration from PP-017's audit, such as a player comparison or team chance-quality trend.
+- Show a clear default explanation, then expose definitions, filters and exact values without requiring betting knowledge.
+- Reuse existing data and document limitations.
+
+**Done when:**
+- A casual path and an advanced path reach the same evidence without duplicated calculations.
+- Empty, loading and unavailable states are tested, and one short usability review records the next improvement.
+
+**Depends on:** PP-018
+
+#### PP-024 — Share a game insight and learn from fans
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** S · **Area:** growth
+- **Goal:** Make one useful insight easy for the owner to share and make reader feedback actionable.
+
+**Requirements:**
+- Create a shareable, source-labeled insight format without auto-posting. Posting remains the owner's decision.
+- Add a lightweight feedback path that records the question, page, date and whether the fan found the insight useful. Avoid collecting unnecessary personal data.
+- Before sharing, define the comparison, minimum sample, decision rule and follow-up date using PP-025. Keep clicks separate from return visits.
+
+**Done when:**
+- The owner can create and copy one insight from a finished or upcoming game on desktop and mobile.
+- Feedback and share events are deduplicated, documented and visible in a simple report.
+- After 14 days of follow-up, review x of n returning browsers alongside feedback and Raye’s research. Record one next decision or explain why the evidence is inconclusive.
+
+**Out of scope:** Automatic social posting, paid promotion, accounts solely for feedback, or a new community product.
+
+**Depends on:** PP-020, PP-025
+
+### Maintenance and seasonal work
+
+#### PP-015 — Update frontend dependencies for security alerts
+
+- **Status:** planned
+- **Priority:** P1
+- **Goal:** Update frontend dependencies in package-lock.json to resolve Dependabot security alerts for glob
+  and minimatch.
+
+**Done when:**
+- frontend/package-lock.json vulnerabilities in glob and minimatch are resolved by updating the packages.
+- npm test passes cleanly after the update.
+
+#### PP-010 — Playoff series odds
+
+- **Status:** blocked
+- **Priority:** P3
+- **Size:** L · **Area:** model
+- **Goal:** Each playoff series shows win chances by game count, with a bracket that updates after every game.
+
+**Why it matters:** Once the playoffs start, the regular-season pages matter less. This keeps PuckPulse useful
+into June.
+
+**Done when:**
+- Each series shows win chances by game count.
+- The bracket updates after every game.
+
+**Depends on:** The calendar: start in March 2027, before the playoffs.
+
+### Completed
 
 #### PP-001 — Pydantic models for the AI's tool inputs
 
@@ -112,6 +364,51 @@ retention than any new page.
 - At least one new alert type (such as breaking news) ships behind the existing alert settings, opt-in.
 - It doesn't add noise.
 
+#### PP-006 — Post agent: stop always picking "Swing"
+
+- **Status:** done
+- **Priority:** P2
+- **Size:** S · **Area:** ai
+- **Goal:** The post drafting agent picks a wider variety of stories instead of almost always the swing of the
+  night.
+
+**Why it matters:** More varied drafts are more interesting to post.
+
+**Requirements:**
+- An eval for variety, plus a nudge in the agent's instructions.
+
+**Done when:**
+- An eval measures how varied the picks are.
+- Over two weeks the picks aren't all the same kind of story.
+
+#### PP-008 — Sort standings on phones
+
+- **Status:** done
+- **Priority:** P2
+- **Size:** S · **Area:** fan
+- **Goal:** Phones can sort the standings with a small "Sort by" menu.
+
+**Why it matters:** Desktop can sort by any column, but phones show cards with no headers, so sorting doesn't
+work there.
+
+**Done when:**
+- Phones can sort standings by the same stats as desktop.
+
+**References:** 4fb0b55 (desktop sorting)
+
+#### PP-009 — Trade simulator v2
+
+- **Status:** done
+- **Priority:** P2
+- **Size:** M · **Area:** model
+- **Goal:** The "what if" simulator handles goalies and a player missing part of the season.
+
+**Why it matters:** Both come up all the time in real trade and injury talk.
+
+**Done when:**
+- You can trade a goalie and set a player out for N games.
+- The playoff odds respond sensibly.
+
 #### PP-011 — Tonight's games, ready for a fair test of who it's for
 
 - **Status:** done
@@ -143,11 +440,57 @@ do I do about tonight?") and need the same facts.
 **Out of scope:** Running the test (PP-014). Paid ads or promotion. New data sources that cost money. Redesigning
 the home page.
 
-### Planned
+#### PP-012 — Scoreboard fixes
+
+- **Status:** done
+- **Priority:** P2
+- **Goal:** Fix scoreboard display and layout issues on PuckPulse.
+
+**Done when:**
+- every scoreboard card shows a US network: market N, countryCode US, with ESPN+/HULU/Disney+ as ESPN+ and
+  TNT/HBO MAX as TNT, or ESPN+ when there is no US national
+- next to it goes the Canadian national network: market N, countryCode CA, preferring SN/SN1/SNW/SN+ over
+  TVAS, or nothing if there is none
+- live cards show the US one only
+- tests use real games: COL at STL shows ESPN+, NJD at PIT shows ESPN+, EDM at MIN shows TNT · SN1, WPG at VGK
+  shows NHLN · SNW
+
+### Deferred
+
+- PP-007 can wait until fans show demand for deeper betting research. Existing tools stay available.
+- PP-013 gives way to owner-controlled sharing in PP-024. No automated posting is authorized.
+- PP-014 asks a different audience question. Use PP-025 for fan retention and leave the original tagged links,
+  test plan and any existing results intact.
+
+#### PP-007 — Revisit the 30% model / 70% market split
+
+- **Status:** deferred
+- **Priority:** P2
+- **Size:** S · **Area:** model
+- **Goal:** Make the fair-odds split follow the evidence once there are enough graded games.
+
+**Why it matters:** The fair odds lean on the market because the model hasn't beaten it yet. The split should
+follow the evidence, either way.
+
+**Done when:**
+- The report card numbers are checked, and the split is kept or changed with the reason written down.
+
+**Depends on:** 500+ graded games on the report card (246 on 2026-11-17 at about 47 a week, so around late
+December).
+
+#### PP-013 — Creating a Twitter bot
+
+- **Status:** deferred
+- **Priority:** P2
+- **Goal:** Create a Twitter bot to share updates or highlights automatically.
+
+**Done when:**
+- Twitter bot posts automated updates or highlights.
+- Runs cleanly on schedule without errors.
 
 #### PP-014 — Run the bettor-vs-fantasy test
 
-- **Status:** planned
+- **Status:** deferred
 - **Priority:** P2
 - **Size:** S · **Area:** growth
 - **Goal:** Find out which audience actually comes back: post the two Tonight links (PP-011) and compare how many
@@ -171,132 +514,13 @@ studio's way of finding users (Atelier HQ's HQ-016).
 
 **Depends on:** PP-011
 
-#### PP-006 — Post agent: stop always picking "Swing"
-
-- **Status:** done
-- **Priority:** P2
-- **Size:** S · **Area:** ai
-- **Goal:** The post drafting agent picks a wider variety of stories instead of almost always the swing of the
-  night.
-
-**Why it matters:** More varied drafts are more interesting to post.
-
-**Requirements:**
-- An eval for variety, plus a nudge in the agent's instructions.
-
-**Done when:**
-- An eval measures how varied the picks are.
-- Over two weeks the picks aren't all the same kind of story.
-
-#### PP-007 — Revisit the 30% model / 70% market split
-
-- **Status:** blocked
-- **Priority:** P2
-- **Size:** S · **Area:** model
-- **Goal:** Make the fair-odds split follow the evidence once there are enough graded games.
-
-**Why it matters:** The fair odds lean on the market because the model hasn't beaten it yet. The split should
-follow the evidence, either way.
-
-**Done when:**
-- The report card numbers are checked, and the split is kept or changed with the reason written down.
-
-**Depends on:** 500+ graded games on the report card (246 on 2026-11-17 at about 47 a week, so around late
-December).
-
-#### PP-008 — Sort standings on phones
-
-- **Status:** done
-- **Priority:** P2
-- **Size:** S · **Area:** fan
-- **Goal:** Phones can sort the standings with a small "Sort by" menu.
-
-**Why it matters:** Desktop can sort by any column, but phones show cards with no headers, so sorting doesn't
-work there.
-
-**Done when:**
-- Phones can sort standings by the same stats as desktop.
-
-**References:** 4fb0b55 (desktop sorting)
-
-#### PP-009 — Trade simulator v2
-
-- **Status:** done
-- **Priority:** P2
-- **Size:** M · **Area:** model
-- **Goal:** The "what if" simulator handles goalies and a player missing part of the season.
-
-**Why it matters:** Both come up all the time in real trade and injury talk.
-
-**Done when:**
-- You can trade a goalie and set a player out for N games.
-- The playoff odds respond sensibly.
-
-#### PP-010 — Playoff series odds
-
-- **Status:** blocked
-- **Priority:** P3
-- **Size:** L · **Area:** model
-- **Goal:** Each playoff series shows win chances by game count, with a bracket that updates after every game.
-
-**Why it matters:** Once the playoffs start, the regular-season pages matter less. This keeps PuckPulse useful
-into June.
-
-**Done when:**
-- Each series shows win chances by game count.
-- The bracket updates after every game.
-
-**Depends on:** The calendar: start in March 2027, before the playoffs.
-
-#### PP-012 — Scoreboard fixes
-
-- **Status:** done
-- **Priority:** P2
-- **Goal:** Fix scoreboard display and layout issues on PuckPulse.
-
-**Done when:**
-- every scoreboard card shows a US network: market N, countryCode US, with ESPN+/HULU/Disney+ as ESPN+ and
-  TNT/HBO MAX as TNT, or ESPN+ when there is no US national
-- next to it goes the Canadian national network: market N, countryCode CA, preferring SN/SN1/SNW/SN+ over
-  TVAS, or nothing if there is none
-- live cards show the US one only
-- tests use real games: COL at STL shows ESPN+, NJD at PIT shows ESPN+, EDM at MIN shows TNT · SN1, WPG at VGK
-  shows NHLN · SNW
-
-#### PP-013 — Creating a Twitter bot
-
-- **Status:** planned
-- **Priority:** P2
-- **Goal:** Create a Twitter bot to share updates or highlights automatically.
-
-**Done when:**
-- Twitter bot posts automated updates or highlights.
-- Runs cleanly on schedule without errors.
-
-#### PP-015 — Update frontend dependencies for security alerts
-
-- **Status:** planned
-- **Priority:** P1
-- **Goal:** Update frontend dependencies in package-lock.json to resolve Dependabot security alerts for glob
-  and minimatch.
-
-**Done when:**
-- frontend/package-lock.json vulnerabilities in glob and minimatch are resolved by updating the packages.
-- npm test passes cleanly after the update.
-
 ## Future ideas
 
-- xG rink bias correction: some arenas record shots differently, which skews xG.
-- Win chances on the scoreboard cards, kept subtle so the scoreboard stays clean.
-- "Why did the odds change?": say whether it was a goalie change, an injury, a back-to-back or the market.
-- Pre-rendered pages for search engines, so Google sees real HTML instead of a blank shell.
-- Player impact from NHL EDGE tracking data (skating speed, zone time). A big research project.
-- Parked: player props. The free Odds API tier can't cover the calls.
-- Parked: better totals. Starting goalies and team goaltending tested null; waits for a genuinely new idea.
-- Parked: social posts (X/Bluesky) in the news feed. No good free source.
-- Parked: making money (ads, PuckPulse+). Not until traffic is steady and people clearly use the AI features.
-- Parked: a second sport. If it ever happens, MLB fills the NHL off-season.
-- LangGraph experiment: Rebuild the assistant's tool loop in LangGraph on a side branch and compare it with the hand-written loop.
+- Add AI-written game insights if they beat the simple version on accuracy and usefulness within free tiers.
+- Compare rink recording biases and their effect on expected goals.
+- Explore skating speed and zone time with NHL EDGE data.
+- Make game insights easier to find through search with pre-rendered pages.
+- Consider a separate paid analytics or betting experience only if returning users ask for it.
 
 ## Dated checks
 
