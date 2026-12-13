@@ -11,6 +11,8 @@ import WinProbability from "../components/WinProbability.jsx";
 import SwingBanner from "../components/SwingBanner.jsx";
 import GamePick from "../components/GamePick.jsx";
 import { nhlVideoUrl } from "../utils/highlights.js";
+import ShotMap from "../components/ShotMap.jsx";
+import GameHero from "../components/GameHero.jsx";
 
 // Live games refetch on this interval so the score, clock, and stats stay current.
 const LIVE_REFRESH_MS = 30000;
@@ -53,17 +55,7 @@ function periodLong(pd) {
   return `${ordinal(pd.number)} Period`;
 }
 
-function gameStatus(game) {
-  if (LIVE_STATES.has(game.gameState)) {
-    const period = periodShort(game.periodDescriptor);
-    const periodText = /^\d+$/.test(period) ? ordinal(Number(period)) : period;
-    if (game.clock?.inIntermission) return `${periodText} intermission`;
-    return `${periodText} · ${game.clock?.timeRemaining ?? ""}`.trim();
-  }
-  if (FINAL_STATES.has(game.gameState)) {
-    const last = game.gameOutcome?.lastPeriodType;
-    return last === "OT" || last === "SO" ? `Final/${last}` : "Final";
-  }
+function pregameStatus(game) {
   if (game.startTimeUTC) {
     return new Date(game.startTimeUTC).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
   }
@@ -353,6 +345,10 @@ function PlayerStats({ playerStats, away, home }) {
 
 export default function GamePage({ standings = [], playoffOddsByTeam = {} }) {
   const { gameId } = useParams();
+  return <GameDetail key={gameId} gameId={gameId} standings={standings} playoffOddsByTeam={playoffOddsByTeam} />;
+}
+
+function GameDetail({ gameId, standings, playoffOddsByTeam }) {
   const location = useLocation();
   // Arriving from a Swing of the Night link (?swing={date}): show that moment up top and ring it on the chart.
   const [searchParams] = useSearchParams();
@@ -417,34 +413,32 @@ export default function GamePage({ standings = [], playoffOddsByTeam = {} }) {
   };
 
   return (
-    <main className="game-page">
+    <main className={started ? "game-page gc-page" : "game-page"}>
       <div className="game-topbar">
-        <Link className="back-link" to={backTo}>← Scores</Link>
+        <Link className="back-link" to={backTo} state={{ gameId: game.id }}>← Scores</Link>
+        {started && <span className="gc-date"><span>Game Center · </span>{game.gameDate}</span>}
         <ShareButton gameId={game.id || gameId} title={`${game.awayTeam?.abbrev} @ ${game.homeTeam?.abbrev} on PuckPulse`} />
       </div>
 
-      <div className="game-hero">
-        <span className={`game-status${isLive ? " game-status-live" : ""}`}>
-          {isLive && <span className="live-dot" />}
-          {gameStatus(game)}
-        </span>
-        <div className="game-scoreboard">
-          <TeamHeader team={away} side="away" record={teamRecord(away, standingsByTeam[away?.abbrev])} />
-          <div className="game-score">
-            {started ? (
-              <>
-                <strong>{away?.score ?? 0}</strong>
-                <span className="game-score-separator">–</span>
-                <strong>{home?.score ?? 0}</strong>
-              </>
-            ) : (
-              <span className="game-score-separator">vs</span>
-            )}
-          </div>
-          <TeamHeader team={home} side="home" record={teamRecord(home, standingsByTeam[home?.abbrev])} />
+      {started ? (
+        <div className="gc">
+          <GameHero game={game} awayRecord={teamRecord(away, standingsByTeam[away?.abbrev])}
+            homeRecord={teamRecord(home, standingsByTeam[home?.abbrev])} />
+          <ShotMap key={game.id || gameId} game={game} live={isLive} />
         </div>
-        <p>{game.venue?.default ? `${game.venue.default} · ` : ""}{game.gameDate}</p>
-      </div>
+      ) : (
+        <div className="game-hero">
+          <span className="game-status">{pregameStatus(game)}</span>
+          <div className="game-scoreboard">
+            <TeamHeader team={away} side="away" record={teamRecord(away, standingsByTeam[away?.abbrev])} />
+            <div className="game-score">
+              <span className="game-score-separator">vs</span>
+            </div>
+            <TeamHeader team={home} side="home" record={teamRecord(home, standingsByTeam[home?.abbrev])} />
+          </div>
+          <p>{game.venue?.default ? `${game.venue.default} · ` : ""}{game.gameDate}</p>
+        </div>
+      )}
 
       {swing && (
         <SwingBanner swing={swing} game={game} onShowChart={() => {

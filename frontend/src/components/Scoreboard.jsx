@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { phase, sortGames, statusLabel } from "./gameStatus.js";
@@ -9,6 +9,16 @@ import { nhlVideoUrl } from "../utils/highlights.js";
 import { pregameChance } from "../utils/seasonSim.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import FavoriteStar from "./FavoriteStar.jsx";
+import GameHero from "./GameHero.jsx";
+import ShotMap from "./ShotMap.jsx";
+
+const wide = () => window.matchMedia?.("(min-width: 800px)");
+function watchWidth(notify) {
+  const media = wide();
+  media?.addEventListener("change", notify);
+  return () => media?.removeEventListener("change", notify);
+}
+const isWide = () => wide()?.matches ?? false;
 
 const scoresUrl = (date) => `${API_BASE}/games/date/${date || todayISO()}`;
 const gamesIn = (response) => (Array.isArray(response?.games) ? response.games : undefined);
@@ -35,6 +45,7 @@ function TeamLine({ team, phase: gamePhase, isWinner, isLoser, chance }) {
     <span className={`game-card-team${isWinner ? " is-winner" : ""}${isLoser ? " is-loser" : ""}`}>
       {team?.logo ? <img className="game-card-logo" src={teamLogo(team.logo)} alt="" /> : <span className="game-card-logo" />}
       <span className="game-card-abbrev">{team?.abbrev || "—"}</span>
+      <span className="gc-nickname">{team?.name?.default || team?.commonName?.default || team?.abbrev}</span>
       {gamePhase === "upcoming" && team?.record && <span className="game-card-record">{team.record}</span>}
       {showScore && <strong className="game-card-score">{team?.score ?? 0}</strong>}
       {!showScore && chance != null && <span className="game-card-chance">{Math.round(chance * 100)}%</span>}
@@ -42,7 +53,7 @@ function TeamLine({ team, phase: gamePhase, isWinner, isLoser, chance }) {
   );
 }
 
-function GameCard({ game, onOpen, mine, inputs }) {
+function GameCard({ game, onOpen, mine, inputs, selected }) {
   const p = phase(game);
   const away = game.awayTeam;
   const home = game.homeTeam;
@@ -60,6 +71,7 @@ function GameCard({ game, onOpen, mine, inputs }) {
         className={`scoreboard-game game-card-${p}${mine ? " game-card-mine" : ""}`}
         type="button"
         onClick={onOpen}
+        aria-pressed={selected}
         aria-label={`${away?.abbrev} at ${home?.abbrev}, ${statusLabel(game)}${odds}`}
       >
         <span className="game-card-status">
@@ -105,6 +117,8 @@ function orderGames(games, pinTeams) {
 export default function Scoreboard({ date = null, pinTeams = [] }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const desktop = useSyncExternalStore(watchWidth, isWide);
+  const [selection, setSelection] = useState(location.state?.gameId);
   // Coming back from a box score: show the scores we just had, then refresh.
   // The cache holds the API's response as-is ({games: [...]}), the same as
   // useFetchWithStatus, since the pick'em page fetches this URL too.
@@ -147,18 +161,44 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
     else navigate(`/games/${game.id}`, { state: { from } });
   };
 
+  const ordered = orderGames(games, pinTeams);
+  const current = ordered.find((g) => g.id === selection) || ordered[0];
+  // On phones the compact cards still take you straight to the full game.
+  const split = desktop && Boolean(current);
+  const scheduled = current && phase(current) === "upcoming";
+  const chance = scheduled && pregameChance(inputs, current.gameDate, current.homeTeam?.abbrev, current.awayTeam?.abbrev);
+
   return (
-    <section className="scoreboard" aria-label="Today's NHL scoreboard">
+    <section className={split ? "scoreboard gc-split" : "scoreboard"} aria-label="Today's NHL scoreboard">
       {status === "loading" && <p className="scoreboard-empty">Loading games…</p>}
       {status === "error" && <p className="scoreboard-empty status-error">Scores are unavailable right now.</p>}
       {status === "ready" && games.length === 0 && (
         <p className="scoreboard-empty">{date ? "No games on this day." : "No games scheduled today."}</p>
       )}
       <div className="scoreboard-games">
-        {orderGames(games, pinTeams).map((game) => (
-          <GameCard key={game.id} game={game} onOpen={() => openGame(game)} mine={pinRank(game, pinTeams) >= 0} inputs={inputs} />
+        {ordered.map((game) => (
+          <GameCard key={game.id} game={game} mine={pinRank(game, pinTeams) >= 0} inputs={inputs}
+            selected={split ? current.id === game.id : undefined}
+            onOpen={() => split ? setSelection(game.id) : openGame(game)} />
         ))}
       </div>
+      {split && (
+        <div className="gc gc-feature" key={current.id}>
+          <GameHero game={current} awayRecord={current.awayTeam.record} homeRecord={current.homeTeam.record} />
+          {scheduled ? (
+            <div className="gc-preview">
+              <strong>{networks(current)}</strong>
+              {chance && <p>PuckPulse win chance · {current.awayTeam.abbrev} {100 - Math.round(chance.home * 100)}%
+                {" · "}{current.homeTeam.abbrev} {Math.round(chance.home * 100)}%</p>}
+            </div>
+          ) : (
+            <ShotMap game={current} live={phase(current) === "live"} compact />
+          )}
+          <button type="button" className="gc-open" onClick={() => openGame(current)}>
+            {scheduled ? "Game preview" : "Full game center"} →
+          </button>
+        </div>
+      )}
     </section>
   );
 }

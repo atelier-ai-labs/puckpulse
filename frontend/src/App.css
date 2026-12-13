@@ -28,3 +28,4 @@
 @import "./styles/mobile.css"; /* Phone overrides (max-width 640px); must load after the feature styles */
 @import "./styles/pagination.css"; /* Pagination controls */
 @import "./styles/news.css"; /* News tab, top headlines, team news, injuries */
+@import "./styles/game-center.css";

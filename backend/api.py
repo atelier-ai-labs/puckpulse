@@ -71,6 +71,7 @@ import goal_model
 import season_scenarios
 import tonight
 import win_probability
+import xg_model
 from seasons import season_games
 from response_models.feedback import FeedbackIn
 from response_models.post_kit import PostActionIn
@@ -560,6 +561,79 @@ def game_box_score(game_id: int = Path(..., gt=0)):
         return game_boxscore(game_id)
     except NHLGamesUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/games/{game_id}/shot-map")
+def game_shot_map(game_id: int = Path(..., gt=0)):
+    """Shot locations and PuckPulse xG for one game, derived from cached NHL PBP.
+
+    The NHL feed is the source of truth. We expose unblocked attempts only
+    because the xG model is trained on that Fenwick set. Shootout attempts and
+    events without coordinates are omitted. Coordinates are normalized so the
+    away team attacks left on the rendered rink for every period.
+    """
+    try:
+        pbp = game_play_by_play(game_id)
+    except NHLGamesUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if not pbp.get("plays") or pbp.get("gameState") in ("FUT", "PRE"):
+        return {"available": False, "reason": "not_started"}
+    try:
+        model = xg_model.load_model()
+        team_ids = {pbp["awayTeam"]["id"], pbp["homeTeam"]["id"]}
+        raw = xg_model.shots_from_game(pbp)
+        players = {
+            p.get("playerId"): " ".join(filter(None, [
+                (p.get("firstName") or {}).get("default"),
+                (p.get("lastName") or {}).get("default"),
+            ]))
+            for p in pbp.get("rosterSpots", [])
+        }
+        # Keep event metadata aligned with the model even when the scorer
+        # omits a location. Never pair an event with a different shot's xG.
+        event_plays = []
+        for play in pbp["plays"]:
+            if (play.get("periodDescriptor") or {}).get("periodType") == "SO":
+                break
+            details = play.get("details") or {}
+            if (play.get("typeDescKey") in xg_model.SHOT_EVENTS
+                    and details.get("xCoord") is not None and details.get("yCoord") is not None):
+                event_plays.append(play)
+        rows = []
+        for shot, play in zip(raw, event_plays, strict=True):
+            details = play["details"]
+            if shot["period"] <= 0 or details.get("eventOwnerTeamId") not in team_ids:
+                continue
+            # Rotate both axes as teams change ends, retaining the shooter's angle.
+            defending_side = play.get("homeTeamDefendingSide")
+            if defending_side not in {"left", "right"}:
+                continue
+            flip = -1 if defending_side == "right" else 1
+            x = float(details["xCoord"]) * flip
+            y = float(details["yCoord"]) * flip
+            if not (-100 <= x <= 100 and -42.5 <= y <= 42.5):
+                continue
+            rows.append({
+                "id": play.get("eventId") or f"{shot['period']}-{shot['time']}-{len(rows)}",
+                "period": shot["period"], "time": play.get("timeInPeriod"),
+                "team": "home" if shot["team_is_home"] else "away",
+                "player": players.get(shot.get("shooter")) or "Unknown shooter",
+                "shot_type": details.get("shotType"), "event": play["typeDescKey"],
+                "x": round(x, 2), "y": round(y, 2),
+                "distance": round(float(shot.get("distance") or 0), 1),
+                "xg": round(float(xg_model.predict(shot, model)), 6),
+                "strength": shot.get("strength"), "rebound": bool(shot.get("rebound")),
+                "rush": bool(shot.get("rush")), "goal": bool(shot.get("goal")),
+            })
+        return {"available": bool(rows), "game_id": game_id,
+                "away": pbp.get("awayTeam", {}).get("abbrev"),
+                "home": pbp.get("homeTeam", {}).get("abbrev"),
+                "away_logo": pbp.get("awayTeam", {}).get("darkLogo") or pbp.get("awayTeam", {}).get("logo"),
+                "home_logo": pbp.get("homeTeam", {}).get("darkLogo") or pbp.get("homeTeam", {}).get("logo"),
+                "shots": rows}
+    except (KeyError, TypeError, ValueError, AttributeError, OSError) as exc:
+        logger.warning("Shot map unavailable for game %s: %s", game_id, exc)
+        return {"available": False, "reason": "malformed_feed"}
 
 
 def _team_names():
