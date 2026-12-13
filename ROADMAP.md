@@ -1,14 +1,18 @@
 # PuckPulse roadmap
 
-**Last reviewed:** 2026-11-24. This file follows the Atelier AI Labs roadmap standard (v1.0). Atelier HQ reads
+**Last reviewed:** 2026-12-13. This file follows the Atelier AI Labs roadmap standard (v1.0). Atelier HQ reads
 it to suggest what to work on, so every item uses the same fields.
 
 ## Vision
 
-PuckPulse should be the place NHL bettors check before they bet: fair odds next to the best price, everything
-that moves a line, and an honest track record against the closing line. The fan side (scores, standings,
-alerts, pick'em) stays the base, and the site stays uncluttered. Right now the goal is growing the user base,
-not making money. PuckPulse is also my main portfolio piece for applied-AI engineering jobs, so AI work that
+PuckPulse helps casual and hardcore hockey fans understand the story behind the score. A casual fan should
+get a quick insight such as “Buffalo created more quality chances than the 3–1 score suggests,” while a curious
+fan can open shot maps, expected goals, win probabilities and the evidence behind them. Game-day experiences
+should give people a reason to return before, during and after puck drop.
+
+The existing betting tools remain available as one use of the analysis, with responsible research language
+and no pressure to bet. A separate bettor-focused or paid experience is a later option if users return and
+clearly ask for it. PuckPulse is also my main portfolio piece for applied-AI engineering jobs, so AI work that
 teaches me something counts double.
 
 **Rules for every item:**
@@ -30,8 +34,7 @@ Architecture and setup are in [README.md](README.md).
   totals scaled to this season's scoring plus each season's team on player pages (11-12).
 - Limits: the model hasn't beaten the market yet (246 graded games on 2026-11-17, about 47 a week). Totals are
   still close to a league-average guess. Neon compute hit 80% of the free 100 hours in October.
-- Next major objective: the AI-engineering items under "Next" (tool input validation, a cost for every
-  question), plus smart alerts for retention.
+- Next major objective — Give fans a reason to return before, during and after each game.
 
 ## Roadmap
 
