@@ -53,7 +53,7 @@ to choose the next small improvement. The phases below can change as we learn.
 
 #### PP-017 — Product audit and audience discovery
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** growth
 - **Goal:** Identify where fans get stuck and which features help them understand a game.
