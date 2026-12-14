@@ -64,6 +64,7 @@ to choose the next small improvement. The phases below can change as we learn.
 - Verre audits the existing routes, components, data sources, analytics events and roadmap items, then Raye researches public hockey-fan frustrations using free sources.
 - Classify current features as keep, improve, combine, hide or retire, with code evidence and a short reason for each.
 - Record the current baseline for visits, returning visitors, game-day visits and meaningful interactions that are already measurable. Do not post externally.
+- Before implementation or handoff, read `docs/design/README.md`, `docs/design/PRODUCT_VISION.md` and `docs/PP-017-product-audit.md`; this item produces the audit before visual changes.
 
 **Done when:**
 - A reviewed audit in `docs/` names the audience, the first retention question, the baseline date, any gaps in tracking and the smallest next product decision.
@@ -84,6 +85,7 @@ to choose the next small improvement. The phases below can change as we learn.
 **Requirements:**
 - Use Umami to count an eligible browser's first visit to Scores or Game Center on an NHL game day and its first return on a different game day within 14 days. Keep event names and local storage separate from PP-011. Exclude its tagged groups.
 - Record the enrollment date and page. Count each browser once per study. Skip unavailable schedules and retry on later visits. Avoid personal identifiers.
+- Before implementation, read `docs/design/README.md`, `docs/design/PRODUCT_VISION.md` and `docs/PP-017-product-audit.md`; preserve the PP-011 cohort and test integrity.
 
 **Done when:**
 - Tests cover same-day reloads, duplicate events, off days, a failed schedule request, day 14 versus day 15, and the existing PP-011 links.
@@ -108,6 +110,7 @@ to choose the next small improvement. The phases below can change as we learn.
 - Start from PP-017's audit. Keep, combine, hide or rename routes only where the decision is supported by that audit.
 - Define reusable typography, color, spacing, cards, state labels and responsive patterns for Scores, Game Center, Tonight and analytics views.
 - Keep advanced details available through progressive disclosure. Preserve responsible gambling copy wherever betting research remains visible.
+- Before implementation, read `docs/design/README.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/design/PRODUCT_VISION.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
 - The approved navigation has a one-sentence purpose for each visible destination and no orphaned route.
@@ -133,11 +136,15 @@ to choose the next small improvement. The phases below can change as we learn.
 - On desktop Scores and the mobile card’s Tonight destination, show one plain-language “What to watch” insight of at most 25 words. Prefer recent form, rest, projected goalies or a matchup trend supported by existing data.
 - “See the breakdown” reveals the supporting numbers, their time window and whether a starter is projected or confirmed. Hide the insight when evidence is missing.
 - Reuse existing data and keep this fan-facing insight separate from the existing betting-oriented AI brief. Use only verified facts and leave out betting advice.
+- In the selected pregame surface, show the PuckPulse pregame win-probability bar when the scoreboard prediction exists. Use the scoreboard prediction for pregame; the `/games/{id}/win-probability` endpoint is for live/final game data.
+- When lineup data is available, add a Lines surface that defaults to one whole team with four forward lines, three defensive pairs and goalies. Add a team switch and Compare entry. Do not use an individual-unit selector as the default.
+- Agents must read `docs/design/README.md`, `docs/design/GAMECENTER_SPEC.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md` before implementation.
 
 **Done when:**
-- Selecting one of two upcoming games shows only that game's insight and evidence. Keyboard and touch users can open and close it.
+- Selecting one of two upcoming games on the Scores homepage shows only that game's hero, win bar, insight and evidence. On mobile, the compact card continues to the same game on Tonight. Keyboard and touch users can open and close it.
 - A fixture with missing evidence retains its matchup, time and preview link without an empty panel or false zeroes.
-- Live refresh shows the existing shot and danger views. Final, empty-schedule, Tonight tracking and frontend tests still pass.
+- A lineup fixture shows one whole team with four lines, three pairs and goalies, with team switch and Compare. No individual-unit default selector remains.
+- Live refresh shows the existing shot and danger views. Final, empty-schedule, Tonight tracking and frontend tests still pass. Record visual QA at desktop and 390px mobile on `dev`.
 
 **Out of scope:** New model calls or providers, rewriting the existing AI brief, navigation changes, analytics changes, production release and external posting.
 
@@ -158,6 +165,7 @@ to choose the next small improvement. The phases below can change as we learn.
 - Reuse the existing NHL play-by-play and PuckPulse xG data. Explain a contrast such as leading in shots but trailing in chance quality. Match the selected period and empty-net filter.
 - Keep the shot map and danger map interactive, accessible and available on mobile.
 - Use deterministic copy first. Do not add a new paid AI dependency or make a live-game betting recommendation.
+- Before implementation, read `docs/design/README.md`, `docs/design/GAMECENTER_SPEC.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
 - A replay fixture shows the same explanation for the same data and updates when the selected period or map changes.
@@ -177,6 +185,7 @@ to choose the next small improvement. The phases below can change as we learn.
 - Show one concise takeaway followed by expandable evidence from shots, danger, xG, goalie performance and turning points.
 - Distinguish observed facts from interpretation. Omit claims that lack evidence.
 - Link back to the relevant Game Center view.
+- Before implementation, read `docs/design/README.md`, `docs/design/GAMECENTER_SPEC.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
 - A finished-game fixture renders a takeaway that can be traced to displayed metrics and selected plays.
@@ -197,6 +206,7 @@ to choose the next small improvement. The phases below can change as we learn.
 **Requirements:**
 - Show the next puck drop, a concise recent-game insight or recap, and a clear path to follow a team or explore an existing analytics view.
 - Keep the state calm and compact. Do not fabricate news or turn an off day into a dashboard of unrelated features.
+- Before implementation, read `docs/design/README.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/design/PRODUCT_VISION.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
 - A no-games fixture has useful desktop and mobile states, while later starts, the offseason and schedule errors remain distinct.
@@ -215,6 +225,7 @@ to choose the next small improvement. The phases below can change as we learn.
 **Requirements:**
 - Use the existing favorite-team and alert foundations. Show upcoming game, latest result, one relevant insight and a way back to all games.
 - Make following optional, reversible and usable without an account using the existing local preferences.
+- Before implementation, read `docs/design/README.md`, `docs/design/PRODUCT_VISION.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md`. Use the accepted whole-team lineup default when a lineup is shown: four lines, three pairs and goalies, with team switch and Compare; do not reintroduce individual-unit selectors as the default.
 
 **Done when:**
 - First visit, one favorite, multiple favorites, unfollow and unavailable-schedule fixtures all render safely.
@@ -233,6 +244,7 @@ to choose the next small improvement. The phases below can change as we learn.
 - Choose one exploration from PP-017's audit, such as a player comparison or team chance-quality trend.
 - Show a clear default explanation, then expose definitions, filters and exact values without requiring betting knowledge.
 - Reuse existing data and document limitations.
+- Before implementation, read `docs/design/README.md`, `docs/design/PRODUCT_VISION.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
 - A casual path and an advanced path reach the same evidence without duplicated calculations.
@@ -251,6 +263,7 @@ to choose the next small improvement. The phases below can change as we learn.
 - Create a shareable, source-labeled insight format without auto-posting. Posting remains the owner's decision.
 - Add a lightweight feedback path that records the question, page, date and whether the fan found the insight useful. Avoid collecting unnecessary personal data.
 - Before sharing, define the comparison, minimum sample, decision rule and follow-up date using PP-025. Keep clicks separate from return visits.
+- Before implementation, read `docs/design/README.md`, `docs/design/PRODUCT_VISION.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
 - The owner can create and copy one insight from a finished or upcoming game on desktop and mobile.

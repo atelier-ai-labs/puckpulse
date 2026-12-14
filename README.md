@@ -17,6 +17,8 @@ PuckPulse is two apps in one:
   saved before the games start and graded afterward, so you can see whether the model is
   actually any good.
 
+Design handoff: [`docs/design/README.md`](docs/design/README.md)
+
 The numbers come from models I built and backtested on past seasons before shipping them.
 There's also an AI analyst you can ask questions on any page.
 

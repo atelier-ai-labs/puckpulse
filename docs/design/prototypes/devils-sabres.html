@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PuckPulse · Shot and danger maps</title>
+<style>html{color-scheme:light dark;background:light-dark(#eff4fa,#090f1a);color:light-dark(#101f34,#f2f6fc)} body{max-width:1320px;margin:auto}button{cursor:pointer}aside{text-align:center;font:14px/1.5 system-ui;padding:8px}aside a{color:inherit}</style></head>
+<body>
+<div id="prague-game">
+ <div class="studio" aria-label="PuckPulse Game Center">
+  <header class="mast">
+   <div class="brand"><i data-lucide="activity" aria-hidden="true"></i>PUCK<span>PULSE</span></div>
+   <span class="section-name">Game Center</span>
+   <div class="date"><i data-lucide="calendar-days" aria-hidden="true"></i> Oct 4, 2024</div>
+   <button class="switch cursor-interaction" type="button" aria-label="Switch color theme" data-action="theme"></button>
+  </header>
+  <div class="marquee">
+   <img alt="" class="ghost left" data-team="0"><img alt="" class="ghost right" data-team="1">
+   <div class="club"><img alt="" data-team="0"><div><span>New Jersey</span><strong>Devils</strong><small>23 shots on goal</small></div></div>
+   <div class="score"><div class="final">FINAL</div><div class="result">4<span></span>1</div><span class="venue">O2 Arena · Prague</span></div>
+   <div class="club buffalo"><img alt="" data-team="1"><div><span>Buffalo</span><strong>Sabres</strong><small>31 shots on goal</small></div></div>
+  </div>
+  <div class="layout">
+   <aside class="summary">
+    <div class="sheet">
+     <table aria-label="Goals by period"><thead><tr><th>Scoring</th><th>1st</th><th>2nd</th><th>3rd</th><th>Tot</th></tr></thead><tbody>
+      <tr><th><span class="team-tag"><span class="dot nj"></span>NJD</span></th><td>2</td><td>1</td><td>1</td><td>4</td></tr>
+      <tr><th><span class="team-tag"><span class="dot buf"></span>BUF</span></th><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+     </tbody></table>
+    </div>
+    <div class="plays" aria-label="Scoring plays"></div>
+   </aside>
+   <main class="mapbox" aria-label="Interactive rink">
+    <div class="toolbar">
+     <div class="tabs" role="group" aria-label="Map view">
+      <button class="cursor-interaction" type="button" data-action="shot"><i data-lucide="crosshair" aria-hidden="true"></i>Shot map</button>
+      <button class="cursor-interaction" type="button" data-action="danger"><i data-lucide="flame" aria-hidden="true"></i>Danger map</button>
+     </div>
+     <div class="periods" role="group" aria-label="Period"></div>
+    </div>
+    <div class="metrics" aria-live="polite"></div>
+    <div class="rinkwrap">
+     <div class="rink cursor-interaction">
+      <canvas width="800" height="340" aria-hidden="true"></canvas>
+      <svg class="surface" viewBox="0 0 800 340" role="img" aria-label="Shot locations on the rink"></svg>
+     </div>
+    </div>
+    <div class="legend"></div>
+    <div class="selected">
+     <div class="focusline" aria-live="polite"></div>
+     <div class="stepper">
+      <button class="cursor-interaction" data-action="prev" type="button" aria-label="Previous attempt"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+      <span class="position"></span>
+      <button class="cursor-interaction" data-action="next" type="button" aria-label="Next attempt"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+     </div>
+    </div>
+   </main>
+  </div>
+  <div class="credit"><span>NHL Global Series · Prague, Czechia</span><span>NHL play-by-play · PuckPulse xG</span></div>
+ </div>
+</div>
+<style>
+@font-face{font-family:PragueCond;src:url(fonts/BarlowCondensed.woff2) format('woff2');font-weight:700}
+@font-face{font-family:PragueText;src:url(fonts/Inter.woff2) format('woff2');font-weight:100 900}
+#prague-game{container:gc / inline-size}
+#prague-game .studio{
+ --base:light-dark(#eff4f9,#090f1a);--panel:light-dark(#fff,#111b2b);--chosen:light-dark(#e9f4fe,#19314b);--fg:light-dark(#0b1e35,#f3f7fe);--sub:light-dark(#51637c,#a3b5cd);--line:light-dark(#d9e3ed,#26354a);--ice:light-dark(#006aa9,#5bcaff);--nj:light-dark(#ce2347,#ff5768);--buf:light-dark(#175bca,#519eff);--edge:clamp(13px,2.25cqw,24px);--curve:14px;
+ background:var(--base);border:1px solid var(--line);border-radius:16px;overflow:hidden;color:var(--fg);font:500 13px/1.4 PragueText,Arial,sans-serif;letter-spacing:-.012em;font-variant-numeric:tabular-nums;
+}
+#prague-game *{box-sizing:border-box}
+#prague-game button{appearance:none;margin:0;border:0;border-radius:0;padding:0;background:none;color:inherit;box-shadow:none;font:inherit;letter-spacing:inherit;display:inline-flex;justify-content:center;align-items:center;gap:6px;text-align:inherit}
+#prague-game button:hover{color:var(--ice)}
+#prague-game button:focus-visible{outline:2px solid var(--ice);outline-offset:-2px}
+#prague-game .lucide{width:16px;height:16px}
+#prague-game i[data-lucide]{font:600 18px/1 Arial,sans-serif}
+#prague-game i[data-lucide=chevron-left]:before{content:"‹"}
+#prague-game i[data-lucide=chevron-right]:before{content:"›"}
+#prague-game i[data-lucide=moon]:before{content:"☾"}
+#prague-game i[data-lucide=sun]:before{content:"☀"}
+#prague-game .mast,#prague-game .brand,#prague-game .date,#prague-game .club,#prague-game .result,#prague-game .team-tag,#prague-game .toolbar,#prague-game .tabs,#prague-game .periods,#prague-game .metrics,#prague-game .legend,#prague-game .selected,#prague-game .focusline,#prague-game .stepper,#prague-game .credit,#prague-game .row,#prague-game .scale,#prague-game .keys{display:flex;align-items:center}
+#prague-game .mast{padding:0 var(--edge);height:58px;gap:17px;background:var(--panel)}
+#prague-game .brand{font:700 26px/1 PragueCond,sans-serif;transform:skew(-8deg);letter-spacing:-.03em}
+#prague-game .brand span,#prague-game .brand svg{color:var(--ice)}
+#prague-game .brand svg{width:29px;height:29px;stroke-width:3;margin-right:5px}
+#prague-game .section-name{border-left:1px solid var(--line);padding-left:17px;font-weight:650}
+#prague-game .date{margin-left:auto;gap:7px;color:var(--sub);font-size:12px}
+#prague-game .date svg{width:14px}
+#prague-game .switch{height:35px;width:30px;color:var(--sub)}
+#prague-game .marquee{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:162px;background:radial-gradient(ellipse 55% 220% at 3% 5%,#a71b36,transparent 85%),radial-gradient(ellipse 55% 220% at 98% 15%,#074da9,transparent 83%),#0b162b;color:#fff}
+#prague-game .marquee:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,#050f2380,transparent 60%),repeating-linear-gradient(120deg,transparent 0px 8px,#ffffff07 8px 9px);z-index:-1}
+#prague-game .ghost{position:absolute;top:50%;width:47%;height:auto;opacity:.1;z-index:-2;filter:grayscale(1) brightness(1.8);pointer-events:none}
+#prague-game .ghost.left{left:-15%;transform:translateY(-50%) rotate(-14deg)}
+#prague-game .ghost.right{right:-15%;transform:translateY(-50%) rotate(14deg)}
+#prague-game .club{justify-content:center;gap:5px;padding-right:3cqw}
+#prague-game .club.buffalo{flex-direction:row-reverse;text-align:right;padding-right:0;padding-left:3cqw}
+#prague-game .club img{width:clamp(116px,15.5cqw,162px);height:auto;object-fit:contain;transform:scale(1.18);filter:drop-shadow(0 5px 6px #07112255)}
+#prague-game .club span{display:block;font-size:13px;font-weight:600;color:#f2f6fe}
+#prague-game .club strong{display:block;font:700 clamp(30px,4.4cqw,44px)/1 PragueCond,sans-serif;text-transform:uppercase;letter-spacing:.005em;margin:0 0 6px}
+#prague-game .club small,#prague-game .venue{display:block;font-size:11px;color:#dce6f8;font-weight:500;white-space:nowrap}
+#prague-game .score{text-align:center}
+#prague-game .final{font-size:11px;font-weight:750;letter-spacing:.14em;color:#d5e6fb}
+#prague-game .result{font:700 clamp(62px,8.2cqw,83px)/1 PragueCond,sans-serif;gap:21px;justify-content:center;margin:1px 0 8px}
+#prague-game .result span{width:24px;height:5px;border-radius:1px;background:#a4b3cb}
+#prague-game .layout{display:grid;grid-template-columns:minmax(245px,30%) minmax(0,1fr);gap:clamp(12px,1.8cqw,20px);padding:var(--edge) var(--edge) 0}
+#prague-game .summary,#prague-game .mapbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--curve);min-width:0;overflow:hidden;display:flex;flex-direction:column}
+#prague-game .sheet{padding:10px 16px 12px}
+#prague-game table{width:100%;border-collapse:collapse;font:inherit;color:inherit;border:0;table-layout:fixed}
+#prague-game th,#prague-game td{background:transparent;border:0;padding:5px 0;font-size:12px;font-weight:550;text-align:right;line-height:1.38}
+#prague-game tr th:first-child{text-align:left;width:36%}
+#prague-game thead th{font-size:11px;color:var(--sub);font-weight:550;padding-bottom:9px}
+#prague-game thead th:first-child{font-size:14px;font-weight:700;color:var(--fg)}
+#prague-game tbody td:last-child,#prague-game tbody th{font-weight:750}
+#prague-game .team-tag{gap:7px}
+#prague-game .dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+#prague-game .nj{background:var(--nj)}
+#prague-game .buf{background:var(--buf)}
+#prague-game .plays{flex:1;display:grid;grid-template-rows:repeat(5,1fr)}
+#prague-game .play{display:grid;grid-template-columns:1fr auto;position:relative;align-content:center;text-align:left;gap:2px 5px;padding:10px 16px 10px 19px;border-top:1px solid var(--line);min-height:66px}
+#prague-game .play:hover,#prague-game .play.active{background:var(--chosen);color:var(--fg)}
+#prague-game .play.active:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ice)}
+#prague-game .play .info{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--sub)}
+#prague-game .code{font-weight:750;letter-spacing:.02em}
+#prague-game .code.red{color:var(--nj)}
+#prague-game .code.blue{color:var(--buf)}
+#prague-game .play .name{font-weight:650;font-size:13px}
+#prague-game .at-score{grid-column:2;grid-row:1/3;font:700 22px/1 PragueCond,sans-serif;white-space:nowrap}
+#prague-game .mapbox{container:board / inline-size}
+#prague-game .toolbar{padding:0 18px;min-height:54px;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line)}
+#prague-game .tabs{align-self:stretch;gap:22px}
+#prague-game .tabs button{font-size:13px;font-weight:650;color:var(--sub);position:relative;white-space:nowrap}
+#prague-game .tabs button{height:100%}
+#prague-game .tabs button[aria-pressed=true],#prague-game .tabs button:hover{color:var(--ice)}
+#prague-game .tabs button[aria-pressed=true]:after{position:absolute;content:"";bottom:0;left:0;right:0;height:3px;background:var(--ice);border-radius:2px 2px 0 0}
+#prague-game .periods{padding:3px;background:var(--base);gap:2px;border-radius:8px}
+#prague-game .periods button{padding:5px 10px;font-weight:600;font-size:11px;color:var(--sub);border-radius:6px}
+#prague-game .periods button[aria-pressed=true]{background:var(--panel);color:var(--fg);box-shadow:0 1px 5px #0002}
+#prague-game .metrics{justify-content:space-between;gap:5px;padding:13px 20px 12px}
+#prague-game .metrics b{font-size:14px;color:var(--fg);font-weight:720}
+#prague-game .metrics .team-tag{font-size:12px;font-weight:600}
+#prague-game .sub{font-size:11px;font-weight:500;color:var(--sub)}
+#prague-game .rinkwrap{padding:0 19px;width:100%;margin:auto 0}
+#prague-game .rink{position:relative;aspect-ratio:200/85;width:100%;isolation:isolate}
+#prague-game .rink canvas,#prague-game .surface{position:absolute;top:0;left:0;display:block;width:100%;height:100%}
+#prague-game .rink canvas{border-radius:14% / 32.94%;background:#f0f5fb}
+#prague-game .surface{overflow:visible}
+#prague-game .legend{min-height:44px;justify-content:space-between;gap:8px;color:var(--sub);font-size:11px;padding:8px 19px;flex-wrap:wrap}
+#prague-game .keys,#prague-game .scale,#prague-game .row{gap:7px}
+#prague-game .keys{gap:14px}
+#prague-game .saved,#prague-game .scored{display:inline-block;border-radius:50%;height:8px;width:8px;background:var(--sub)}
+#prague-game .scored{height:12px;width:12px;background:radial-gradient(circle,#fff 0 26%,#576f90 28% 59%,#f4f8ff 60%);box-shadow:0 0 0 1px #8295aa}
+#prague-game .ramp{height:8px;width:clamp(56px,13cqw,84px);border-radius:5px;background:linear-gradient(90deg,#d1e8ff,#42cde1,#ffe575,#ff8643,#d01f42)}
+#prague-game input[type=checkbox]{margin:0;width:14px;height:14px;accent-color:var(--ice)}
+#prague-game .selected{justify-content:space-between;padding:13px 18px;gap:5px;border-top:1px solid var(--line);min-height:78px}
+#prague-game .focusline{gap:10px;min-width:0}
+#prague-game .focusline img{display:block;width:53px;height:38px;object-fit:contain;transform:scale(1.18);flex-shrink:0}
+#prague-game .person{font-size:14px;font-weight:700}
+#prague-game .description{color:var(--sub);font-size:11.5px;line-height:1.55;margin-top:3px}
+#prague-game .kind{font-size:11px;font-weight:600;color:var(--sub)}
+#prague-game .value{color:var(--fg);font-weight:680}
+#prague-game .stepper{gap:6px;flex-shrink:0}
+#prague-game .stepper button{width:28px;height:30px;border:1px solid var(--line);border-radius:7px}
+#prague-game .stepper svg{height:14px;width:14px}
+#prague-game .position{font-size:11px;color:var(--sub);min-width:40px;text-align:center}
+#prague-game .credit{justify-content:space-between;gap:6px;flex-wrap:wrap;margin:13px var(--edge) 15px;color:var(--sub);font-size:11px}
+@container gc (max-width:795px){
+ #prague-game .club{padding-right:0}
+ #prague-game .club.buffalo{padding-left:0}
+ #prague-game .club img{width:110px}
+ #prague-game .play{padding-inline:12px}
+ #prague-game .play .name{font-size:12px}
+ #prague-game .layout{grid-template-columns:219px minmax(0,1fr)}
+}
+@container gc (max-width:700px){
+ #prague-game .layout{grid-template-columns:1fr}
+ #prague-game .mapbox{grid-row:1}
+ #prague-game .marquee{height:171px}
+ #prague-game .club,#prague-game .club.buffalo{flex-direction:column;text-align:center;gap:2px}
+ #prague-game .club img{width:108px}
+ #prague-game .club span{display:none}
+ #prague-game .club strong{font-size:25px;margin-bottom:3px}
+ #prague-game .section-name{font-size:12px}
+ #prague-game .plays{grid-template-rows:unset}
+ #prague-game .play{min-height:48px;grid-template-columns:119px 1fr auto;align-items:center;padding:10px 15px;gap:6px}
+ #prague-game .at-score{grid-column:3;grid-row:1}
+ #prague-game .sheet{padding:7px 15px}
+ #prague-game .credit{justify-content:center}
+}
+@container gc (max-width:490px){
+ #prague-game .mast{height:51px;gap:9px}
+ #prague-game .section-name{display:none}
+ #prague-game .brand{font-size:22px}
+ #prague-game .brand svg{width:22px}
+ #prague-game .date{font-size:11px;gap:5px}
+ #prague-game .date svg{display:none}
+ #prague-game .result{font-size:55px;gap:12px}
+ #prague-game .result span{width:14px;height:4px}
+ #prague-game .club img{width:clamp(81px,25cqw,106px)}
+ #prague-game .club strong{font-size:22px}
+ #prague-game .club small{font-size:11px}
+ #prague-game .marquee{height:146px}
+ #prague-game .play{grid-template-columns:1fr auto;padding:8px 15px}
+ #prague-game .play .info{grid-column:1;grid-row:1}
+ #prague-game .play .name{grid-column:1;grid-row:2;font-size:13px}
+ #prague-game .at-score{grid-column:2;grid-row:1/3}
+ #prague-game .credit span:first-child{display:none}
+ #prague-game .switch{width:22px}
+}
+@container board (max-width:535px){
+ #prague-game .toolbar{padding:0 11px;gap:4px}
+ #prague-game .tabs{gap:15px}
+ #prague-game .tabs button{font-size:12px;gap:4px}
+ #prague-game .periods button{padding-inline:8px}
+ #prague-game .metrics{padding:14px 12px}
+ #prague-game .rinkwrap{padding:0 12px}
+ #prague-game .legend{padding:10px 12px}
+ #prague-game .selected{padding:11px 12px;flex-wrap:wrap;gap:8px}
+ #prague-game .focusline{gap:6px}
+ #prague-game .stepper{margin-left:auto}
+ #prague-game .focusline img{width:40px;height:31px}
+ #prague-game .description{font-size:11px}
+ #prague-game .position{min-width:35px}
+}
+@container board (max-width:425px){
+ #prague-game .toolbar{flex-direction:column;padding:0 0 10px;gap:10px}
+ #prague-game .tabs{height:44px;justify-content:space-evenly;gap:0;border-bottom:1px solid var(--line)}
+ #prague-game .tabs button{font-size:13px;flex:1}
+ #prague-game .periods{width:calc(100% - 24px)}
+ #prague-game .periods button{flex:1;padding:6px}
+ #prague-game .metrics{flex-wrap:wrap;padding:9px 12px 12px}
+ #prague-game .metrics .sub{order:3;text-align:center;width:100%}
+ #prague-game .metrics .team-tag{font-size:12px}
+ #prague-game .legend{justify-content:center;gap:9px}
+ #prague-game .focusline{width:100%}
+ #prague-game .focusline .row{flex-wrap:wrap;gap:4px 8px}
+ #prague-game .stepper{margin-inline:auto}
+ #prague-game .stepper button{width:38px}
+ #prague-game .selected{gap:10px}
+ #prague-game .person{font-size:13px}
+}
+</style>
+<script>
+(()=>{
+
+ const root=document.getElementById('prague-game'),$=q=>root.querySelector(q);
+ const shots=[{"id":103,"p":1,"time":"00:08","t":0,"name":"Simon Nemec","type":"wrist","kind":"Save","x":-56,"y":39,"dist":51.1,"xg":0.011506842,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":302,"p":1,"time":"00:29","t":0,"name":"Jesper Bratt","type":"wrist","kind":"Miss","x":-71,"y":28,"dist":33.3,"xg":0.034385353,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":112,"p":1,"time":"00:40","t":0,"name":"Dougie Hamilton","type":"slap","kind":"Save","x":-47,"y":23,"dist":47.9,"xg":0.026315626,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":120,"p":1,"time":"01:02","t":1,"name":"JJ Peterka","type":"wrist","kind":"Save","x":40,"y":30,"dist":57.5,"xg":0.010492439,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":124,"p":1,"time":"01:06","t":1,"name":"Owen Power","type":"slap","kind":"Miss","x":36,"y":-15,"dist":55.1,"xg":0.016139202,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":156,"p":1,"time":"03:19","t":0,"name":"Nico Hischier","type":"wrist","kind":"Miss","x":-79,"y":-2,"dist":10.2,"xg":0.27988255,"str":"SH","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":301,"p":1,"time":"03:20","t":0,"name":"Nico Hischier","type":"wrist","kind":"Save","x":-96,"y":-11,"dist":13.0,"xg":0.086028155,"str":"SH","goalie":"Ukko-Pekka Luukkonen","reb":true,"rush":false},{"id":204,"p":1,"time":"03:38","t":1,"name":"Jason Zucker","type":"wrist","kind":"Save","x":86,"y":-17,"dist":17.3,"xg":0.037110337,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":206,"p":1,"time":"03:46","t":1,"name":"Mattias Samuelsson","type":"slap","kind":"Save","x":53,"y":30,"dist":46.9,"xg":0.027522705,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":214,"p":1,"time":"04:03","t":1,"name":"Jordan Greenway","type":"wrist","kind":"Miss","x":67,"y":-26,"dist":34.1,"xg":0.045168567,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":223,"p":1,"time":"04:47","t":1,"name":"Tage Thompson","type":"wrist","kind":"Miss","x":58,"y":16,"dist":34.9,"xg":0.053322803,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":239,"p":1,"time":"06:07","t":1,"name":"Jason Zucker","type":"slap","kind":"Miss","x":92,"y":-26,"dist":26.2,"xg":0.021400256,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":254,"p":1,"time":"07:18","t":1,"name":"Alex Tuch","type":"tip-in","kind":"Save","x":82,"y":-5,"dist":8.6,"xg":0.109742911,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":271,"p":1,"time":"08:26","t":0,"name":"Jonas Siegenthaler","type":"slap","kind":"Save","x":-34,"y":-22,"dist":59.2,"xg":0.021187824,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":274,"p":1,"time":"08:39","t":0,"name":"Stefan Noesen","type":"snap","kind":"Goal","x":-71,"y":12,"dist":21.6,"xg":0.134399164,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false,"score":"1–0","assists":["Johnathan Kovacevic"]},{"id":281,"p":1,"time":"09:06","t":0,"name":"Timo Meier","type":"wrist","kind":"Save","x":-82,"y":-14,"dist":15.7,"xg":0.054721897,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":true,"rush":true},{"id":282,"p":1,"time":"09:09","t":0,"name":"Timo Meier","type":"wrap-around","kind":"Miss","x":-87,"y":7,"dist":7.3,"xg":0.026638174,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":161,"p":1,"time":"09:12","t":0,"name":"Brenden Dillon","type":"snap","kind":"Save","x":-43,"y":-28,"dist":53.9,"xg":0.038591494,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":true,"rush":false},{"id":1730566,"p":1,"time":"11:31","t":0,"name":"Jack Hughes","type":"wrist","kind":"Save","x":-59,"y":-19,"dist":35.5,"xg":0.062454159,"str":"PP","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730607,"p":1,"time":"14:27","t":0,"name":"Jesper Bratt","type":"wrist","kind":"Save","x":-70,"y":0,"dist":19.0,"xg":0.166691269,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730620,"p":1,"time":"15:38","t":0,"name":"Johnathan Kovacevic","type":"wrist","kind":"Goal","x":-38,"y":-1,"dist":51.0,"xg":0.019768426,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false,"score":"2–0","assists":["Jonas Siegenthaler","Dawson Mercer"]},{"id":1730626,"p":1,"time":"15:54","t":1,"name":"Dylan Cozens","type":"slap","kind":"Save","x":60,"y":3,"dist":29.2,"xg":0.129549305,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730639,"p":1,"time":"16:46","t":1,"name":"Beck Malenstyn","type":"wrist","kind":"Save","x":65,"y":34,"dist":41.6,"xg":0.016761254,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730641,"p":1,"time":"16:57","t":1,"name":"Nicolas Aube-Kubel","type":"backhand","kind":"Save","x":76,"y":3,"dist":13.3,"xg":0.083462993,"str":"EV","goalie":"Jacob Markstrom","reb":true,"rush":true},{"id":1730713,"p":1,"time":"18:37","t":0,"name":"Jesper Bratt","type":"snap","kind":"Save","x":-78,"y":16,"dist":19.4,"xg":0.124405905,"str":"PP","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730728,"p":1,"time":"19:31","t":0,"name":"Dawson Mercer","type":"wrist","kind":"Miss","x":-51,"y":-27,"dist":46.6,"xg":0.026704634,"str":"PP","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730731,"p":1,"time":"19:44","t":1,"name":"Owen Power","type":"wrist","kind":"Miss","x":51,"y":25,"dist":45.5,"xg":0.023243728,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730746,"p":2,"time":"00:32","t":0,"name":"Dougie Hamilton","type":"snap","kind":"Save","x":-56,"y":25,"dist":41.4,"xg":0.032582308,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730747,"p":2,"time":"00:35","t":0,"name":"Brenden Dillon","type":"slap","kind":"Miss","x":-36,"y":-29,"dist":60.4,"xg":0.020719358,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":true,"rush":false},{"id":1730858,"p":2,"time":"01:12","t":1,"name":"Jack Quinn","type":"tip-in","kind":"Miss","x":69,"y":7,"dist":21.2,"xg":0.059612023,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730869,"p":2,"time":"01:56","t":0,"name":"Ondrej Palat","type":"wrist","kind":"Save","x":-69,"y":24,"dist":31.2,"xg":0.042512147,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730871,"p":2,"time":"02:13","t":1,"name":"Jason Zucker","type":"tip-in","kind":"Save","x":81,"y":-3,"dist":8.5,"xg":0.122623939,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730652,"p":2,"time":"02:15","t":1,"name":"Jason Zucker","type":"backhand","kind":"Miss","x":81,"y":-5,"dist":9.4,"xg":0.088752373,"str":"EV","goalie":"Jacob Markstrom","reb":true,"rush":false},{"id":1730881,"p":2,"time":"03:25","t":0,"name":"Paul Cotter","type":"wrist","kind":"Save","x":-41,"y":-3,"dist":48.1,"xg":0.023412841,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":304,"p":2,"time":"03:27","t":0,"name":"Nathan Bastian","type":"wrist","kind":"Save","x":-95,"y":-9,"dist":10.8,"xg":0.07375744,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":true,"rush":false},{"id":1730882,"p":2,"time":"03:29","t":0,"name":"Nico Hischier","type":"wrist","kind":"Goal","x":-50,"y":3,"dist":39.1,"xg":0.094830189,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":true,"rush":false,"score":"3–0","assists":["Nathan Bastian","Paul Cotter"]},{"id":1730891,"p":2,"time":"04:13","t":0,"name":"Dawson Mercer","type":"tip-in","kind":"Miss","x":-77,"y":-12,"dist":17.0,"xg":0.04673755,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730653,"p":2,"time":"05:08","t":1,"name":"Nicolas Aube-Kubel","type":"wrist","kind":"Save","x":55,"y":5,"dist":34.4,"xg":0.061358743,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730914,"p":2,"time":"06:08","t":1,"name":"Dylan Cozens","type":"wrist","kind":"Save","x":48,"y":6,"dist":41.4,"xg":0.041139029,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730929,"p":2,"time":"07:12","t":1,"name":"Dylan Cozens","type":"wrist","kind":"Save","x":52,"y":-10,"dist":38.3,"xg":0.048135386,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730933,"p":2,"time":"07:42","t":1,"name":"Dylan Cozens","type":"snap","kind":"Miss","x":57,"y":-18,"dist":36.7,"xg":0.067236067,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730934,"p":2,"time":"07:49","t":1,"name":"Dylan Cozens","type":"wrist","kind":"Save","x":63,"y":25,"dist":36.1,"xg":0.040501395,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730936,"p":2,"time":"08:01","t":1,"name":"Jason Zucker","type":"slap","kind":"Miss","x":60,"y":-19,"dist":34.7,"xg":0.094921274,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730937,"p":2,"time":"08:11","t":1,"name":"Dylan Cozens","type":"wrist","kind":"Save","x":73,"y":5,"dist":16.8,"xg":0.178732828,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730940,"p":2,"time":"08:18","t":1,"name":"Zach Benson","type":"wrist","kind":"Save","x":70,"y":-12,"dist":22.5,"xg":0.103345292,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730944,"p":2,"time":"08:22","t":1,"name":"Jordan Greenway","type":"wrist","kind":"Save","x":54,"y":-17,"dist":38.9,"xg":0.030175979,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730947,"p":2,"time":"08:51","t":0,"name":"Paul Cotter","type":"tip-in","kind":"Miss","x":-76,"y":4,"dist":13.6,"xg":0.079206669,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730952,"p":2,"time":"09:28","t":0,"name":"Jesper Bratt","type":"tip-in","kind":"Miss","x":-78,"y":0,"dist":11.0,"xg":0.109399364,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730953,"p":2,"time":"09:38","t":0,"name":"Jack Hughes","type":"slap","kind":"Save","x":-57,"y":27,"dist":41.9,"xg":0.04183461,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":354,"p":2,"time":"09:41","t":1,"name":"Jordan Greenway","type":"wrist","kind":"Save","x":-70,"y":5,"dist":159.1,"xg":0.000190894,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":true},{"id":1730965,"p":2,"time":"10:15","t":0,"name":"Nico Hischier","type":"tip-in","kind":"Save","x":-63,"y":13,"dist":29.1,"xg":0.033169681,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1730972,"p":2,"time":"11:32","t":1,"name":"Dylan Cozens","type":"wrist","kind":"Save","x":45,"y":-27,"dist":51.6,"xg":0.016034578,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730992,"p":2,"time":"13:06","t":1,"name":"Connor Clifton","type":"backhand","kind":"Miss","x":38,"y":7,"dist":51.5,"xg":0.011996686,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1730994,"p":2,"time":"13:20","t":1,"name":"Mattias Samuelsson","type":"wrist","kind":"Miss","x":28,"y":31,"dist":68.4,"xg":0.006330947,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731005,"p":2,"time":"14:12","t":0,"name":"Brenden Dillon","type":"slap","kind":"Miss","x":-29,"y":-16,"dist":62.1,"xg":0.025907567,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731006,"p":2,"time":"14:15","t":0,"name":"Dougie Hamilton","type":"slap","kind":"Miss","x":-72,"y":24,"dist":29.4,"xg":0.097001219,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":true,"rush":false},{"id":1731010,"p":2,"time":"14:26","t":0,"name":"Dougie Hamilton","type":"slap","kind":"Save","x":-40,"y":14,"dist":51.0,"xg":0.034594277,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731031,"p":2,"time":"15:41","t":1,"name":"Tage Thompson","type":"wrist","kind":"Miss","x":73,"y":-18,"dist":24.1,"xg":0.104043781,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731035,"p":2,"time":"16:04","t":1,"name":"JJ Peterka","type":"wrist","kind":"Save","x":45,"y":10,"dist":45.1,"xg":0.034184743,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731043,"p":2,"time":"16:47","t":1,"name":"Jason Zucker","type":"slap","kind":"Miss","x":76,"y":6,"dist":14.3,"xg":0.330168699,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731068,"p":2,"time":"18:21","t":1,"name":"Owen Power","type":"snap","kind":"Miss","x":35,"y":-35,"dist":64.4,"xg":0.007700553,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731071,"p":2,"time":"18:56","t":0,"name":"Jonas Siegenthaler","type":"backhand","kind":"Miss","x":-61,"y":3,"dist":28.2,"xg":0.055999397,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731097,"p":3,"time":"00:41","t":1,"name":"Tage Thompson","type":"wrist","kind":"Save","x":43,"y":25,"dist":52.4,"xg":0.013937623,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731104,"p":3,"time":"01:32","t":1,"name":"Owen Power","type":"wrist","kind":"Miss","x":66,"y":-18,"dist":29.2,"xg":0.066933021,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731122,"p":3,"time":"03:01","t":1,"name":"Tage Thompson","type":"wrist","kind":"Save","x":85,"y":-16,"dist":16.5,"xg":0.050241783,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731151,"p":3,"time":"05:03","t":1,"name":"Mattias Samuelsson","type":"wrist","kind":"Save","x":38,"y":22,"dist":55.5,"xg":0.015208584,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731175,"p":3,"time":"06:40","t":1,"name":"Owen Power","type":"wrist","kind":"Save","x":83,"y":13,"dist":14.3,"xg":0.077342514,"str":"PP","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731176,"p":3,"time":"06:41","t":1,"name":"Zach Benson","type":"wrist","kind":"Miss","x":82,"y":4,"dist":8.1,"xg":0.19446104,"str":"PP","goalie":"Jacob Markstrom","reb":true,"rush":false},{"id":1731195,"p":3,"time":"07:59","t":0,"name":"Dougie Hamilton","type":"snap","kind":"Save","x":-34,"y":7,"dist":55.4,"xg":0.022297821,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731199,"p":3,"time":"08:10","t":1,"name":"Jordan Greenway","type":"wrist","kind":"Miss","x":47,"y":5,"dist":42.3,"xg":0.02436277,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731200,"p":3,"time":"08:25","t":1,"name":"Connor Clifton","type":"snap","kind":"Miss","x":55,"y":-39,"dist":51.7,"xg":0.009237669,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731207,"p":3,"time":"08:37","t":0,"name":"Nico Hischier","type":"wrist","kind":"Save","x":-63,"y":-29,"dist":38.9,"xg":0.019167821,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731217,"p":3,"time":"09:33","t":1,"name":"JJ Peterka","type":"tip-in","kind":"Miss","x":76,"y":-13,"dist":18.4,"xg":0.050769447,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731218,"p":3,"time":"09:46","t":0,"name":"Paul Cotter","type":"snap","kind":"Miss","x":-67,"y":15,"dist":26.6,"xg":0.120275304,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731222,"p":3,"time":"10:02","t":1,"name":"Tage Thompson","type":"snap","kind":"Save","x":47,"y":24,"dist":48.4,"xg":0.020005402,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731223,"p":3,"time":"10:03","t":1,"name":"Bowen Byram","type":"wrist","kind":"Miss","x":81,"y":7,"dist":10.6,"xg":0.053505514,"str":"EV","goalie":"Jacob Markstrom","reb":true,"rush":false},{"id":1731224,"p":3,"time":"10:07","t":1,"name":"Owen Power","type":"wrist","kind":"Goal","x":77,"y":-12,"dist":17.0,"xg":0.07360427,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false,"score":"3–1","assists":["JJ Peterka","Bowen Byram"]},{"id":1731246,"p":3,"time":"11:21","t":1,"name":"Zach Benson","type":"wrist","kind":"Save","x":77,"y":-33,"dist":35.1,"xg":0.018731279,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731254,"p":3,"time":"11:44","t":1,"name":"Alex Tuch","type":"wrist","kind":"Save","x":51,"y":-38,"dist":53.7,"xg":0.010172394,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731282,"p":3,"time":"13:43","t":1,"name":"Rasmus Dahlin","type":"slap","kind":"Save","x":32,"y":9,"dist":57.7,"xg":0.01816166,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731293,"p":3,"time":"14:32","t":1,"name":"Owen Power","type":"wrist","kind":"Save","x":42,"y":-6,"dist":47.4,"xg":0.022526354,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731297,"p":3,"time":"14:41","t":1,"name":"Rasmus Dahlin","type":"wrist","kind":"Save","x":34,"y":-19,"dist":58.2,"xg":0.011459358,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731298,"p":3,"time":"14:50","t":1,"name":"Dylan Cozens","type":"backhand","kind":"Save","x":86,"y":-5,"dist":5.8,"xg":0.083379965,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":356,"p":3,"time":"14:51","t":1,"name":"Dylan Cozens","type":"wrist","kind":"Miss","x":87,"y":-9,"dist":9.2,"xg":0.043124017,"str":"EV","goalie":"Jacob Markstrom","reb":true,"rush":false},{"id":1731351,"p":3,"time":"14:52","t":1,"name":"JJ Peterka","type":"backhand","kind":"Miss","x":88,"y":6,"dist":6.1,"xg":0.149011969,"str":"EV","goalie":"Jacob Markstrom","reb":true,"rush":false},{"id":1731305,"p":3,"time":"15:29","t":0,"name":"Timo Meier","type":"wrist","kind":"Save","x":-60,"y":25,"dist":38.3,"xg":0.026412377,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731328,"p":3,"time":"17:28","t":0,"name":"Paul Cotter","type":"backhand","kind":"Goal","x":-78,"y":-2,"dist":11.2,"xg":0.861446576,"str":"EN","goalie":"Empty net","reb":false,"rush":false,"score":"4–1","assists":["Nathan Bastian"]},{"id":1731343,"p":3,"time":"18:46","t":1,"name":"Connor Clifton","type":"wrist","kind":"Save","x":27,"y":-37,"dist":72.2,"xg":0.005591301,"str":"EV","goalie":"Jacob Markstrom","reb":false,"rush":false},{"id":1731348,"p":3,"time":"19:15","t":0,"name":"Stefan Noesen","type":"tip-in","kind":"Miss","x":-80,"y":7,"dist":11.4,"xg":0.074096203,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false},{"id":1731350,"p":3,"time":"19:25","t":0,"name":"Ondrej Palat","type":"snap","kind":"Miss","x":-74,"y":-6,"dist":16.2,"xg":0.210960559,"str":"EV","goalie":"Ukko-Pekka Luukkonen","reb":false,"rush":false}],logos=["data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NjAgNjQwIj48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNjYxLjU0MyA0NzYuNjc4Yy02Ljg0NiAwLTEyLjQwNCA1LjU0OS0xMi40MDQgMTIuMzk5IDAgNi44NDIgNS41NTggMTIuMzk5IDEyLjQwNCAxMi4zOTlzMTIuMzkzLTUuNTU3IDEyLjM5My0xMi4zOThjMC02Ljg1MS01LjU0OC0xMi40LTEyLjM5My0xMi40bTAgMjIuMTM3YTkuNzEgOS43MSAwIDAgMS02Ljg5LTIuODQ5IDkuNzUgOS43NSAwIDAgMS0yLjg1LTYuODkgOS43MjYgOS43MjYgMCAwIDEgOS43NC05LjczMiA5LjczIDkuNzMgMCAwIDEgOS43MzcgOS43MzMgOS43MyA5LjczIDAgMCAxLTkuNzM3IDkuNzM5bTUuMDk0LTEyLjYxM2E0LjIyIDQuMjIgMCAwIDAtMS4yMzMtMi45NzIgNC4yMSA0LjIxIDAgMCAwLTIuOTc0LTEuMjI4aC01Ljk3NXYxNC4xNTNoMi42NTZ2LTUuNzQ3aDEuOTA2bDIuNjgzIDUuNzQ4aDIuOTM3bC0yLjgwMS01Ljk5NGE0LjIxIDQuMjEgMCAwIDAgMi44MDEtMy45Nm0tNC4yMDcgMS41NDhoLTMuMzE5di0zLjA5N2gzLjMxOWMuODU0IDAgMS41NTEuNjk1IDEuNTUxIDEuNTVhMS41NSAxLjU1IDAgMCAxLTEuNTUxIDEuNTQ3Ii8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTczOC42NiAxMjguNzI2YzAtNzMuMjIzLTgyLjQzMy03My4yMjMtOTMuNTMxLTczLjIyM2wtMTkuOTc0LS4wMDJzMjguMjAyIDI4LjM1IDI4LjIwMiAzOC41OWE0LjE5NSA0LjE5NSAwIDAgMS00LjE5OCA0LjE4OWgtNzEuODI1YTQuMTk2IDQuMTk2IDAgMCAxLTQuMTk4LTQuMTljMC0xMC4yMzggMjguMjAyLTM4LjU5IDI4LjIwMi0zOC41OS0yNy4zNzMgMC02Ni42MjEgNi4xMTktOTMuODg4IDI1LjQ5N2EyMzIgMjMyIDAgMCAwLTIzLjE3NS0xLjE2Yy0xMjYuNjY4IDAtMjI5LjM1OCAxMDIuNjkyLTIyOS4zNTggMjI5LjM2OCAwIDI0Ljk5NSA0LjAxIDQ5LjA0NyAxMS40MDYgNzEuNTY4LTE2Ljk1OCAyMC43MjYtNDQuOTgzIDYzLjE2LTQ0Ljk4MyAxMTcuMjU2IDAgNDYuNzUgMjMuMTAyIDg2LjQ3IDIzLjEwMiA4Ni40N3M0MS4xMzQtNjAuMjI3IDEzMy4zMjEtNjAuMjI3YzcuMDU5IDAgOC44NzktNi4xNTUgOS4xNjYtNy4zNDggMjkuNTUzIDEzLjg3NCA2Mi41NDIgMjEuNjQ4IDk3LjM0NiAyMS42NDggMTI2LjY3MyAwIDIyOS4zNjQtMTAyLjY5OCAyMjkuMzY0LTIyOS4zNjggMC00MC42ODgtMTAuNjA1LTc4Ljg5Mi0yOS4xODgtMTEyLjAxNiAyNS4zOTQtNy44MDMgNTQuMjA5LTI4LjAwNiA1NC4yMDktNjguNDYzIi8+PHBhdGggZmlsbD0iIzAxMDEwMSIgZD0iTTcyOS4yMDggMTI4LjcyNmMwLTQ1LjQ3MS00MS43MzEtNjUuMzU0LTgzLjcyNy02My43ODIgMCAwIDE3LjMzOCAxNi43MiAxNy4zMzggMjkuMTM4IDAgNi41OTYtNC45MjEgMTMuNjQtMTguNzEzIDEzLjY0aC02Mi4xNDNjLTEzLjk3MiAwLTIyLjMwOS00LjgwMS0yMi4zMDktMTIuODUyIDAtMTMuMTk0IDIwLjc0Ny0yOC42IDIwLjc0Ny0yOC42cy00Mi4wNjIgMi41MzItNzAuMjE4IDI0LjU5Yy04LjUwNC0uOTk3LTE3LjEzOC0xLjU3MS0yNS45MDgtMS41NzEtMTIxLjQ1IDAtMjE5LjkxIDk4LjQ1OS0yMTkuOTEgMjE5LjkxNiAwIDQxLjg1IDExLjY5NiA4MC45NzIgMzEuOTkzIDExNC4yNzItMy4yOSAxLjc0NC02LjYxMSAyLjkwNS0xMS4yNDMgMi45MDUtMTUuMzk4IDAtMTUuNDg5LTM0LjEzNi0xNS40ODktMzQuMTM2cy0zOC44MzcgNDUuMjgzLTM4LjgzNyAxMDUuNzgyYzAgMzcuMjUgMTUuNzM4IDY5LjI5MyAxNS43MzggNjkuMjkzczQzLjU3OS01Mi41MDQgMTMxLjIzNi01Mi41MDRjMCAwLTQxLjU3My0xNi43MDItNDEuNTczLTM2Ljg2Ni4wMDUtLjAwOC4xODUtMi4xNDUgMS41OTEtNC43NzggMzguODkzIDM0Ljc3MSA5MC4yMTQgNTUuOTQgMTQ2LjQ5NCA1NS45NCAxMjEuNDY0IDAgMjE5LjkyLTk4LjQ1MyAyMTkuOTItMjE5LjkwOSAwLTQzLjU2OS0xMi43MjUtODQuMTQ3LTM0LjU4LTExOC4zMTQgMjEuMjEtMy4zODUgNTkuNTkzLTE3Ljg4IDU5LjU5My02Mi4xNjVtLTQ0MS43MTQgMTgwLjQ4YzAtMTA4LjY4NCA4OC4xMDYtMTk2Ljc4NyAxOTYuNzgxLTE5Ni43ODcgMi41NTQgMCA1LjA3NC4wOTcgNy41OTkuMTkxLTQuMDYxIDguMDM0LTYuNDkxIDE3LjQyNC02LjQ5MSAyOC40NTQgMCA1MC41NTMgNTYuMDM1IDUxLjA0NCA1Ni4wMzUgNTEuMDQ0bC0yNy4zMzkgNzIuMjMtNDcuNTAyLTYwLjE2Yy0xNi44NjgtMjEuMzU1LTM0LjM0LTI1Ljg0NC00Ni4wMjktMjUuODQ0LTIzLjg2MSAwLTQyLjM1MyAxNi44OTctNTQuOTU4IDUwLjIxNWwtNjAuOTI4IDE2MS4wMTNjLTEwLjk5Ni0yNC41MzctMTcuMTY2LTUxLjcyMy0xNy4xNjYtODAuMzU3em0yNC41NzIgOTUuMjJjMTIuNzI5LTQuMTMxIDMyLjIxNS04Ljk2NCA1My43NTMtOC45NjQgMjcuNjcyIDAgNTIuNjY1IDYuNzk2IDUyLjY2NSA2Ljc5NmwyNC4yLTYzLjkyMyAyMi45NCA0MS42MzgtMjAuOCAyMS43NTRjLTEyLjY0NCAxMy4yMzUtNDQuMTgxIDQuOTYyLTc5LjAwNSA0Ljk2Mi0yNC4xNzMgMC0zOC44NjcgMi43MzEtNDguNzk2IDYuMTcxYTE5NCAxOTQgMCAwIDEtNC45NTctOC40MzVtMzY4Ljk5NC05NS4yMmMwIDEwOC42NzgtODguMDk3IDE5Ni43NzgtMTk2Ljc4NSAxOTYuNzc4LTQ2LjE0NyAwLTg4LjU0OC0xNS45MjItMTIyLjEwOC00Mi41MzUgMzIuNDEzIDEuNDExIDUwLjEzNCAyMi4zNjEgOTUuNzg3IDIyLjM2MSA2Ny4wNTIgMCAxMDYuMzMxLTQwLjY0IDEyMC43MzEtNzguNjkzbDc0Ljk1NS0xOTguMDgzYzE3LjQwMSAyOS4zNDYgMjcuNDIgNjMuNTggMjcuNDIgMTAwLjE3MSIvPjxwYXRoIGZpbGw9IiNjZDAwMWEiIGQ9Ik02NjQuMTY2IDc0LjY2czguMDk3IDcuNjEgOC4wOTcgMTkuNDIyLTkuMTk4IDIzLjA5Ni0yOC4xNTYgMjMuMDk2aC02Mi4xNDRjLTI0LjE0NyAwLTMxLjc1Ni0xMi4zMzYtMzEuNzU2LTIyLjMwOHM1LjY1My0xNS4zMSA1LjY1My0xNS4zMS02MS4wMzMgMTEuODkzLTYxLjAzMyA2MS41MDVjMCA0MS43MjcgNDYuNjU5IDQxLjYgNDYuNjU5IDQxLjZoMTMuNjA3bC0zOC4wODUgMTAwLjYzMi01Ny44NDUtNzMuMjY2Yy0zLjU5My00LjU0Ni0xNy42NTktMjIuMjQ4LTM4LjYxNS0yMi4yNDgtMjkuMTM1IDAtNDEuODAxIDMyLjY4OC00Ni4xMjMgNDQuMTA1bC02MS40NjcgMTYyLjQyNXMyMi43NDUtOC4zIDUyLjg2Mi04LjNjMjUuNDAyIDAgNDYuNzc4IDUuMTM1IDQ2Ljc3OCA1LjEzNWwyOC40ODgtNzUuMjggMzYuMTUxIDY1LjYyLTI1LjU5IDI2Ljc3Yy0xNi44MzQgMTcuNjEzLTUxLjk4MyA3Ljg3My04NS44MjcgNy44NzMtNjMuMTg3IDAtNTcuMDg2IDE5LjY4OS04MC43MDYgMTkuNjg5LTE2LjczMSAwLTIxLjA2OS0yMC4zMTMtMjEuMDY5LTIwLjMxM3MtMjMuODEgMzkuNDctMjMuODEgODIuNTIyYzAgMjcuOTUyIDkuODEzIDUyLjUzOSA5LjgxMyA1Mi41MzlzNDkuMjQxLTQxLjkxNCA5OC44NDUtNDEuOTE0YzAgMC0yMi4xNDYtMTAuNjI2LTIyLjE0Ni0zMC43MDIgMC01LjcxIDcuNTc4LTI0LjAxNiAzMS45ODgtMjQuMDE2IDM3LjgwMiAwIDUzLjU0OCAyMi40MzQgOTkuMjE5IDIyLjQzNCA2My45MTEgMCA5OS40MTEtMzkuNTk2IDExMS45MDMtNzIuNTlsODMuNjY0LTIyMS4xMTNzNjYuMjQ1LjEyNSA2Ni4yNDUtNTMuOTQxYzAtNDkuNjA0LTU1LjYtNTQuMDY2LTU1LjYtNTQuMDY2Ii8+PC9zdmc+","data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NjAgNjQwIj48cGF0aCBmaWxsPSIjZmZiODFjIiBkPSJNNDgwIDU5OC41Yy0xNTMuODIxIDAtMjc4LjUtMTI0LjY3OS0yNzguNS0yNzguNVMzMjYuMTc5IDQxLjUgNDgwIDQxLjUgNzU4LjUgMTY2LjE3OSA3NTguNSAzMjAgNjMzLjgyMSA1OTguNSA0ODAgNTk4LjUiLz48cGF0aCBmaWxsPSIjMDAzMDg3IiBkPSJNNDc5LjgyNiA1ODIuNDQ3Yy0xNDQuOTIyIDAtMjYyLjM1OS0xMTcuNDM4LTI2Mi4zNTktMjYyLjM1OVMzMzQuOTA0IDU3LjgxNiA0NzkuODI2IDU3LjgxNnMyNjIuMzU5IDExNy40MzggMjYyLjM1OSAyNjIuMzU5LTExNy40MzggMjYyLjI3Mi0yNjIuMzU5IDI2Mi4yNzIiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNTc4LjMzIDEwNS4xMDVjMjEuOSA3LjE1NSAzOS43ODYgMTMuODczIDM4LjkxMyAxNS44OC0uNzg1IDIuMDA2LTE5LjI4Mi0zLjMxNi00MS4xODItMTAuNDctMzIuODkzLTEwLjgxOS03My4zNzYtMjUuOTEzLTcyLjk0LTI3LjA0N3M0Mi4zMTYgMTAuODE4IDc1LjIwOSAyMS42MzdtMTYuNDkgMTgyLjg3NWMuOTYgMS4zMDktNDMuNjI1IDE5LjU0NC04MC4yNjkgMzIuNTQ0LTI0LjM0MyA4LjYzOC00NS4yODMgMTUuMDA3LTQ3LjAyOCAxMi42NTFzMTcuOTc0LTEwLjM4MiA0Mi4zMTYtMTkuMTA3YzM2LjczMi0xMi45MTMgODQuMDIxLTI3LjM5NyA4NC45ODEtMjYuMDg4bS0yOTMuODU2LTcyLjE1NWMtMi4xODEtNC4xODgtNC41MzctMTQuODMzLTQuNTM3LTI1LjgyNiAwLTMwLjc5OSAyMC43NjYtNDEuMDk0IDUxLjMwMy00Ni45NCA1LjE0OC0uOTYgNS45MzMtMS41NzEgOS41MS02LjcxOCAyMi45NDctMzMuNjc5IDUyLjA4OC01MC40MyA4NC4zNy01MC40MyAxOS45OCAwIDMyLjk4IDQuNjI0IDk0LjA1NSAyNi4zNDkgMTYuNDkgNS44NDYgMzYuMjA5IDEzLjE3NCA2MC42MzggMjEuODk5IDExLjY5MiA0LjE4OCAyNC41MTcgOC43MjUgMzguNTY1IDEzLjUyNCAxOS4xMDcgNi42MzEgMjUuMTI3IDkuNzcyIDI1LjEyNyAxMy4yNjIgMCA0LjEwMS03LjMyOSA0Ljk3My03LjMyOSA4LjI4OSAwIDIuNjE3IDkuODYgNS41ODQgMTkuMDIxIDYuNDU2LTguNzI1IDYuOTgtMzYuMjA5IDIuNzkyLTM2LjIwOS0zLjkyNiAwLTMuNTc3IDUuNTg0LTUuNDEgNS41ODQtOC4yMDIgMC00LjE4OC0xNi45MjYtMTIuNTYzLTM0LjYzOC0xNC40ODMgNi45OCAyMy40Ny45NiAzMi40NTcuOTYgMzcuNjA1IDAgNC45NzMgNy43NjUgNy41MDMgMTcuNTM3IDUuNDk2IDQuODg2IDUuNjcxIDEyLjU2NCAxMC42NDUgMTguNTg0IDEyLjczOS0uOTU5IDEuNTctMS40ODMgNC41MzctLjg3MiA2LjM2OSAyLjUzLS45NiA2LjM2OS0xLjgzMiA4Ljk4Ni0xLjgzMiA1LjMyMyA1Ljg0NSA3LjU5MSAxNy41MzcgNi41NDQgMjQuODY2LTYuMTA3LTIuMDk0LTEzLjk2LTMuMzE2LTE5LjEwNy0zLjQwMy01LjMyMy03Ljk0LTEzLjk2LTE1LjM1Ni0yMi43NzMtMTkuODkzLTE1LjE4MS0yLjE4MS0zOC44MjYgMi4xODEtNTIuMTc1IDcuMTU1IDcuMDY4IDEuMDQ3IDIxLjAyNy42OTggMjcuNjU4LS4xNzUgMy4wNTQgMi42MTggOC45ODcgNS43NTggMTIuNjUyIDcuNDE2LTEuMDQ3IDEuODMyLTEuMDQ3IDQuNTM3LS40MzcgNi4xMDggMi43MDUtMS41NzEgNi4wMjEtMi43OTIgOC41NTEtMy4xNDEgNS43NTggNC4zNjIgMTAuOTA2IDE0LjM5NiAxMS45NTMgMjIuODU5LTUuNTg0LTEuMDQ3LTEyLjU2NC0xLjM5Ni0xNy4zNjMtMS4xMzQtOS4xNjEtOC45LTIzLjM4My0xNy40NS0zMy41OTEtMTcuNDUtMTEuMDggMC0yMS4yODkgNS43NTgtMjguMzU2IDUuNzU4LTEwLjczMSAwLTIxLjQ2My0xMS44NjYtMzguMzktMTEuODY2LTQuNzExIDAtOS4yNDguODczLTEzLjg3MiAyLjUzMS45NiA5LjY4NCA2LjYzMSAyMC4yNDIgMTAuMzgzIDI1LjM4OS0zLjA1NC4zNDktNy44NTMuMjYyLTEwLjgxOSAwIDIuNjE3IDMuODM5IDYuMjgyIDYuMTk1IDguNTUgNi44MDYtNi41NDQgMy45MjYtMTAuNTU3IDcuODUyLTEyLjgyNiAxNS4yNjggNS4xNDggMS4zMDkgMTAuNjQ1Ljc4NiAxMy43ODYtLjY5OCAyLjA5NC0yLjcwNCA1LjQwOS01LjE0NyA4LjcyNS02LjAyIDguOTg2IDUuMTQ4IDE0LjA0NyAxMy4yNjIgMTQuNzQ1IDE4LjkzMy02LjQ1Ny42MTEtMTIuNzM5IDIuOTY3LTE1Ljk2NyA0Ljk3My01LjkzMy0xLjgzMi0xMC41NTctMi40NDItMTQuNDgzLTIuNDQyLTcuMTU1IDAtMTMgMi4yNjgtMTguMzIzIDIuMjY4LTUuNDA5IDAtOS4wNzMtMy4wNTQtMTAuMDMzLTYuMTA3IDEuNTctNC44ODYgMi45NjYtMTIuNjUyIDIuOTY2LTE5LjAyMSAwLTE3LjYyNC0xNS43OTItMzIuMDItNDEuNjE4LTMzLjc2NSA2LjAyMSAyLjg3OSAxMy4xNzUgNy44NTIgMTUuNjE4IDExLjY5MS01LjIzNSAyLjM1Ni0xMC45MDYgOC43MjUtMTAuOTA2IDE0LjIyMiAwIDQuNjI0IDMuNjY0IDguODEyIDcuNTAzIDEwLjEyMSAyLjA5NC0xLjU3MSA1LjQxLTMuMjI5IDcuODUzLTMuODM5IDYuNTQzIDUuOTMzIDEwLjQ3IDE0Ljc0NSAxMC41NTcgMjEuNDYzLTQuNzEyLS41MjMtMTIuNzM5LjYxMS0xNy4zNjMgMS41NzEtNC4yNzUtMy41NzgtNy44NTItNS42NzItMTEuMDgtNy4wNjgtNi4zNy0yLjYxNy0xMS40My0xLjc0NS0xNi40MDMtMy4xNDEtNC4xMDEtMS4xMzQtNy4wNjgtMy44MzktNy40MTctNi4xMDcgNS4xNDgtNC43MTIgMTAuMzgzLTEzLjYxMSAxMC4zODMtMjIuNTk4IDAtMTIuNTY0LTcuNTAzLTE5Ljg5My0xNC4zMDktMTkuODkzLTUuMzIyIDAtOS41MSA0LjQ1LTkuNTEgMTAuODE5IDAgNy4xNTUgNS45MzMgMTQuMzA5IDE0LjkyIDE1LjAwNy01LjMyMyA1LjQxLTExLjUxNyA5LjI0OS0xOS4xOTUgOS4yNDktNC42MjQgMC04LjExNC0xLjM5Ni0xMC4wMzQtMS4zOTYtMy40MDMgMC03LjI0MiAxLjQ4My04Ljg5OSAxLjQ4My0uNzg2IDAtMS4yMjItLjQzNi0xLjIyMi0xLjIyMiAwLTIuNzA0IDUuMDYxLTguOTg2IDcuOTQtMTEuNzc4LTUuMDYxLS40MzYtOC41NTEuMzQ5LTExLjk1MyAzLjA1NC00Ljc5OSAzLjc1MS02Ljg5MyA5LjU5Ny0xMi44MjYgOS41OTctNS41ODQgMC03Ljk0LTYuNzE4LTEyLjM4OS0xMC44MTktMy4yMjktMi45NjYtNS40MS0yLjk2Ni0xMC4zODMtNy41MDMtNy45NC03LjI0Mi05Ljc3Mi0xNC45Mi0xMS4wODEtMTYuNjY1LTIuNDQzLTMuMjI4LTEzLjE3NC03Ljk0LTE2LjgzOS0xNS4wOTRtNDguOTQ3IDExLjg2NmMwLTQuMTg4LTIuNzA1LTcuNTA0LTYuMTA3LTguNTUxLjM0OS00LjEgMi4xODEtNy44NTIgNC4zNjItOS41OTctMS45MTktLjg3My01LjQwOS0uNTI0LTcuMzI5IDEuNzQ1LTEuNzQ1IDIuMDA3LTIuNDQzIDUuMzIyLTIuOTY2IDguODEyLS40MzcgMi43MDUtLjc4NiA1LjQ5Ny0xLjM5NiA4LjAyNy0xLjA0NyA0LjI3NS0yLjk2NyA2LjQ1Ni00LjUzNyA2LjgwNSAxLjM5Ni44NzMgMy42NjQgMS40ODQgNS40OTYuNjk4IDMuMDU0LTEuMzk2IDQuNTM3LTQuNjI0IDUuMDYxLTguODEyIDEuMzk2LjY5OCAyLjcwNSAyLjM1NiAyLjcwNSA0LjE4OCAwIDIuNTMtMi4wMDcgNC41MzctNC43OTkgNS4yMzUgNS4yMzUuMjYyIDkuNTEtMy42NjQgOS41MS04LjU1bS00Mi43NTItNTYuMzYzYzEzLjQzNi00LjAxNCAyMi45NDctMS41NzEgMjIuOTQ3IDUuMzIyIDAgNC4yNzUtMy4yMjkgNi41NDQtMy4yMjkgMTAuOTA2IDAgMy45MjYgMy40MDMgNS44NDYgNy4yNDIgNS44NDYgOC45ODcgMCAxNi40OS03LjUwNCAxNi40OS0xNy4xODggMC05LjE2Mi02Ljg5My0xNi43NTItMTkuMjgyLTE2Ljc1Mi05LjQyMy4wODctMTkuNDU3IDUuMzIyLTI0LjE2OCAxMS44NjYiLz48cGF0aCBmaWxsPSIjZmZiODFjIiBkPSJNNjI5Ljg5NSA0OTUuMTFjLTQuOTc0IDAtOC42MzggNC4xMDEtMTEuNzc5IDguMDI3LTkuNDIzIDExLjg2Ni0xOS4xMDggMTguMjM1LTM0LjAyNyAxOC4yMzUtMjMuMTIxIDAtNDUuNjMyLTE5LjU0NC00NS42MzItNDMuNzEyIDAtMTQuNjU4IDYuNTQ0LTMwLjg4NiA2LjU0NC00My4xMDEgMC05LjMzNi01Ljg0Ni0xNC4zMDktMTIuMzAyLTE0LjMwOS0yLjk2NyAwLTUuMDYxIDEuNjU4LTUuMDYxIDIuOTY2IDAgMi4wOTQgNi45OC0uNjEgNi45OCA5LjMzNiAwIDExLjYwNC03Ljc2NSAyOC43OTItNy43NjUgNDYuOTQgMCAyOS4wNTQgMjcuMzA5IDUyLjQzNyA1NS42NjUgNTIuNDM3IDE2LjkyNyAwIDI5LjU3OC04LjExNCAzOC44MjYtMjAuNDE2IDEuMzA5IDIuODc5IDQuMzYzIDUuMDYgOC4yODkgNS4wNiA1LjY3MSAwIDkuOTQ2LTQuNzExIDkuOTQ2LTEwLjgxOSAwLTUuNDA5LTQuMTg4LTEwLjY0NC05LjY4NC0xMC42NDRNNTQ5LjggNDQ4LjYwNmMzLjc1MSAzLjU3NyAxNy41MzcgMTMuNzg1IDMzLjMyOSAyNC4wODEgMTUuNzkyIDEwLjIwOCAzMC43MTIgMTguNjcxIDM1LjUxIDIwLjU5MSAxLjA0Ny40MzYgMS43NDUuNTIzIDEuODMzLjI2MS4xNzQtLjI2MS4wODctLjUyMy0xLjIyMi0xLjMwOC0xMC45OTMtNi44OTMtMjMuMDM0LTE0LjQ4NC0zNC41NTEtMjEuOTg3YTIxMzIgMjEzMiAwIDAgMS0zNC4yMDEtMjIuNTk4Yy0xLjMxLS44NzItMS41NzEtLjg3Mi0xLjc0NS0uNjEtLjA4OC4yNjEuMTc0Ljc4NSAxLjA0NyAxLjU3Wm0uNjEgMjEuMjg5Yy0uMDg3LjQzNi0uMDg3Ljk2LS4xNzQgMS40ODNzLS4wODcuOTYtLjE3NSAxLjQ4M2MtLjA4NyAzLjA1NCA0LjYyNSA1Ljc1OSA3LjI0MiAxLjM5Ni0uMTc0IDEuMTM1LS4yNjIgMi4xODItLjQzNiAzLjMxNi0uMDg3IDIuOTY2IDQuNjI0IDUuNzU4IDcuMzI5IDEuMzA5LS4xNzUgMS4xMzQtLjI2MiAyLjE4MS0uNDM2IDMuMzE1LS4wODggMi45NjcgNC43MTEgNS42NzEgNy4zMjkgMS4zMDktLjA4OCAxLjEzNC0uMjYyIDIuMTgxLS4zNSAzLjMxNS0uMDg3IDIuOTY3IDQuNzEyIDUuNjcxIDcuMzI5IDEuMjIyLS4wODcgMS4xMzQtLjI2MSAyLjE4MS0uMzQ5IDMuMzE1LS4zNDkgMi45NjcgNC43MTIgNS41ODQgNy4zMjkgMS4yMjJsLS4zNDkgMy4zMTVjLS4wODcgMi45NjcgNC43MTIgNS41ODQgNy40MTcgMS4yMjJsLS4zNDkgMy4zMTVjLS4wODggMy4zMTYgNS4zMjIgNS4yMzUgNy42NzggMS4zMDktLjA4OC44NzItLjE3NSAxLjM5Ni0uMjYyIDIuMjY4LS41MjQgNC42MjUgNC43MTEgNy4yNDIgOC4xMTQgNC43MTIgMi4yNjgtMS43NDUgNS4zMjItNC43MTIgNy4yNDItNy4xNTUgMi45NjYtMy43NTEtMi4yNjktNi45OC01LjE0OC00LjYyNC0uNzg1LjYxMS0xLjQ4MyAxLjIyMi0yLjI2OSAxLjgzMi4wODgtMS4zMDguMDg4LTIuNjE3LjE3NS0zLjkyNi4wODctMi43MDQtNC43MTItNS43NTgtNy4yNDIuMzQ5LjA4Ny0xLjU3LjA4OC0zLjE0MS4xNzUtNC43MTEuMDg3LTIuNzA1LTQuNzEyLTUuNzU5LTcuMjQyLjM0OS4wODctMS41NzEuMTc1LTMuMTQxLjE3NS00LjcxMi4wODctMi43OTItNC43MTItNS43NTgtNy4xNTUuMjYyLjA4Ny0xLjU3LjE3NS0zLjE0MS4xNzUtNC43OTkuMDg3LTIuNzkyLTQuNjI1LTUuODQ1LTcuMTU1LjI2Mi4wODctMS41Ny4xNzUtMy4xNDEuMTc1LTQuNzk5LjA4Ny0yLjc5Mi00LjYyNS01Ljg0NS03LjE1NS4xNzUuMDg3LTEuNTcxLjE3NS0zLjIyOC4yNjItNC43OTkuMDg3LTIuNzkyLTQuNjI0LTUuOTMzLTcuMTU0LjE3NS4wODctMS41NzEuMTc0LTMuMjI5LjI2MS00Ljc5OS4wODgtMi43OTItNC42MjQtNS45MzMtNy4wNjcuMTc0LjA4Ny0xLjU3LjE3NS0zLjIyOC4yNjItNC43OTguMDg3LTIuNzA1LTQuMTg4LTUuMTQ4LTYuMjgyLTEuNTcxLS4xNzUuMzQ5LS40MzYuNjk4LS42MSAxLjIyMi4wODYtMS4zOTYuMTc0LTIuODguMjYxLTQuMjc2LjA4Ny0zLjQ5LTUuNjctNC45NzMtNi44OTMtMS40ODMtLjc4NSAyLjI2OS0xLjQ4MyA4LjAyNy0xLjU3IDExLjM0My0uMDg4IDIuODc5IDQuNzExIDUuMTQ3IDYuODkyIDEuNDgzbS0xMjUuMDI4LTM3LjM0M2MwLTkuOTQ2IDYuOTgtNy4xNTQgNi45OC05LjMzNiAwLTEuMjIxLTIuMDk0LTIuOTY2LTUuMDYtMi45NjYtNi40NTcgMC0xMi4yMTUgNC45NzMtMTIuMjE1IDE0LjMwOSAwIDEyLjIxNSA2LjU0MyAyOC40NDMgNi41NDMgNDMuMTAxIDAgMjQuMTY4LTIyLjQyMyA0My43MTItNDUuNjMxIDQzLjcxMi0xNS4wMDcgMC0yNC42OTItNi40NTYtMzQuMDI3LTE4LjIzNS0zLjE0MS0zLjkyNi02LjgwNi04LjAyNy0xMS43NzktOC4wMjctNS40OTcgMC05LjY4NSA1LjIzNS05LjY4NSAxMC41NTcgMCA2LjEwOCA0LjM2MyAxMC44MTkgOS45NDcgMTAuODE5IDMuODM5IDAgNi44OTItMi4xODEgOC4yODgtNS4wNiA5LjI0OSAxMi4zODkgMjEuOSAyMC40MTYgMzguODI2IDIwLjQxNiAyOC4zNTYgMCA1NS42NjUtMjMuMzgzIDU1LjY2NS01Mi40MzctLjA4Ny0xOC4wNjEtNy44NTItMzUuMzM2LTcuODUyLTQ2Ljg1M20tODQuMDIxIDYwLjgxM2M0Ljc5OS0yLjAwNyAxOS44MDUtMTAuMzgzIDM1LjUxLTIwLjU5MSAxNS43OTMtMTAuMjA4IDI5LjQ5MS0yMC40MTYgMzMuMzMtMjQuMDgxLjg3Mi0uNzg1IDEuMTM0LTEuMzk2Ljk1OS0xLjU3LS4xNzQtLjI2Mi0uNDM2LS4yNjItMS43NDUuNjExYTIxMzIgMjEzMiAwIDAgMS0zNC4yMDEgMjIuNTk3Yy0xMS42MDUgNy41MDQtMjMuNjQ1IDE1LjE4Mi0zNC41NTEgMjEuOTg3LTEuMzA5Ljc4NS0xLjM5NiAxLjA0Ny0xLjIyMiAxLjMwOS4yNjIuMTc0Ljg3My4xNzQgMS45Mi0uMjYybTY2Ljc0Ni0zNS4xNjJjLjA4NyAxLjM5Ni4xNzQgMi44OC4yNjEgNC4yNzZsLS42MS0xLjIyMmMtMi4wOTQtMy41NzctNi4zNy0xLjA0Ny02LjI4MiAxLjU3MS4wODcgMS41Ny4xNzQgMy4yMjguMjYxIDQuNzk4LTIuNTMtNi4xMDctNy4xNTQtMi45NjYtNy4wNjctLjE3NC4wODggMS41Ny4xNzUgMy4yMjguMjYyIDQuNzk5LTIuNTMtNi4xMDgtNy4yNDItMi45NjctNy4xNTQtLjE3NS4wODcgMS41NzEuMTc0IDMuMjI4LjI2MSA0Ljc5OS0yLjUzLTYuMTA4LTcuMjQxLTIuOTY3LTcuMTU0LS4xNzUuMDg3IDEuNTcxLjE3NCAzLjE0MS4xNzQgNC43OTktMi41My02LjEwNy03LjI0MS0yLjk2Ni03LjE1NC0uMjYyLjA4NyAxLjU3MS4xNzQgMy4xNDEuMTc0IDQuNzk5LTIuNDQzLTYuMDItNy4yNDEtMy4wNTQtNy4xNTQtLjI2Mi4wODcgMS41NzEuMDg3IDMuMTQxLjE3NCA0LjcxMi0yLjUzLTYuMTA4LTcuMjQxLTMuMDU0LTcuMjQxLS4zNDkuMDg3IDEuNTcuMDg3IDMuMTQxLjE3NCA0LjcxMS0yLjUzLTYuMDItNy4zMjktMy4wNTQtNy4yNDEtLjM0OS4wODcgMS4zMDkuMDg3IDIuNjE4LjE3NCAzLjkyNi0uNzg1LS42MS0xLjQ4My0xLjIyMS0yLjI2OC0xLjgzMi0yLjg4LTIuMzU2LTguMTE1Ljg3My01LjE0OCA0LjYyNCAxLjkxOSAyLjQ0MyA0Ljk3MyA1LjQxIDcuMjQyIDcuMTU1IDMuNDAyIDIuNjE3IDguNjM3IDAgOC4xMTQtNC43MTItLjA4OC0uODcyLS4xNzUtMS4zOTYtLjI2Mi0yLjI2OCAyLjM1NiAzLjkyNiA3Ljc2NSAyLjAwNyA3LjY3OC0xLjMwOS0uMDg3LTEuMTM0LS4yNjItMi4xODEtLjM0OS0zLjMxNSAyLjcwNSA0LjQ0OSA3LjUwMyAxLjgzMiA3LjQxNi0xLjIyMmwtLjM0OS0zLjMxNWMyLjYxOCA0LjQ0OSA3LjY3OCAxLjc0NSA3LjMyOS0xLjIyMi0uMDg3LTEuMTM0LS4yNjItMi4xODEtLjM0OS0zLjMxNSAyLjYxOCA0LjQ1IDcuNDE2IDEuNzQ1IDcuMzI5LTEuMjIybC0uNDM2LTMuMzE1YzIuNjE3IDQuNDUgNy40MTYgMS43NDUgNy4zMjktMS4zMDktLjE3NS0xLjEzNC0uMjYyLTIuMTgxLS40MzctMy4zMTUgMi43MDUgNC40NDkgNy40MTcgMS42NTcgNy4zMjktMS4zMDktLjE3NC0xLjEzNC0uMjYxLTIuMTgxLS40MzYtMy4zMTYgMi42MTggNC40NSA3LjMyOSAxLjY1OCA3LjI0Mi0xLjM5NmwtLjE3NS0xLjQ4M2MtLjA4Ny0uNTIzLS4wODctLjk2LS4xNzQtMS40ODMgMi4xODEgMy42NjQgNi45OCAxLjM5NiA2Ljg5My0xLjc0NSAwLTMuMzE2LS43ODYtOS4xNjEtMS41NzEtMTEuMzQzLTEuMDQ3LTMuMjI4LTYuODkzLTEuNzQ0LTYuODA1IDEuNzQ1Ii8+PHBhdGggZmlsbD0iI2M4MTAyZSIgZD0iTTM0MC4zMTQgMjM2LjIzOWMyLjcwNS0uNzg1IDQuNzk5LTIuNzkyIDQuNzk5LTUuMjM1IDAtMS44MzItMS4zMDktMy40OS0yLjYxOC00LjE4OC0uNTIzIDQuMTg4LTIuMDA3IDcuNDE3LTUuMDYgOC44MTMuNTIzLjE3NCAxLjY1Ny41MjMgMi44NzkuNjEiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNNDgwIDM5OS4zMWMtNzYuNTE4LTU3LjA2MS0xNjUuNTEyLTEzMS41NzItMjE5Ljk1Ni0xOTYuMzk4Ljg3MyAxMC4yMDggOC41NTEgMzEuNTg0IDI2LjM1IDUxLjEyOCA0Ny4yMDIgNTEuNTY1IDExNS45NTQgMTA4LjE4OSAxNzguNzc0IDE1Ni4xNzctMTEuODY2IDguNjM3LTIzLjI5NiAxNi44MzktMzQuMTE1IDI0LjQyOS0uNDM2IDIuNDQzIDAgOC4xMTUuNTI0IDEwLjY0NS44NzIgMi40NDMgMy42NjQgNi4zNjkgNS41ODQgNy45NEEzMjgyIDMyODIgMCAwIDAgNDgwIDQyMS40NzJjMTQuODMzIDExLjI1NSAyOS4zMTYgMjEuODk5IDQyLjg0IDMxLjc1OSAyLjAwNi0xLjU3MSA0LjcxMS01LjQ5NyA1LjU4NC03Ljk0LjQzNi0yLjUzLjg3Mi04LjExNC41MjMtMTAuNjQ1LTEwLjgxOS03LjU5LTIyLjI0OS0xNS43OTItMzQuMTE0LTI0LjQyOSA2Mi44MTktNDcuOTg4IDEzMS41NzItMTA0LjYxMiAxNzguNzc0LTE1Ni4xNzcgMTcuODg2LTE5LjU0NCAyNS41NjQtNDAuOTIgMjYuMzQ5LTUxLjEyOEM2NDUuNTEyIDI2Ny44MjYgNTU2LjUxOCAzNDIuMjQ5IDQ4MCAzOTkuMzFtMTk5LjE5IDEzNy40MThjLTcuMzI5IDAtMTMuMjYyIDUuOTMzLTEzLjI2MiAxMy4yNjJzNS45MzMgMTMuMjYyIDEzLjI2MiAxMy4yNjIgMTMuMjYyLTUuOTMzIDEzLjI2Mi0xMy4yNjJjLS4wODctNy4zMjktNS45MzMtMTMuMjYyLTEzLjI2Mi0xMy4yNjJtMCAyMy42NDVjLTUuNzU4IDAtMTAuMzgyLTQuNjI0LTEwLjM4Mi0xMC4zODNzNC42MjQtMTAuMzgzIDEwLjM4Mi0xMC4zODMgMTAuMzgzIDQuNjI1IDEwLjM4MyAxMC4zODNjMCA1LjY3MS00LjYyNCAxMC4zODMtMTAuMzgzIDEwLjM4M201LjQxLTEzLjUyNGMwLTIuNTMtMi4wMDctNC41MzctNC40NS00LjUzN2gtNi4zNjl2MTUuMDk0aDIuODc5di02LjE5NGgyLjAwN2wyLjg3OSA2LjE5NGgzLjE0MWwtMi45NjYtNi4zNjljMS42NTctLjYxMSAyLjg3OS0yLjI2OCAyLjg3OS00LjE4OG0tNC40NSAxLjY1OGgtMy41Nzd2LTMuMzE2aDMuNTc3Yy44NzMgMCAxLjY1OC42OTggMS42NTggMS42NTgtLjA4Ny45Ni0uNzg1IDEuNjU4LTEuNjU4IDEuNjU4Ii8+PC9zdmc+"];
+ const teams=['NJD','BUF'],palette=['#dc2b49','#1268cd'];
+ const periods=['All','1st','2nd','3rd'];
+ const goals=shots.filter(r=>r.kind==='Goal');
+ const periodText=r=>periods[r.p]+' · '+r.time;
+ const coor=r=>[400+r.x*4,170-r.y*4];
+ const design={opacity:92,spread:9};
+ const saved=()=>window.openai?.widgetState?.privateContent;
+ function unpack(x){
+  return {danger:x?.danger===true,period:[0,1,2,3].includes(x?.period)?x.period:0,exclude:x?.exclude===true,chosen:shots.some(r=>r.id===x?.chosen)?x.chosen:274,theme:['light','dark'].includes(x?.theme)?x.theme:''};
+ }
+ let state=unpack(saved()),shown=[],hover=null;
+ function remember(){
+  if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{view:state.danger?'Danger map':'Shot map',period:periods[state.period],emptyNetExcluded:state.danger&&state.exclude,shot:state.chosen},privateContent:state}).catch(()=>{});
+ }
+ root.querySelectorAll('img[data-team]').forEach(el=>{el.src=logos[+el.dataset.team]});
+ $('.periods').innerHTML=periods.map((s,i)=>`<button class="cursor-interaction" type="button" data-action="p${i}">${s}</button>`).join('');
+ $('.plays').innerHTML=goals.map(r=>`<button class="play cursor-interaction" type="button" data-action="goal${r.id}" aria-label="Show ${r.name} goal at ${r.time} in period ${r.p}"><span class="info"><span class="code ${r.t?'blue':'red'}">${teams[r.t]}</span>${periodText(r)}${r.str==='EN'?' · EN':''}</span><span class="name">${r.name}</span><span class="at-score">${r.score}</span></button>`).join('');
+ const half=`<line x1="44" x2="44" y1="23" y2="317" stroke="#d58398" stroke-width="2.5"/><line x1="300" x2="300" y1="0" y2="340" stroke="#6295ce" stroke-width="6"/><path d="M44 149 h15 q20 21 0 42 H44 Z" fill="#b3d6ee" stroke="#cf7488" stroke-width="2"/><path d="M44 157 H33 Q27 157 27 163 V177 Q27 183 33 183 H44Z" stroke="#b96877" fill="none" stroke-width="3"/><path d="M44 126 L0 114 M44 214 L0 226" stroke="#d58398" stroke-width="2"/>${[82,258].map(y=>`<g transform="translate(124,${y})" stroke="#d7788d" stroke-width="2" fill="none"><circle r="60"/><circle r="4" fill="#d7788d"/><path d="M-17 -65v8m34 -8v8m-34 114v8m34 -8v8M-23 -6h16v-13M-23 6h16v13M23 -6H7v-13M23 6H7v13"/><circle cx="196" r="4" fill="#d7788d"/></g>`).join('')}`;
+ const svg=$('.surface');
+ svg.innerHTML=`<defs><clipPath id="prague-boundary"><rect width="800" height="340" rx="112"/></clipPath></defs><g clip-path="url(#prague-boundary)"><g class="markings">${half}<g transform="translate(800 0) scale(-1 1)">${half}</g><line x1="400" x2="400" y1="0" y2="340" stroke="#df7086" stroke-width="5"/><circle cx="400" cy="170" r="60" fill="none" stroke="#6295ce" stroke-width="3"/><circle cx="400" cy="170" r="5" fill="#6295ce"/></g><g class="dots"></g></g><rect width="800" height="340" rx="112" stroke="#a3b8cc" stroke-width="3" fill="none"/><g class="marker" pointer-events="none"></g>`;
+ const ice=$('canvas'),ctx=ice.getContext('2d');
+ const spectrum=[[240,245,251],[166,217,255],[61,203,224],[255,228,103],[255,125,54],[210,20,51],[151,10,61]];
+ function heat(){
+  ctx.clearRect(0,0,800,340);
+  if(!state.danger)return;
+  const field=new Float32Array(800*340);
+  const sigma=design.spread*4,rad=Math.ceil(sigma*3.6);
+  const kernel=Array.from({length:rad+1},(_,n)=>Math.exp(-.5*n*n/(sigma*sigma)));
+  for(const r of shown){
+   const [x,y]=coor(r);
+   for(let j=Math.max(0,y-rad);j<=Math.min(339,y+rad);j++){
+    const str=r.xg*kernel[Math.abs(j-y)];
+    for(let i=Math.max(0,x-rad);i<=Math.min(799,x+rad);i++)field[j*800+i]+=str*kernel[Math.abs(i-x)];
+   }
+  }
+  const im=ctx.createImageData(800,340),d=im.data;
+  for(let i=0;i<field.length;i++){
+   const n=Math.min(5.999,Math.log1p(field[i]*12)*2.02),k=Math.floor(n),f=n-k;
+   for(let c=0;c<3;c++)d[i*4+c]=(1-f)*spectrum[k][c]+f*spectrum[k+1][c];
+   d[i*4+3]=Math.round(2.55*design.opacity);
+  }
+  ctx.putImageData(im,0,0);
+ }
+ const names={wrist:'Wrist shot',snap:'Snap shot',slap:'Slap shot',backhand:'Backhand','tip-in':'Tip-in','wrap-around':'Wraparound'};
+ const strength={EV:'Even strength',SH:'Shorthanded',PP:'Power play',EN:'Empty net'};
+ const outcome={Save:'Saved',Miss:'Missed',Goal:'Goal'};
+ function inspect(r){
+  if(!r)return;
+  const [x,y]=coor(r);
+  const goal=r.kind==='Goal';
+  const radius=goal?16:12;
+  $('.marker').innerHTML=`<circle cx="${x}" cy="${y}" r="${radius}" fill="none" stroke="#fff" stroke-width="5"/><circle cx="${x}" cy="${y}" r="${radius}" fill="none" stroke="#0b1e35" stroke-width="2.8"/><circle cx="${x}" cy="${y}" r="${goal?10:6.4}" fill="${palette[r.t]}" stroke="#fff" stroke-width="1.6"/>${goal?`<circle cx="${x}" cy="${y}" r="4" fill="#fff"/>`:''}`;
+  root.querySelectorAll('.play').forEach(el=>{const chosen=el.dataset.action==='goal'+r.id;el.classList.toggle('active',chosen);el.setAttribute('aria-pressed',String(chosen))});
+  const xg=r.xg<.001?'&lt;0.001':r.xg.toFixed(3);
+  $('.focusline').innerHTML=`<img alt="${teams[r.t]}" src="${logos[r.t]}"><div><div class="row"><span class="person">${r.name}</span><span class="kind">${outcome[r.kind]} · ${periodText(r)}</span></div><div class="description">${names[r.type]||'Shot'} · ${r.dist.toFixed(1)} ft · ${strength[r.str]} · <span class="value">${xg} xG</span></div></div>`;
+  $('.position').textContent=(shown.indexOf(r)+1)+' / '+shown.length;
+ }
+ function draw(){
+  hover=null;
+  const dark=state.theme?state.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+  $('.studio').style.colorScheme=state.theme||'inherit';
+  $('.switch').innerHTML=`<i data-lucide="${dark?'sun':'moon'}" aria-hidden="true"></i>`;
+  $('.switch').setAttribute('aria-label',dark?'Use light theme':'Use dark theme');
+  shown=shots.filter(r=>(!state.period||state.period===r.p)&&(state.danger?(!state.exclude||r.str!=='EN'):r.kind!=='Miss'));
+  if(!shown.some(r=>r.id===state.chosen))state.chosen=(shown.find(r=>r.kind==='Goal')||shown[0]).id;
+  root.querySelectorAll('.tabs button,.periods button').forEach(el=>el.setAttribute('aria-pressed',String([state.danger?'danger':'shot','p'+state.period].includes(el.dataset.action))));
+  const bySide=k=>shown.filter(x=>x.t===k);
+  const metric=k=>{
+   const list=bySide(k),value=state.danger?list.reduce((sum,r)=>sum+r.xg,0).toFixed(2)+' xG':list.length;
+   return `<span class="team-tag"><span class="dot ${k?'buf':'nj'}"></span>${teams[k]} <b>${value}</b></span>`;
+  };
+  const short=state.danger?shown.length+' unblocked attempts':'Shots on goal';
+  $('.metrics').innerHTML=metric(0)+`<span class="sub">${short}</span>`+metric(1);
+  $('.markings').setAttribute('opacity',state.danger?'.44':'.68');
+  svg.setAttribute('aria-label',`${periods[state.period]} periods, ${short}. New Jersey attacks left, Buffalo attacks right. ${shown.filter(r=>r.kind==='Goal').length} goals. Use previous and next to inspect plays.`);
+  $('.dots').innerHTML=shown.slice().sort((a,b)=>(a.kind==='Goal')-(b.kind==='Goal')).map(r=>{
+   const [x,y]=coor(r),goal=r.kind==='Goal',radius=goal?10.7:state.danger?3.7:6.6;
+   return `<g data-play="${r.id}"><circle cx="${x}" cy="${y}" r="${radius}" fill="${palette[r.t]}" fill-opacity="${goal?1:state.danger?.79:.86}" stroke="#fff" stroke-width="${goal?2.6:state.danger?1.1:1.4}"/>${goal?`<circle cx="${x}" cy="${y}" r="4.1" fill="#fff"/>`:''}</g>`;
+  }).join('');
+  heat();
+  $('.legend').innerHTML=state.danger?`<span class="scale">Low xG <span class="ramp"></span> High xG</span><label class="row cursor-interaction"><input type="checkbox" class="cursor-interaction" ${state.exclude?'checked':''}>Exclude empty net</label>`:`<div class="keys"><span class="row"><span class="saved"></span>Saved</span><span class="row"><span class="scored"></span>Goal</span></div><span>← NJD attacks &nbsp; · &nbsp; BUF attacks →</span>`;
+  inspect(shown.find(r=>r.id===state.chosen));
+  if(globalThis.lucide)lucide.createIcons({attrs:{width:16,height:16}});
+ }
+ function nearest(e){
+  const bounds=svg.getBoundingClientRect(),x=(e.clientX-bounds.left)*800/bounds.width,y=(e.clientY-bounds.top)*340/bounds.height;
+  let best=null,dist=Math.max(13,(e.pointerType==='touch'?22:11)*800/bounds.width);
+  for(const r of shown){
+   const [a,b]=coor(r),d=Math.hypot(x-a,y-b);
+   if(d<dist){dist=d;best=r}
+  }
+  return best;
+ }
+ const current=()=>shown.find(r=>r.id===state.chosen);
+ svg.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')return;
+  const next=nearest(e);
+  if(hover!==next){hover=next;inspect(next||current())}
+ });
+ svg.addEventListener('pointerleave',()=>{if(hover){hover=null;inspect(current())}});
+ svg.addEventListener('click',e=>{const r=nearest(e);if(r){state.chosen=r.id;hover=null;inspect(r);remember()}});
+ root.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-action]');
+  if(!b)return;
+  const act=b.dataset.action;
+  if(act==='danger'||act==='shot')state.danger=act==='danger';
+  else if(/^p[0-3]$/.test(act))state.period=Number(act[1]);
+  else if(act.startsWith('goal')){
+   const r=goals.find(r=>r.id===Number(act.slice(4)));
+   if(state.period&&r.p!==state.period)state.period=r.p;
+   if(r.str==='EN'&&state.danger)state.exclude=false;
+   state.chosen=r.id;
+  }else if(act==='theme'){
+   state.theme=(state.theme?state.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches)?'light':'dark';
+  }else if(act==='prev'||act==='next'){
+   const i=shown.indexOf(current());
+   state.chosen=shown[(i+(act==='prev'?-1:1)+shown.length)%shown.length].id;
+   inspect(current());remember();return;
+  }
+  draw();remember();
+ });
+ root.addEventListener('change',e=>{
+  if(e.target.type==='checkbox'){state.exclude=e.target.checked;draw();$('.legend input').focus({preventScroll:true});remember()}
+ });
+ draw();
+ window.addEventListener('openai:set_globals',e=>{
+  const value=e.detail?.globals?.widgetState?.privateContent;
+  if(value){state=unpack(value);draw()}
+ });
+ if(globalThis.Tweak){
+  const tweak=new Tweak({container:$('.mapbox'),onChange:heat});
+  tweak.addSlider(design,'spread',{label:'Heat radius',min:5,max:14,unit:'ft'});
+  tweak.addSlider(design,'opacity',{label:'Heat opacity',min:50,max:100,unit:'%'});
+ }
+})();
+</script>
+</body></html>
