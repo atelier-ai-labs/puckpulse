@@ -114,9 +114,10 @@ to choose the next small improvement. The phases below can change as we learn.
 - Before implementation, read `docs/design/README.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/design/PRODUCT_VISION.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
-- Declutter navigation to make the product understandable at a glance.
-- Establish a reusable visual system.
-- Ensure betting remains easily accessible under explore.
+- The approved navigation has a one-sentence purpose for each visible destination and no orphaned route.
+- Shared components render consistently at a desktop and 390px mobile fixture with no horizontal overflow.
+- Existing route, accessibility and frontend tests pass, and visual checks are recorded for dev.
+- Betting research remains accessible through Explore, including Bets, My Bets and Report Card.
 
 **Out of scope:** Rewriting every page, new data sources, paid services, or deleting existing features before the audit decision.
 
