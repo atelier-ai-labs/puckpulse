@@ -2,6 +2,8 @@
 
 This is a compact handoff system for the fan-facing Scores, Tonight and Game Center work. Existing app primitives remain the implementation authority until a workstream adopts a token or component through a reviewed PR.
 
+PP-018 implements the shared tokens, card, state label, disclosure and responsive grid in `frontend/src/styles/system.css` and `frontend/src/components/ui/system.jsx`, with the `--pp-*` colors aliased to the current theme roles. See [`../PP-018-navigation-and-visual-system.md`](../PP-018-navigation-and-visual-system.md) for the approved navigation and how to adopt the parts.
+
 ## Visual character
 
 PuckPulse should feel like a modern sports broadcast with a calm analytics surface. Use a deep navy shell, bright ice-blue action color, restrained team-color accents and generous information hierarchy. Team colors identify teams. They should not be used as the only signal for a state.

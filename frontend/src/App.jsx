@@ -30,6 +30,7 @@ import { useTonightReturn } from "./hooks/useTonightReturn.js";
 import MyBetsPage from "./pages/MyBetsPage.jsx";
 import ReportCardPage from "./pages/ReportCardPage.jsx";
 import DraftLotteryPage from "./pages/DraftLotteryPage.jsx";
+import ExplorePage from "./pages/ExplorePage.jsx";
 import { useParams } from "react-router-dom";
 
 function ShareRedirect() {
@@ -236,6 +237,7 @@ export default function NHLDashboard() {
             )}
           />
           <Route path="/news" element={<NewsPage standings={standings} />} />
+          <Route path="/explore" element={<ExplorePage />} />
           {/* No standings gate: the odds chart doesn't need standings, so it can show while they load. */}
           <Route path="/playoffs" element={<PlayoffsPage standings={standings} standingsStatus={status} />} />
           <Route

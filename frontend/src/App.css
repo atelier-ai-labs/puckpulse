@@ -2,6 +2,7 @@
    can override earlier ones, and mobile.css must come after the feature
    styles it adjusts. Vite inlines these @imports into one stylesheet. */
 @import "./styles/theme.css"; /* Colors, fonts, and safe-area padding for the whole app */
+@import "./styles/system.css"; /* PP-018 visual system: --pp-* tokens, cards, state labels, disclosure */
 @import "./styles/chat.css"; /* PuckPulse AI chat drawer */
 @import "./styles/layout.css"; /* Page shell: header and content column */
 @import "./styles/scores.css"; /* Scores page: date bar, calendar, scoreboard */

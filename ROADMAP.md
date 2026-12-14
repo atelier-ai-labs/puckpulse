@@ -99,7 +99,7 @@ to choose the next small improvement. The phases below can change as we learn.
 
 #### PP-018 — Declutter navigation and establish a reusable visual system
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** M · **Area:** fan
 - **Goal:** Make the fan-first product understandable at a glance and establish a reusable visual system,
