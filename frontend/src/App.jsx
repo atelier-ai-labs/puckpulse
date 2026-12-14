@@ -141,6 +141,7 @@ export default function NHLDashboard() {
   const chatTopic = useMemo(() => {
     const path = location.pathname;
     if (path.startsWith("/bets") || path.startsWith("/my-bets") || path.startsWith("/report-card")) return "bets";
+    if (path.startsWith("/explore")) return "explore";
     if (path.startsWith("/news")) return "news";
     if (path.startsWith("/standings")) return "standings";
     if (path.startsWith("/playoffs") || path.startsWith("/draft-lottery")) return "playoffs";
@@ -155,7 +156,7 @@ export default function NHLDashboard() {
     }
     if (intelligenceContext.page === "player") return "this player";
     if (intelligenceContext.page === "game") return "this game";
-    return { bets: "Bets", news: "News", standings: "Standings", playoffs: "the playoff race", players: "Players" }[chatTopic] || "Scores";
+    return { explore: "Explore", bets: "Bets", news: "News", standings: "Standings", playoffs: "the playoff race", players: "Players" }[chatTopic] || "Scores";
   }, [intelligenceContext, standings, chatTopic]);
 
   // "Penguins", for starter questions about the reader's team.
