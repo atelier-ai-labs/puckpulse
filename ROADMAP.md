@@ -102,7 +102,8 @@ to choose the next small improvement. The phases below can change as we learn.
 - **Status:** planned
 - **Priority:** P1
 - **Size:** M · **Area:** fan
-- **Goal:** Make the fan-first product understandable at a glance while preserving access to advanced analysis.
+- **Goal:** Make the fan-first product understandable at a glance and establish a reusable visual system,
+  ensuring betting stays accessible under explore.
 
 **Why it matters:** The navigation should communicate one product purpose instead of exposing every experiment as a separate destination.
 
@@ -113,9 +114,9 @@ to choose the next small improvement. The phases below can change as we learn.
 - Before implementation, read `docs/design/README.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/design/PRODUCT_VISION.md` and `docs/PP-017-product-audit.md`.
 
 **Done when:**
-- The approved navigation has a one-sentence purpose for each visible destination and no orphaned route.
-- Shared components render consistently at a desktop and 390px mobile fixture with no horizontal overflow.
-- Existing route, accessibility and frontend tests pass, and visual checks are recorded for `dev`.
+- Declutter navigation to make the product understandable at a glance.
+- Establish a reusable visual system.
+- Ensure betting remains easily accessible under explore.
 
 **Out of scope:** Rewriting every page, new data sources, paid services, or deleting existing features before the audit decision.
 
