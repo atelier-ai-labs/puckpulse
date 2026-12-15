@@ -127,7 +127,7 @@ to choose the next small improvement. The phases below can change as we learn.
 
 #### PP-016 — Fan-first “What to watch” pregame insight
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Size:** S · **Area:** fan
 - **Goal:** Give a fan one useful reason to watch an upcoming game, with supporting evidence one tap away.

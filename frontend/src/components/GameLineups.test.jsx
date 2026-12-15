@@ -51,6 +51,51 @@ describe("GameLineups", () => {
     expect(screen.getByRole("list", { name: "MIN goalies" })).toHaveTextContent("Wallstedt");
   });
 
+  it("defaults to one whole team (four lines, three pairs, goalies), with a team switch and Compare (PP-016)", async () => {
+    const full = (abbrev, tag) => ({
+      abbrev,
+      forwards: [1, 2, 3, 4].map((n) => [`${tag} LW${n}`, `${tag} C${n}`, `${tag} RW${n}`]),
+      defense: [1, 2, 3].map((n) => [`${tag} LD${n}`, `${tag} RD${n}`]),
+      goalies: [`${tag} Starter`, `${tag} Backup`], scratched: [], injured: [],
+    });
+    mockFetch({
+      "/lineup": { available: true, url: "https://www.nhl.com/news/x", published: "2026-12-15T17:00:00Z",
+                   away: full("CBJ", "Away"), home: full("MIN", "Home") },
+      "/roster": [],
+    });
+    render(<MemoryRouter><GameLineups gameId={1} away={away} home={home} projectedOnly /></MemoryRouter>);
+    await userEvent.click(await screen.findByText("Tonight's projected lineup · NHL.com"));
+
+    const views = screen.getByRole("group", { name: "Lineup view" });
+    expect(within(views).getAllByRole("button").map((b) => b.textContent)).toEqual(["CBJ", "MIN", "Compare"]);
+    expect(within(views).getByRole("button", { name: "CBJ" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByRole("list", { name: "CBJ forward lines" })).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(screen.getByRole("list", { name: "CBJ defense pairs" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByRole("list", { name: "CBJ goalies" })).toHaveTextContent(/Starter.*Likely starter.*Backup/);
+    expect(screen.queryByRole("list", { name: "MIN forward lines" })).not.toBeInTheDocument();
+    // No per-unit picker: the whole team is on screen at once.
+    expect(screen.queryByRole("group", { name: /unit/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Not confirmed: teams confirm at puck drop/)).toBeInTheDocument();
+
+    await userEvent.click(within(views).getByRole("button", { name: "MIN" }));
+    expect(within(screen.getByRole("list", { name: "MIN forward lines" })).getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.queryByRole("list", { name: "CBJ forward lines" })).not.toBeInTheDocument();
+
+    await userEvent.click(within(views).getByRole("button", { name: "Compare" }));
+    expect(screen.getByRole("list", { name: "CBJ defense pairs" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "MIN defense pairs" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "CBJ" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "MIN" })).toBeInTheDocument();
+  });
+
+  it("stays out of the Scores and Tonight surfaces until NHL.com posts a lineup", async () => {
+    mockFetch({ "/lineup": { available: false } });
+    const { container } = render(<MemoryRouter><GameLineups gameId={1} away={away} home={home} projectedOnly /></MemoryRouter>);
+    await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("falls back to each team's last game before NHL.com posts", async () => {
     mockFetch({
       "/lineup": { available: false },
