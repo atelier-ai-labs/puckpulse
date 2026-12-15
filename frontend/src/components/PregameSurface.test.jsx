@@ -58,7 +58,7 @@ describe("Scores pregame surface (PP-016)", () => {
     const panel = within(feature());
     expect(feature().querySelector(".gc-marquee")).toHaveTextContent(/PIT.*COL/);
     expect(panel.getByLabelText("PuckPulse win chance: PIT 50%, COL 50%")).toBeInTheDocument();
-    expect(await panel.findByText(/COL has created 56% of the scoring chances over its last 10 games; PIT 45%/)).toBeInTheDocument();
+    expect(await panel.findByText(/COL has created 56% of the expected goals over its last 10 games; PIT 45%/)).toBeInTheDocument();
     expect(panel.queryByText(/UTA plays/)).not.toBeInTheDocument();
     expect(panel.queryByLabelText(/UTA 40%/)).not.toBeInTheDocument();
     expect(panel.getAllByRole("heading", { name: "What to watch" })).toHaveLength(1);

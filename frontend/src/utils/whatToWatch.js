@@ -80,8 +80,10 @@ function formInsight(board, teams) {
   const gap = form.home.xg_pct - form.away.xg_pct;
   if (Math.abs(gap) < FORM_GAP) return null;
   const [ahead, behind] = gap > 0 ? ["home", "away"] : ["away", "home"];
-  const n = Math.min(form.away.games, form.home.games);
-  const text = `${teams[ahead]} has created ${formatPct(form[ahead].xg_pct)} of the scoring chances over its last ${n} games; ${teams[behind]} ${formatPct(form[behind].xg_pct)}. Can ${teams[behind]} close that gap?`;
+  const sameWindow = form.away.games === form.home.games;
+  const text = sameWindow
+    ? `${teams[ahead]} has created ${formatPct(form[ahead].xg_pct)} of the expected goals over its last ${form[ahead].games} games; ${teams[behind]} ${formatPct(form[behind].xg_pct)}. Can ${teams[behind]} close that gap?`
+    : `${teams[ahead]} created ${formatPct(form[ahead].xg_pct)} of expected goals in its last ${form[ahead].games} games; ${teams[behind]} ${formatPct(form[behind].xg_pct)} in ${form[behind].games}. Can ${teams[behind]} close the gap?`;
   const rows = SIDES.map((side) => ({
     team: teams[side],
     value: `${formatPct(form[side].xg_pct)} of expected goals · goals ${form[side].goals_for}–${form[side].goals_against}`,
@@ -89,7 +91,7 @@ function formInsight(board, teams) {
       ? `expected goals ${form[side].xg_for}–${form[side].xg_against}` : null,
   }));
   const window = form.away.games === form.home.games
-    ? `Each team's last ${n} games (all situations, within the past 60 days).`
+    ? `Each team's last ${form.away.games} games (all situations, within the past 60 days).`
     : `Last ${form.away.games} games for ${teams.away}, ${form.home.games} for ${teams.home} (within the past 60 days).`;
   return { text, facts: [{ label: "Recent form", window, rows }] };
 }

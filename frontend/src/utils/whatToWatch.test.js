@@ -24,10 +24,19 @@ describe("whatToWatch", () => {
   it("falls back to a clear gap in recent chances, with its window", () => {
     const board = { travel: { away: travel(1), home: travel(1) }, form: { away: form(0.46), home: form(0.55) } };
     const insight = whatToWatch(board, TEAMS);
-    expect(insight.text).toBe("COL has created 55% of the scoring chances over its last 10 games; PIT 46%. Can PIT close that gap?");
+    expect(insight.text).toBe("COL has created 55% of the expected goals over its last 10 games; PIT 46%. Can PIT close that gap?");
     expect(wordCount(insight.text)).toBeLessThanOrEqual(MAX_WORDS);
     expect(insight.evidence[0].window).toBe("Each team's last 10 games (all situations, within the past 60 days).");
     expect(insight.evidence[0].rows[0].value).toBe("46% of expected goals · goals 30–25");
+  });
+
+  it("states each team's actual sample size when recent-form windows differ", () => {
+    const board = { travel: { away: travel(1), home: travel(1) }, form: { away: form(0.46, 8), home: form(0.55, 12) } };
+    const insight = whatToWatch(board, TEAMS);
+    expect(insight.text).toBe("COL created 55% of expected goals in its last 12 games; PIT 46% in 8. Can PIT close the gap?");
+    expect(insight.text).toContain("12 games");
+    expect(insight.text).toContain("in 8");
+    expect(wordCount(insight.text)).toBeLessThanOrEqual(MAX_WORDS);
   });
 
   it("uses the goalie matchup when that's the only strong fact, and labels projected vs confirmed", () => {
