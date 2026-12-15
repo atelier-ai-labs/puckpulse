@@ -82,15 +82,21 @@ Explore is the first page built from these parts. Scores, Game Center, Tonight a
 
 ### Visual checks for dev
 
-The agent environment did not allow a browser or a local preview server to run, so **no screenshot or measured overflow is recorded yet**. jsdom does not do layout, so the tests above cannot prove the absence of horizontal overflow. Record the result here after this PR deploys to dev:
+Codex checked the local production build of PR #462 at `4032e9c` on 2026-12-15 with Playwright and Chrome.
+The browser used fixture responses, including a populated schedule and a sample Pick'em leaderboard.
+This covers the candidate for dev. The hosted dev deployment still needs a smoke test after merge.
 
-For each page, at 1280×900 and 390×844, in dark and light themes: `document.documentElement.scrollWidth <= clientWidth`, the six destinations appear in the header (desktop) or the tab bar (390px), and the betting pages still show 21+ and 1-800-GAMBLER.
+Both light and dark themes passed at 1280×900 and 390×844. The table reports document scroll width
+in CSS pixels. All 24 layouts matched the viewport width and showed six navigation links.
+Scores highlighted Scores. Explore and the four destinations opened from it highlighted Explore.
+Clicks from Explore reached Bets, My bets, Report card and Pick'em. Explore and all three betting
+pages displayed 21+ and 1-800-GAMBLER. The betting disclosure opened in all four Explore layouts.
 
-| Page | Desktop 1280 | Mobile 390 | Checked by / date |
-| --- | --- | --- | --- |
-| `/explore` | not yet checked | not yet checked | |
-| `/` (Scores) | not yet checked | not yet checked | |
-| `/bets` | not yet checked | not yet checked | |
-| `/my-bets` | not yet checked | not yet checked | |
-| `/report-card` | not yet checked | not yet checked | |
-| `/pickem` | not yet checked | not yet checked | |
+| Page | Desktop light / dark | Mobile light / dark |
+| --- | --- | --- |
+| `/explore` | 1280 / 1280 | 390 / 390 |
+| `/` (Scores) | 1280 / 1280 | 390 / 390 |
+| `/bets` | 1280 / 1280 | 390 / 390 |
+| `/my-bets` | 1280 / 1280 | 390 / 390 |
+| `/report-card` | 1280 / 1280 | 390 / 390 |
+| `/pickem` | 1280 / 1280 | 390 / 390 |
