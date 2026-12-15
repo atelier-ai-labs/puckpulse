@@ -375,3 +375,35 @@
   .gc .gc-stepper button, .gc .gc-periods button, .gc .gc-legend label { min-height: 42px; }
   .gc .gc-stepper button { min-width: 42px; }
 }
+
+/* PP-016 pregame surface: win bar, "What to watch" and Lines, on Scores
+   (inside .gc-preview) and on Tonight (inside .tonight-pregame). */
+.pregame-bar { display: grid; gap: 6px; margin: 14px 0 0; text-align: left; }
+.pregame-bar-title { color: var(--text-dim); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pregame-bar-labels { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pregame-bar-track { display: flex; gap: 3px; height: 10px; }
+.pregame-bar-track span { min-width: 4px; border-radius: 999px; }
+.pregame-bar-away { background: var(--warn); }
+.pregame-bar-home { background: var(--accent); }
+.pregame-bar-note { margin: 0; color: var(--text-dim); font-size: 12px; }
+.watch { display: grid; gap: 6px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--card-raised); text-align: left; }
+.watch-title { margin: 0; color: var(--accent-strong); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.watch-line { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; }
+.watch .watch-toggle, .gc .watch .watch-toggle { justify-self: start; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--accent-strong); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.watch-toggle:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.watch-breakdown { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.watch-fact h4 { margin: 0 0 4px; color: var(--text-dim); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.watch-fact ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+.watch-team { display: inline-block; min-width: 3.2em; color: var(--text-dim); font-weight: 700; }
+.watch-note, .watch-window, .watch-source { color: var(--text-dim); font-size: 12px; }
+.watch-window, .watch-source { margin: 4px 0 0; }
+.gc-preview .boxscore-card { margin-top: 14px; padding: 12px 14px; border-radius: 14px; text-align: left; }
+.gc .preview-lines-toggle button { padding: 4px 14px; min-height: 36px; border-radius: 999px; color: var(--text-dim); font-size: 13px; font-weight: 700; }
+.gc .preview-lines-toggle button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.tonight-pregame { padding: 0 16px; }
+.tonight-pregame .pregame-bar { margin-top: 4px; }
+.tonight-pregame:empty, .tonight-lines:empty { display: none; }
+.tonight-lines .boxscore-card { margin-top: 10px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+@media (pointer: coarse) {
+  .preview-lines-toggle button { min-height: 44px; }
+}

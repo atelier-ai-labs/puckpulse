@@ -79,6 +79,43 @@ describe("TonightPage", () => {
     expect(screen.getByText(/21\+/)).toHaveTextContent("1-800-GAMBLER");
   });
 
+  it("continues the scoreboard's game with its What to watch line, apart from the betting brief (PP-016)", async () => {
+    mockFetch([game(7)], { 7: BOARD });
+    renderAt({ pathname: "/tonight", hash: "#game-7", state: { via: "scoreboard" } });
+    const section = (await screen.findByRole("button", { name: /PIT @ COL/ })).closest("li");
+    const watch = within(section).getByRole("region", { name: "What to watch" });
+    expect(watch).toHaveTextContent("PIT plays its second game in two nights, while COL has had 2 days of rest.");
+    expect(watch).not.toHaveTextContent(/COL is 6-1 at home/);  // the brief stays in its own row
+    const toggle = within(watch).getByRole("button", { name: "See the breakdown" });
+    await userEvent.click(toggle);
+    expect(watch).toHaveTextContent("Jarry · Confirmed");
+    expect(watch).toHaveTextContent("Blackwood · Projected");
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps a scheduled game whose board is missing, with its time and preview link (PP-017 gap 1)", async () => {
+    const stl = { ...game(9), awayTeam: { abbrev: "STL" }, homeTeam: { abbrev: "SEA" } };
+    mockFetch([game(7), stl], { 7: BOARD });
+    renderAt({ pathname: "/tonight", hash: "#game-9" });
+    const head = await screen.findByRole("button", { name: /STL @ SEA/ });
+    expect(head).toHaveTextContent(/\d{1,2}:\d{2}/);
+    const section = head.closest("li");
+    expect(await within(section).findByText(/Pregame details aren't available/)).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: /Game preview/ })).toHaveAttribute("href", "/games/9");
+    expect(within(section).queryByText("What to watch")).not.toBeInTheDocument();
+    expect(section).not.toHaveTextContent(/0%/);
+  });
+
+  it("keeps the schedule when the Tonight facts fail to load", async () => {
+    globalThis.fetch = vi.fn((url) => (url.includes("/tonight")
+      ? Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) })
+      : Promise.resolve({ ok: true, json: () => Promise.resolve({ games: [game(7)] }) })));
+    renderAt("/tonight#game-7");
+    const section = (await screen.findByRole("button", { name: /PIT @ COL/ })).closest("li");
+    expect(await within(section).findByText(/Pregame details aren't available/)).toBeInTheDocument();
+  });
+
   it("says when there are no games", async () => {
     mockFetch([], {});
     renderAt("/tonight");

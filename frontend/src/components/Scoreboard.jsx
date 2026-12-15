@@ -10,7 +10,11 @@ import { pregameChance } from "../utils/seasonSim.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import FavoriteStar from "./FavoriteStar.jsx";
 import GameHero from "./GameHero.jsx";
+import GameLineups from "./GameLineups.jsx";
+import PregameWinBar from "./PregameWinBar.jsx";
 import ShotMap from "./ShotMap.jsx";
+import WhatToWatch from "./WhatToWatch.jsx";
+import { whatToWatch } from "../utils/whatToWatch.js";
 
 const wide = () => window.matchMedia?.("(min-width: 800px)");
 function watchWidth(notify) {
@@ -167,6 +171,12 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
   const split = desktop && Boolean(current);
   const scheduled = current && phase(current) === "upcoming";
   const chance = scheduled && pregameChance(inputs, current.gameDate, current.homeTeam?.abbrev, current.awayTeam?.abbrev);
+  // The selected upcoming game's Tonight facts, for its "What to watch" line (PP-016). Only fetched for the
+  // desktop pregame surface; a missing board just hides the insight.
+  const { data: tonight } = useFetchWithStatus(split && scheduled ? `${API_BASE}/tonight?date=${date || todayISO()}` : null);
+  const insight = split && scheduled
+    ? whatToWatch(tonight?.games?.[String(current.id)], { away: current.awayTeam?.abbrev, home: current.homeTeam?.abbrev })
+    : null;
 
   return (
     <section className={split ? "scoreboard gc-split" : "scoreboard"} aria-label="Today's NHL scoreboard">
@@ -188,8 +198,9 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
           {scheduled ? (
             <div className="gc-preview">
               <strong>{networks(current)}</strong>
-              {chance && <p>PuckPulse win chance · {current.awayTeam.abbrev} {100 - Math.round(chance.home * 100)}%
-                {" · "}{current.homeTeam.abbrev} {Math.round(chance.home * 100)}%</p>}
+              <PregameWinBar away={current.awayTeam.abbrev} home={current.homeTeam.abbrev} chance={chance} />
+              <WhatToWatch insight={insight} />
+              <GameLineups gameId={current.id} away={current.awayTeam} home={current.homeTeam} projectedOnly />
             </div>
           ) : (
             <ShotMap game={current} live={phase(current) === "live"} compact />
