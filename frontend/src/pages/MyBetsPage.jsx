@@ -107,11 +107,11 @@ export default function MyBetsPage() {
     <main className="page my-bets-page">
       <div className="page-header"><h1>My bets</h1></div>
       <p className="page-subtitle">
-        Bets you tap on the <Link className="accent-link" to="/bets">Bets tab</Link>, 1 unit each at the price shown,
+        Bets you tap on the <Link className="accent-link" to="/bets">Bets page</Link> (under Explore), 1 unit each at the price shown,
         graded after the game. Saved in this browser only.
       </p>
       {bets.length === 0 ? (
-        <p className="bets-note">No bets yet. Tap a price on the <Link className="accent-link" to="/bets">Bets tab</Link> to track it.</p>
+        <p className="bets-note">No bets yet. Tap a price on the <Link className="accent-link" to="/bets">Bets page</Link> to track it.</p>
       ) : (
         <>
           <Summary bets={bets} />

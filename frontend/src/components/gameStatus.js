@@ -10,6 +10,14 @@ export function phase(game) {
   return "upcoming";
 }
 
+// The visual system's state for a game (StateLabel in components/ui/system.jsx):
+// upcoming, live, intermission or final.
+export function stateKey(game) {
+  const p = phase(game);
+  if (p === "live" && game.clock?.inIntermission) return "intermission";
+  return p;
+}
+
 function periodLabel(pd) {
   if (!pd) return "";
   if (pd.periodType === "SO") return "SO";

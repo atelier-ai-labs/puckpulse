@@ -31,6 +31,7 @@ export const PAGES = [
   { path: "/bets", title: "Bets", index: false }, // kept out of the sitemap: launch leads with non-betting pages
   { path: "/tonight", title: "Tonight's games", index: false }, // the audience test's landing page (PP-011)
   { path: "/my-bets", title: "My Bets", index: false },
+  { path: "/explore", title: "Explore", index: false }, // a hub of links (including betting research), not content to rank
 ];
 
 export const SITEMAP_PATHS = [...PAGES.filter((p) => p.index !== false).map((p) => p.path), ...Object.keys(TEAMS).map((t) => `/teams/${t}`)];
