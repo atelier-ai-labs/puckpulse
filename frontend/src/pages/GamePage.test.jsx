@@ -309,6 +309,11 @@ describe("GamePage", () => {
     expect(await screen.findByText("Win probability")).toBeInTheDocument();
     expect(screen.getByText("F. Forsberg", { selector: ".win-prob-swing strong" })).toBeInTheDocument();
     expect(screen.getByText(/2nd 5:00 · NSH 48% → 69%/)).toBeInTheDocument();
+    // PP-019: the plain-language line beside the chart, from the same curve and the final score.
+    expect(screen.getByText(
+      "Before puck drop, PuckPulse's model gave TOR a 55% chance to win. TOR won, as favored. The biggest swing was F. Forsberg's goal for NSH.",
+    )).toBeInTheDocument();
+    expect(screen.getByText("Chance to win")).toBeInTheDocument();
   });
 
   it("leaves win probability out for games we didn't predict", async () => {

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE } from "../config.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { drawDanger, point } from "../utils/dangerMap.js";
+import { explainMap } from "../utils/gameExplainer.js";
+import GameExplainer from "./GameExplainer.jsx";
 
 const periodLabel = (n) => ["All", "1st", "2nd", "3rd", "OT"][n] || `${n - 3}OT`;
 const results = { "shot-on-goal": "Saved", "missed-shot": "Missed", goal: "Goal" };
@@ -204,6 +206,10 @@ export default function ShotMap({ game, live, compact = false }) {
     (!period || shot.period === period) &&
     (danger ? !excludeEmpty || shot.strength !== "EN" : shot.event !== "missed-shot")
   ), [data, period, danger, excludeEmpty]);
+  const explanation = useMemo(() => data?.shots?.length ? explainMap(data.shots, { period, danger, excludeEmpty }, {
+    teams: { away: game.awayTeam.abbrev, home: game.homeTeam.abbrev },
+    live, currentPeriod: game.periodDescriptor?.number,
+  }) : null, [data, period, danger, excludeEmpty, game.awayTeam.abbrev, game.homeTeam.abbrev, live, game.periodDescriptor?.number]);
   if (!data?.available || !data.shots?.length) {
     return <div className="gc-message" role="status">
       {!data ? "Loading shot locations…" : data.error ? "Shot map unavailable right now." : "No shot locations available yet."}
@@ -247,6 +253,8 @@ export default function ShotMap({ game, live, compact = false }) {
           <span className="gc-sub">{danger ? `${shots.length} unblocked attempts` : "Shots on goal"}</span>
           {metric("home")}
         </div>
+        <GameExplainer explanation={explanation} away={game.awayTeam.abbrev} home={game.homeTeam.abbrev}
+          source={`From the NHL play-by-play and PuckPulse's expected-goals model${live ? ", refreshed every 30 seconds while the game is live" : ""}. Shots without a recorded location aren't on the map. Facts only, not betting advice.`} />
         <Rink shots={shots} selected={selected} danger={danger} onSelect={(shot) => setSelectedId(shot.id)} />
         <div className="gc-legend">
           {danger ? <>
