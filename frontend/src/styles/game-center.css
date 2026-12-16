@@ -411,7 +411,7 @@
 /* PP-019 "What you're seeing": a plain-language line beside the shot map,
    danger map and win-probability chart, with numbers and definitions behind
    a native disclosure. Sits in reading order above the map on every width. */
-.gc-explain { display: grid; gap: 4px; margin: 0 0 10px; padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
+.gc-explain { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0 0 10px; padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
 .gc .gc-explain { margin: 0 0 12px; padding: 10px 20px; }
 .gc-explain-title { margin: 0; color: var(--accent-strong); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .gc-explain-line { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.4; }
