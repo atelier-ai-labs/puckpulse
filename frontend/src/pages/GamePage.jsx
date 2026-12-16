@@ -468,6 +468,9 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
           away={away?.abbrev}
           home={home?.abbrev}
           playoff={game.gameType === 3}
+          final={FINAL_STATES.has(game.gameState)}
+          winner={FINAL_STATES.has(game.gameState) && away?.score !== home?.score
+            ? (away?.score > home?.score ? away?.abbrev : home?.abbrev) : undefined}
           refreshKey={`${game.gameState}-${away?.score}-${home?.score}-${game.periodDescriptor?.number}-${game.clock?.timeRemaining}`}
           highlight={swing?.goal}
         />

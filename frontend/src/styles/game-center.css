@@ -407,3 +407,27 @@
 @media (pointer: coarse) {
   .preview-lines-toggle button { min-height: 44px; }
 }
+
+/* PP-019 "What you're seeing": a plain-language line beside the shot map,
+   danger map and win-probability chart, with numbers and definitions behind
+   a native disclosure. Sits in reading order above the map on every width. */
+.gc-explain { display: grid; gap: 4px; margin: 0 0 10px; padding: 10px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
+.gc .gc-explain { margin: 0 0 12px; padding: 10px 20px; }
+.gc-explain-title { margin: 0; color: var(--accent-strong); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.gc-explain-line { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.gc-explain-guide { margin: 0; color: var(--text-dim); font-size: 12px; line-height: 1.4; }
+.gc-explain .pp-disclosure { margin-top: 4px; padding-top: 0; border-top: 0; }
+.gc-explain .pp-disclosure > summary { min-height: 44px; display: flex; align-items: center; color: var(--accent-strong); font-size: 13px; font-weight: 650; cursor: pointer; }
+.gc-explain-facts { width: 100%; max-width: 420px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gc-explain-facts caption { caption-side: top; padding-bottom: 4px; color: var(--text-dim); font-size: 12px; text-align: left; }
+.gc-explain-facts th, .gc-explain-facts td { padding: 3px 6px 3px 0; border-bottom: 1px solid var(--border); text-align: right; }
+.gc-explain-facts th[scope="row"] { text-align: left; font-weight: 500; color: var(--text-dim); }
+.gc-explain-terms { display: grid; gap: 6px; margin: 0; font-size: 12px; }
+.gc-explain-terms dt { font-weight: 700; color: var(--text); }
+.gc-explain-terms dd { margin: 0; color: var(--text-dim); }
+.gc-explain-source { margin: 0; color: var(--text-dim); font-size: 12px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container board (max-width: 425px) {
+  .gc .gc-explain { padding: 10px 12px; }
+  .gc-explain-line { font-size: 14px; }
+}

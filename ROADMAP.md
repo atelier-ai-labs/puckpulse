@@ -156,7 +156,7 @@ to choose the next small improvement. The phases below can change as we learn.
 
 #### PP-019 — Explain the live game without hiding the data
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** M · **Area:** fan
 - **Goal:** Add a short plain-language explanation beside the existing shot map, danger map and win-probability views.
