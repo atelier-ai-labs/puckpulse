@@ -39,6 +39,8 @@ from collections import defaultdict
 
 import requests
 
+import nhl_stats
+
 MONEYPUCK_HEADERS = {"User-Agent": "nhl-dashboard (personal, non-commercial; credits MoneyPuck.com)"}
 
 # From --calibrate on NHL stats, 2023-24 to 2025-26 (MoneyPuck's data gave 0.194 and D 0.165).
@@ -88,7 +90,6 @@ def season_game_scores(csv_text):
 # The same Game Score inputs from the NHL's own stats API (api.nhle.com),
 # one report each. Its on-ice goals are even strength (5-on-5 plus 4-on-4
 # and 3-on-3) where MoneyPuck's are 5-on-5 only; --calibrate refits for it.
-NHL_SKATER_URL = "https://api.nhle.com/stats/rest/en/skater/{report}?limit=-1&cayenneExp=seasonId={season}%20and%20gameTypeId=2"
 NHL_SKATER_REPORTS = ("scoringpergame", "penalties", "faceoffwins", "summaryshooting", "goalsForAgainst")
 
 
@@ -97,9 +98,7 @@ def fetch_nhl_skaters(year):
     season = f"{year}{year + 1}"
     merged = defaultdict(dict)
     for report in NHL_SKATER_REPORTS:
-        response = requests.get(NHL_SKATER_URL.format(report=report, season=season), timeout=60)
-        response.raise_for_status()
-        for row in response.json()["data"]:
+        for row in nhl_stats.fetch(f"skater/{report}", season):
             merged[row["playerId"]].update(row)
     return list(merged.values())
 
@@ -128,16 +127,14 @@ def season_skaters(year):
     return nhl_game_scores(fetch_nhl_skaters(year))
 
 
-NHL_TEAM_SUMMARY_URL = "https://api.nhle.com/stats/rest/en/team/summary?limit=-1&cayenneExp=seasonId={season}%20and%20gameTypeId=2"
 NHL_TEAMS_URL = "https://api.nhle.com/stats/rest/en/team"
 
 
 def fetch_nhl_team_goals(year):
     """{team: (goal differential, games played)} for the regular season starting in `year`."""
     codes = {t["id"]: t["triCode"] for t in requests.get(NHL_TEAMS_URL, timeout=60).json()["data"]}
-    response = requests.get(NHL_TEAM_SUMMARY_URL.format(season=f"{year}{year + 1}"), timeout=60)
-    response.raise_for_status()
-    return {codes[r["teamId"]]: (r["goalsFor"] - r["goalsAgainst"], r["gamesPlayed"]) for r in response.json()["data"]}
+    rows = nhl_stats.fetch("team/summary", f"{year}{year + 1}", key="teamId")
+    return {codes[r["teamId"]]: (r["goalsFor"] - r["goalsAgainst"], r["gamesPlayed"]) for r in rows}
 
 
 def fetch_csv(url, year):
@@ -266,14 +263,11 @@ def season_goalies(csv_text):
 # The same from our own xG: each goalie's xG and goals against on the
 # unblocked shots he faced (team_game_xg's play-by-play, xg_model.py), with
 # games and teams from the NHL's goalie report.
-NHL_GOALIE_URL = "https://api.nhle.com/stats/rest/en/goalie/summary?limit=-1&cayenneExp=seasonId={season}%20and%20gameTypeId=2"
 
 
 def fetch_nhl_goalies(year):
     """[row]: each goalie's regular season (starting in `year`) from the NHL's goalie summary."""
-    response = requests.get(NHL_GOALIE_URL.format(season=f"{year}{year + 1}"), timeout=60)
-    response.raise_for_status()
-    return response.json()["data"]
+    return nhl_stats.fetch("goalie/summary", f"{year}{year + 1}")
 
 
 def xg_scale(faced):
@@ -392,7 +386,6 @@ def goalie_values(rates, last, rosters, names=None):
 AGING_CURVE = (-0.00978, -0.00845, 0.00075, -0.00005)
 AGING_PIVOT = 27
 AGING_AGES = (19, 39)
-NHL_BIOS_URL = "https://api.nhle.com/stats/rest/en/skater/bios?limit=-1&cayenneExp=seasonId={season}%20and%20gameTypeId=2"
 
 
 def age_on_feb1(birth_date, season_start):
@@ -470,10 +463,8 @@ def aging_pairs(seasons_by_year, ages_by_year, min_gp=20):
 def fetch_ages(season_start):
     """{player_id: age on Feb 1} for every skater who played that season (NHL stats API)."""
     season = f"{season_start}{season_start + 1}"
-    response = requests.get(NHL_BIOS_URL.format(season=season), timeout=60)
-    response.raise_for_status()
     return {r["playerId"]: age_on_feb1(r["birthDate"], season_start)
-            for r in response.json()["data"] if r.get("birthDate")}
+            for r in nhl_stats.fetch("skater/bios", season) if r.get("birthDate")}
 
 
 def calibrate(years, skaters=season_skaters, team_goals=fetch_nhl_team_goals):

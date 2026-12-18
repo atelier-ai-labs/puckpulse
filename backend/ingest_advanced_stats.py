@@ -30,9 +30,9 @@ import os
 from collections import defaultdict
 
 import psycopg2
-import requests
 from dotenv import load_dotenv
 
+import nhl_stats
 import player_values as pv
 from logging_config import setup_logging
 from seasons import current_season_id
@@ -85,9 +85,7 @@ def fetch_nhl_skaters_5v5(year):
     """{player_id: row}: the NHL's 5-on-5 shot-attempt and percentage reports, merged."""
     merged = defaultdict(dict)
     for report in NHL_SKATER_5V5_REPORTS:
-        response = requests.get(pv.NHL_SKATER_URL.format(report=report, season=f"{year}{year + 1}"), timeout=60)
-        response.raise_for_status()
-        for row in response.json()["data"]:
+        for row in nhl_stats.fetch(f"skater/{report}", f"{year}{year + 1}"):
             merged[row["playerId"]].update(row)
     return merged
 

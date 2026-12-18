@@ -63,7 +63,7 @@ class TestNhlSource:
         monkeypatch.setattr(pv.requests, "get", get)
         assert pv.fetch_nhl_skaters(2025) == [{"playerId": 1, "goals": 5, "penalties": 2, "totalFaceoffWins": 3,
                                                "satFor": 40, "evenStrengthGoalsFor": 4}]
-        assert all("seasonId=20252026" in u for u in seen) and len(seen) == 5
+        assert all("seasonId%3C%3D20252026%20and%20seasonId%3E%3D20252026" in u for u in seen) and len(seen) == 5
 
     def test_calibration_fits_team_goal_differential_on_team_game_score(self):
         skaters = {y: {1: {"team": "AAA", "pos": "C", "gp": 82, "gs": 82 * 1.0},
