@@ -38,6 +38,7 @@ import psycopg2
 import requests
 from dotenv import load_dotenv
 
+import nhl_stats
 import player_values as pv
 from logging_config import setup_logging
 from seasons import current_season_id
@@ -134,16 +135,11 @@ def store(cur, season_id, players, as_of):
 
 # --- calibration and backtest ---------------------------------------------------
 
-NHL_TEAM_SUMMARY_URL = pv.NHL_TEAM_SUMMARY_URL
-
-
 def team_records(year):
     """{team: (wins, goal differential, games played)} for the regular season starting in `year`."""
     codes = {t["id"]: t["triCode"] for t in requests.get(pv.NHL_TEAMS_URL, timeout=60).json()["data"]}
-    response = requests.get(NHL_TEAM_SUMMARY_URL.format(season=f"{year}{year + 1}"), timeout=60)
-    response.raise_for_status()
     return {codes[r["teamId"]]: (r["wins"], r["goalsFor"] - r["goalsAgainst"], r["gamesPlayed"])
-            for r in response.json()["data"]}
+            for r in nhl_stats.fetch("team/summary", f"{year}{year + 1}", key="teamId")}
 
 
 def _slope(xs, ys):

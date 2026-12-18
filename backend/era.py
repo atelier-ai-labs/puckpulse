@@ -19,17 +19,15 @@ import time
 
 import requests
 
+import nhl_stats
+
 ASSET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "league_scoring.json")
-TEAM_SUMMARY_URL = ("https://api.nhle.com/stats/rest/en/team/summary?limit=-1"
-                    "&cayenneExp=seasonId={season}%20and%20gameTypeId=2")
 FIRST_SEASON = 1917
 
 
 def season_scoring(season_id, get=requests.get):
     """Goals per team per regular-season game in `season_id` (e.g. 19851986), or None (no NHL season, e.g. 2004-05)."""
-    response = get(TEAM_SUMMARY_URL.format(season=season_id), timeout=30)
-    response.raise_for_status()
-    rows = response.json().get("data", [])
+    rows = nhl_stats.fetch("team/summary", season_id, key="teamId", get=get, timeout=30)
     games = sum(r.get("gamesPlayed") or 0 for r in rows)
     return round(sum(r.get("goalsFor") or 0 for r in rows) / games, 4) if games else None
 

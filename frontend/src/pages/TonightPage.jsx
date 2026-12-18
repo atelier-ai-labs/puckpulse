@@ -3,7 +3,12 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import { todayISO } from "../utils/dates.js";
+import GameLineups from "../components/GameLineups.jsx";
+import PregameWinBar from "../components/PregameWinBar.jsx";
+import WhatToWatch from "../components/WhatToWatch.jsx";
 import { starter } from "../utils/goalies.js";
+import { pregameChance } from "../utils/seasonSim.js";
+import { whatToWatch } from "../utils/whatToWatch.js";
 import { copyFor, formLine, injuryList, oddsMove, travelLine } from "../utils/tonight.js";
 import { framingFor, trackGameOpen } from "../utils/tonightTest.js";
 
@@ -39,7 +44,33 @@ function Injuries({ teams, injuries }) {
   return <TeamRows label="Injuries" teams={teams} lines={lines} />;
 }
 
-function GameFacts({ game, board }) {
+// PP-016's fan-facing pregame surface, above the research facts: PuckPulse's
+// win chance (the same scoreboard prediction as Scores) and one "What to
+// watch" line with its breakdown. Games that have started skip it.
+function Pregame({ game, board, inputs }) {
+  const teams = { away: game.awayTeam.abbrev, home: game.homeTeam.abbrev };
+  const chance = pregameChance(inputs, game.gameDate, teams.home, teams.away);
+  return (
+    <div className="tonight-pregame">
+      <PregameWinBar away={teams.away} home={teams.home} chance={chance} />
+      <WhatToWatch insight={whatToWatch(board, teams)} />
+    </div>
+  );
+}
+
+// No board for this game (an empty or partial /tonight): keep the game and
+// say so, rather than dropping it (PP-017 gap 1).
+function DetailsUnavailable({ game, loading, children }) {
+  return (
+    <div className="tonight-body">
+      <p className="tonight-muted">{loading ? "Loading tonight's facts…" : "Pregame details aren't available for this game yet."}</p>
+      {children}
+      <Link className="accent-link tonight-more" to={`/games/${game.id}`}>Game preview ›</Link>
+    </div>
+  );
+}
+
+function GameFacts({ game, board, children }) {
   const teams = { away: game.awayTeam.abbrev, home: game.homeTeam.abbrev };
   const net = Object.fromEntries(SIDES.map((side) => {
     const g = starter(board, side);
@@ -72,23 +103,37 @@ function GameFacts({ game, board }) {
           </div>
         )}
       </dl>
+      {children}
       <Link className="accent-link tonight-more" to={`/games/${game.id}`}>Full preview and lineups ›</Link>
     </div>
   );
 }
 
-function GameSection({ game, board, open, onToggle }) {
+function GameSection({ game, board, boardsLoading, inputs, open, onToggle }) {
   const notStarted = NOT_STARTED.has(game.gameState);
   const away = game.awayTeam.abbrev;
   const home = game.homeTeam.abbrev;
   const bodyId = `${sectionId(game.id)}-facts`;
+  // NHL.com's projected lines, once posted: whole team first, team switch and Compare.
+  const lines = notStarted && (
+    <div className="tonight-lines">
+      <GameLineups gameId={game.id} away={game.awayTeam} home={game.homeTeam} projectedOnly />
+    </div>
+  );
   return (
     <li id={sectionId(game.id)} className={notStarted ? "tonight-game" : "tonight-game tonight-game-started"}>
       <button type="button" className="tonight-head" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
         <span className="tonight-matchup">{away} <span className="bets-at">@</span> {home}</span>
         <span className="bets-time">{notStarted ? startTime(game.startTimeUTC) : game.gameState === "OFF" || game.gameState === "FINAL" ? "Final" : "Started"}</span>
       </button>
-      {open && <div id={bodyId}><GameFacts game={game} board={board} /></div>}
+      {open && (
+        <div id={bodyId}>
+          {notStarted && <Pregame game={game} board={board} inputs={inputs} />}
+          {board
+            ? <GameFacts game={game} board={board}>{lines}</GameFacts>
+            : <DetailsUnavailable game={game} loading={boardsLoading}>{lines}</DetailsUnavailable>}
+        </div>
+      )}
     </li>
   );
 }
@@ -109,10 +154,13 @@ export default function TonightPage() {
   const [toggled, setToggled] = useState({});
   const linked = location.hash.match(/^#game-(\d+)$/)?.[1] ?? null;
   const boards = tonight?.games || {};
-  const games = (scoreboard?.games || [])
-    .filter((g) => boards[String(g.id)])
+  // The schedule says which games exist; a game without a board stays, with its details marked unavailable.
+  const games = [...(scoreboard?.games || [])]
     .sort((a, b) => NOT_STARTED.has(b.gameState) - NOT_STARTED.has(a.gameState) || a.startTimeUTC.localeCompare(b.startTimeUTC));
   const loading = status === "loading" || scoreStatus === "loading";
+  // PuckPulse's pregame chances: the scoreboard's prediction, from the same season-sim inputs.
+  const anyUpcoming = games.some((g) => NOT_STARTED.has(g.gameState));
+  const { data: inputs } = useFetchWithStatus(anyUpcoming ? `${API_BASE}/season-sim` : null);
   const linkedReady = linked != null && games.some((g) => String(g.id) === linked);
 
   // Opening a game from a link (usually the scoreboard): scroll to it and count the open.
@@ -137,7 +185,7 @@ export default function TonightPage() {
     <main className="page tonight-page">
       <div className="page-header"><h1>{copy.title}</h1></div>
       <p className="page-subtitle">{copy.intro}</p>
-      {status === "error" ? (
+      {scoreStatus === "error" || (status === "error" && games.length === 0) ? (
         <p className="bets-note">Couldn&apos;t load tonight&apos;s games.</p>
       ) : loading && games.length === 0 ? (
         <p className="bets-note">Loading…</p>
@@ -146,7 +194,8 @@ export default function TonightPage() {
       ) : (
         <ul className="tonight-list">
           {games.map((g) => (
-            <GameSection key={g.id} game={g} board={boards[String(g.id)]} open={isOpen(g.id)} onToggle={() => toggle(g.id)} />
+            <GameSection key={g.id} game={g} board={boards[String(g.id)]} boardsLoading={status === "loading"}
+              inputs={inputs} open={isOpen(g.id)} onToggle={() => toggle(g.id)} />
           ))}
         </ul>
       )}

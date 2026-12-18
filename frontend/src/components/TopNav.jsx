@@ -21,9 +21,8 @@ function ThemeToggle({ theme, toggle }) {
 
 function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => {} }) {
   const { pathname } = useLocation();
-  // Pick'em lives under Scores (and the phone tab bar), with its own link here on desktop.
-  const onPickem = pathname.startsWith("/pickem");
-  const active = onPickem ? "pickem" : sectionFor(pathname);
+  // Same sections as the phone tab bar; Pick'em and betting research live under Explore (PP-018).
+  const active = sectionFor(pathname);
 
   return (
     <header className="topnav">
@@ -44,9 +43,6 @@ function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => 
               {section.label}
             </Link>
           ))}
-          <Link to="/pickem" className={onPickem ? "nav-tab nav-tab-active" : "nav-tab"} aria-current={onPickem ? "page" : undefined}>
-            Pick&apos;em
-          </Link>
         </nav>
         {pathname === "/standings" && (
           <input

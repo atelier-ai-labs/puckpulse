@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
 import { API_BASE } from "../config.js";
+import { explainWinProbability } from "../utils/gameExplainer.js";
+import GameExplainer from "./GameExplainer.jsx";
+
+const DEFINITIONS = [
+  ["Chance to win", "Each team's chance to win from this point, given the score, the time left and the pregame estimate. It is a model estimate, not a prediction of certainty."],
+  ["Pregame chance", "PuckPulse's estimate before puck drop, the line's starting point."],
+  ["Swing", "How much one goal moved the scoring team's chance to win."],
+];
 
 const HEIGHT = 200;
 const PAD = { top: 14, right: 12, bottom: 22, left: 40 };
@@ -42,7 +50,7 @@ function favored(p, away, home) {
 // with a dot at each goal and the goal that swung it most called out. Hidden
 // for games we didn't predict. `refreshKey` changes when the live box score
 // refreshes, which refetches the curve.
-export default function WinProbability({ gameId, away, home, playoff = false, refreshKey, highlight }) {
+export default function WinProbability({ gameId, away, home, playoff = false, refreshKey, highlight, final = false, winner }) {
   const [wrap, setWrap] = useState(null);
   const width = useWidth(wrap);
   const [data, setData] = useState(null);
@@ -86,6 +94,9 @@ export default function WinProbability({ gameId, away, home, playoff = false, re
   return (
     <section className="boxscore-card win-prob">
       <h2>Win probability</h2>
+      <GameExplainer explanation={{ ...explainWinProbability(data, { away, home, final, winner }), definitions: DEFINITIONS }}
+        away={away} home={home}
+        source="From the NHL play-by-play and PuckPulse's win-probability model. Facts only, not betting advice." />
       <p className="win-prob-readout" aria-live="polite">
         <strong>{favored(shownP, away, home)}</strong>
         <span> · {hover ? gameClock(shownSecond, playoff) : "now"}</span>

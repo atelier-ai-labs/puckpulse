@@ -17,6 +17,8 @@ PuckPulse is two apps in one:
   saved before the games start and graded afterward, so you can see whether the model is
   actually any good.
 
+Design handoff: [`docs/design/README.md`](docs/design/README.md)
+
 The numbers come from models I built and backtested on past seasons before shipping them.
 There's also an AI analyst you can ask questions on any page.
 
@@ -30,6 +32,11 @@ for entertainment and research, not advice. 21+. Gambling problem? Call 1-800-GA
 - **Scores:** today's games with the live period and clock, any day of the season from a
   calendar, and NHL.com recaps and highlights.
 - **Box scores:** linescore, scoring summary, three stars, and team and player stats.
+- **Game Center:** choose a game beside the desktop scoreboard or open its game page.
+  The shot map shows saves and goals. The danger map adds missed shots and colors
+  the ice by the concentration of PuckPulse expected goals. Filter by period, exclude
+  empty-net attempts, or select a goal to see its location. Both maps omit shootouts
+  and attempts without usable coordinates.
 - **Game previews:** win chances, the books' odds, each goalie's recent workload, and tonight's
   projected lineups from NHL.com (lines, D pairs, the starter, scratches, injuries). Before
   NHL.com posts them, it shows each team's lineup from its last game.
