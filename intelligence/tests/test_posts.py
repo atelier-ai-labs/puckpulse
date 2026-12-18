@@ -133,3 +133,79 @@ class TestPlayoffSpot:
         cands = [{**KINGS[0], "facts": {"team": "LAK", "playoff_odds_before_pct": 45, "playoff_odds_after_pct": 50}}]
         problems = check_post(cands)("PICK: odds-LAK\nX: LAK grabs a wild card spot\nREDDIT: LAK odds up", str(cands))
         assert any("don't say who's in a playoff spot" in p for p in problems)
+
+
+class TestOutcome:
+    """outcome_problem: a line that says the winner lost or the loser won (2026-12-17, "tampa almost had that one")."""
+    TBL_WON = {"result": {"winner": "TBL", "loser": "CGY", "score": "4-3 (OT)"}}
+
+    @pytest.mark.parametrize("text", [
+        "tampa almost had that one. wow",
+        "bolts blew it",
+        "Calgary takes it in OT",
+        "flames stealing one in tampa",
+        "CGY wins it in OT",
+    ])
+    def test_wrong_results_are_caught(self, text):
+        assert posts.outcome_problem(text, self.TBL_WON)
+
+    @pytest.mark.parametrize("text", [
+        "calgary almost had that one",
+        "tampa stealing one late",
+        "Cirelli ties it with under a minute left as Tampa Bay takes it in OT against Calgary",
+        "A. Cirelli scored with 0:56 left in the 3rd, moving PuckPulse's live win probability from 7% to 58%. TBL took the game 4-3 (OT)",
+        "Calgary ties it late, Tampa takes it in OT",
+        "too bad Calgary lost",  # both kinds of word: left to the review
+    ])
+    def test_right_results_pass(self, text):
+        assert posts.outcome_problem(text, self.TBL_WON) is None
+
+    def test_st_louis_is_one_name(self):
+        assert posts.outcome_problem("St. Louis stealing another one from EDM",
+                                     {"result": {"winner": "STL", "loser": "EDM"}}) is None
+
+    def test_the_real_draft_is_caught_in_check_post(self):
+        cands = [{"id": "swing", "facts": {"team": "TBL", **self.TBL_WON}}]
+        text = ("PICK: swing\nX: tampa almost had that one. wow\n\nTBL took the game 4-3 (OT)\n"
+                "REDDIT: Tampa Bay takes it in OT against Calgary")
+        assert any("says TBL lost" in p for p in check_post(cands)(text, str(cands)))
+
+
+def review_chain(reply):
+    return ProviderChain([Provider("groq", "Groq", None, "k", "m")], client_factory=fake_factory({"groq": reply}, []))
+
+
+TBL_CANDS = [{"id": "swing", "facts": {"team": "TBL", "result": {"winner": "TBL", "loser": "CGY", "score": "4-3 (OT)"}}}]
+BOLTS_LOST = "PICK: swing\nX: bolts couldn't hang on. TBL took the game 4-3 (OT)\nREDDIT: Tampa takes it in OT"
+
+
+@pytest.mark.asyncio
+async def test_the_review_reads_who_won_and_code_compares():
+    said = ('{"results": [{"quote": "bolts couldn\'t hang on", "team": "TBL", "result": "lost"},'
+            ' {"quote": "Tampa takes it in OT", "team": "TBL", "result": "won"}]}')
+    found = await posts.review_post(review_chain(said), TBL_CANDS)(BOLTS_LOST, "")
+    assert len(found) == 1 and found[0].startswith('"bolts couldn\'t hang on" says TBL lost, but TBL won')
+
+
+@pytest.mark.asyncio
+async def test_the_review_ignores_quotes_the_post_doesnt_have_and_right_results():
+    said = ('{"results": [{"quote": "calgary stole it", "team": "CGY", "result": "won"},'
+            ' {"quote": "TBL took the game", "team": "TBL", "result": "won"}]}')
+    assert await posts.review_post(review_chain(said), TBL_CANDS)(BOLTS_LOST, "") == []
+
+
+@pytest.mark.asyncio
+async def test_a_failed_or_unreadable_review_never_loses_the_draft():
+    for reply in ("I think it's fine!", RuntimeError("down"), '{"results": "TBL won"}'):
+        assert await posts.review_post(review_chain(reply), TBL_CANDS)(BOLTS_LOST, "") == []
+
+
+@pytest.mark.asyncio
+async def test_a_review_finding_gets_one_rewrite():
+    calls = []
+    fixed = BOLTS_LOST.replace("bolts couldn't hang on", "bolts get it done")
+    turns = (BOLTS_LOST, '{"results": [{"quote": "bolts couldn\'t hang on", "team": "TBL", "result": "lost"}]}',
+             fixed, '{"results": [{"quote": "bolts get it done", "team": "TBL", "result": "won"}]}')
+    post, draft = await draft_post(chain(turns, calls), Runner(), "2026-12-17", TBL_CANDS)
+    assert post["x"] == parse(fixed)["x"] and "says TBL lost" in draft.first_problems[0]
+    assert "says TBL lost" in calls[2][1]["messages"][-1]["content"]  # the rewrite was told what the review found
