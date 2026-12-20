@@ -3,7 +3,7 @@ import { useKeepAboveKeyboard } from "../hooks/useKeepAboveKeyboard.js";
 import { INTELLIGENCE_BASE } from "../config.js";
 import ChatMarkdown from "./ChatMarkdown.jsx";
 import { suggestionsFor } from "./chatSuggestions.js";
-import { warmUpChat } from "../utils/warmUp.js";
+import { warmOnFirstInteraction, warmUpChat } from "../utils/warmUp.js";
 import { startChatTimer } from "../utils/chatTiming.js";
 import { track } from "../utils/analytics.js";
 
@@ -91,7 +91,6 @@ async function streamAnswer({ message, context, history, onStatus, onDelta, onRe
   consume(new Uint8Array());
 }
 
-const PAGE_WARM_DELAY_MS = 2000;
 const WAKING_UP_AFTER_MS = 4000;
 const WAKING_UP = "Waking up PuckPulse AI… the first answer takes a few extra seconds";
 
@@ -121,11 +120,9 @@ export default function IntelligencePanel({ context, label, topic, favoriteTeamN
 
   useEffect(() => save(messages), [messages]);
 
-  // Wake the AI service soon after the page loads, after the page's own data.
-  useEffect(() => {
-    const timer = setTimeout(() => warmUpChat(), PAGE_WARM_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  // Wake the AI service once a person shows up (first tap, scroll, key or mouse
+  // move), not on page load: crawlers loading page after page kept waking it.
+  useEffect(() => warmOnFirstInteraction(), []);
 
   useEffect(() => {
     if (!open) return undefined;
