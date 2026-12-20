@@ -213,7 +213,14 @@ describe("Scoreboard with a favorite team", () => {
 });
 
 describe("Scoreboard taps (PP-011)", () => {
-  afterEach(() => vi.restoreAllMocks());
+  // These are phone taps. In the desktop split view a click selects the game in place.
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   function Where() {
     const loc = useLocation();

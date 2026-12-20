@@ -195,15 +195,17 @@ describe("IntelligencePanel", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("wakes the AI service soon after the page loads", async () => {
+  it("wakes the AI service when a person first interacts, not on page load", async () => {
     vi.useFakeTimers();
     try {
       resetWarmUp();
       const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true });
       render(<IntelligencePanel context={{ page: "standings" }} label="Scores" />);
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
       expect(fetchMock).not.toHaveBeenCalled();
 
-      await act(() => vi.advanceTimersByTimeAsync(2000));
+      fireEvent.scroll(window);
 
       expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/nhl-intelligence.*\/health$/), expect.anything());
     } finally {
