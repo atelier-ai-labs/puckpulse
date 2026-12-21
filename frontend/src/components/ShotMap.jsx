@@ -196,12 +196,22 @@ function ShotDetail({ shot, game, index, count, step }) {
 }
 
 // Both callers key by game ID so a new matchup never inherits a previous map.
-export default function ShotMap({ game, live, compact = false }) {
+// `focus` ({key, view, excludeEmpty, shot}) opens a requested view, as the
+// PP-020 postgame evidence links do; a new `key` applies it again.
+export default function ShotMap({ game, live, compact = false, focus = null }) {
   const data = useShotFeed(game.id, live);
   const [period, setPeriod] = useState(0);
-  const [danger, setDanger] = useState(false);
-  const [excludeEmpty, setExcludeEmpty] = useState(false);
-  const [selectedId, setSelectedId] = useState(null);
+  const [danger, setDanger] = useState(focus?.view === "danger");
+  const [excludeEmpty, setExcludeEmpty] = useState(Boolean(focus?.excludeEmpty));
+  const [selectedId, setSelectedId] = useState(focus?.shot ?? null);
+  const [focusKey, setFocusKey] = useState(focus?.key ?? null);
+  if (focus && focus.key !== focusKey) {
+    setFocusKey(focus.key);
+    setPeriod(0);
+    setDanger(focus.view === "danger");
+    setExcludeEmpty(Boolean(focus.excludeEmpty));
+    setSelectedId(focus.shot ?? null);
+  }
   const shots = useMemo(() => (data?.shots || []).filter((shot) =>
     (!period || shot.period === period) &&
     (danger ? !excludeEmpty || shot.strength !== "EN" : shot.event !== "missed-shot")
@@ -211,7 +221,7 @@ export default function ShotMap({ game, live, compact = false }) {
     live, currentPeriod: game.periodDescriptor?.number,
   }) : null, [data, period, danger, excludeEmpty, game.awayTeam.abbrev, game.homeTeam.abbrev, live, game.periodDescriptor?.number]);
   if (!data?.available || !data.shots?.length) {
-    return <div className="gc-message" role="status">
+    return <div className="gc-message" role="status" id={compact ? undefined : "shot-map"}>
       {!data ? "Loading shot locations…" : data.error ? "Shot map unavailable right now." : "No shot locations available yet."}
     </div>;
   }
@@ -234,7 +244,7 @@ export default function ShotMap({ game, live, compact = false }) {
     </span>;
   }
   return (
-    <div className={compact ? "gc-inline" : "gc-layout"}>
+    <div className={compact ? "gc-inline" : "gc-layout"} id={compact ? undefined : "shot-map"}>
       {!compact && <ScoringRail game={game} shots={data.shots} selected={selected} onSelect={selectGoal} />}
       <section className="gc-mapbox" aria-label="Shot locations">
         <div className="gc-toolbar">

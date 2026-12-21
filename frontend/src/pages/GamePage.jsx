@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
@@ -13,6 +13,7 @@ import GamePick from "../components/GamePick.jsx";
 import { nhlVideoUrl } from "../utils/highlights.js";
 import ShotMap from "../components/ShotMap.jsx";
 import GameHero from "../components/GameHero.jsx";
+import PostgameTakeaway from "../components/PostgameTakeaway.jsx";
 
 // Live games refetch on this interval so the score, clock, and stats stay current.
 const LIVE_REFRESH_MS = 30000;
@@ -353,6 +354,14 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
   // Arriving from a Swing of the Night link (?swing={date}): show that moment up top and ring it on the chart.
   const [searchParams] = useSearchParams();
   const swingDay = searchParams.get("swing");
+  // A postgame evidence link (PP-020) asks for a map view: ?view=shots|danger, &en=off, &shot={eventId}.
+  const view = searchParams.get("view");
+  const shotParam = searchParams.get("shot");
+  const excludeEmpty = searchParams.get("en") === "off";
+  const mapFocus = useMemo(() => (view === "shots" || view === "danger" ? {
+    key: location.key, view, excludeEmpty,
+    shot: /^\d+$/.test(shotParam || "") ? Number(shotParam) : shotParam || null,
+  } : null), [location.key, view, excludeEmpty, shotParam]);
   const { data: swingData } = useFetchWithStatus(
     /^\d{4}-\d{2}-\d{2}$/.test(swingDay || "") ? `${API_BASE}/swing-of-the-night?date=${swingDay}` : null,
   );
@@ -424,7 +433,8 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
         <div className="gc">
           <GameHero game={game} awayRecord={teamRecord(away, standingsByTeam[away?.abbrev])}
             homeRecord={teamRecord(home, standingsByTeam[home?.abbrev])} />
-          <ShotMap key={game.id || gameId} game={game} live={isLive} />
+          {FINAL_STATES.has(game.gameState) && <PostgameTakeaway game={game} />}
+          <ShotMap key={game.id || gameId} game={game} live={isLive} focus={mapFocus} />
         </div>
       ) : (
         <div className="game-hero">
@@ -477,7 +487,7 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
       )}
 
       {started && (
-        <section className="boxscore-card">
+        <section className="boxscore-card" id="scoring">
           <h2>Scoring</h2>
           <ScoringSummary scoring={scoring} away={away} home={home} />
         </section>
@@ -498,7 +508,7 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
       )}
 
       {started && hasPlayerStats && (
-        <section className="boxscore-card">
+        <section className="boxscore-card" id="player-stats">
           <h2>Player stats</h2>
           <PlayerStats playerStats={playerStats} away={away} home={home} />
           <StatGlossary terms={["G", "A", "P", "+/-", "SOG", "HIT", "BLK", "PIM", "TOI", "SA", "SV", "GA", "SV%"]} />

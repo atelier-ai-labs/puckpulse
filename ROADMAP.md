@@ -178,7 +178,7 @@ to choose the next small improvement. The phases below can change as we learn.
 
 #### PP-020 — Evidence-backed postgame takeaway
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** M · **Area:** fan
 - **Goal:** Explain what decided a finished game and whether the score reflected the chances.
