@@ -217,7 +217,7 @@ export default function NHLDashboard() {
       <TopNav search={search} onSearchChange={setSearch} theme={theme} onToggleTheme={toggleTheme} />
       <IntelligencePanel context={intelligenceContext} label={intelligenceLabel} topic={chatTopic} favoriteTeamName={favoriteTeamName} />
 
-      <div className="app-body">
+      <div className={location.pathname === "/" ? "app-body" : "app-body app-body-rail"}>
       <div className="app-content">
         <Routes>
           <Route path="/" element={<ScoresPage standings={standings} playoffOddsByTeam={playoffOddsByTeam} />} />

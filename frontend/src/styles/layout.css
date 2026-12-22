@@ -27,8 +27,8 @@
    every tab except Scores (whose own list is the board). It is bounded to the
    viewport and scrolls inside itself, so a long slate stays reachable. */
 @media (min-width: 1280px) {
-  .app-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; max-width: 1460px; padding: 0 var(--gutter); }
-  .app-body .app-content { max-width: 1120px; }
+  .app-body-rail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; max-width: 1460px; padding: 0 var(--gutter); }
+  .app-body-rail .app-content { max-width: 1120px; }
   .shell-rail {
     position: sticky;
     top: 76px;

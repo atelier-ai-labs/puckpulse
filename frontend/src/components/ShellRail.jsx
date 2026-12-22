@@ -77,8 +77,9 @@ export default function ShellRail() {
   })();
   const selectedId = gameId(location.pathname);
   // Back from a game opened here returns to where the fan started, not to the previous game.
-  const from = gameId(location.pathname) && typeof location.state?.from === "string"
-    ? location.state.from
+  // A direct game link has no origin, so Back goes to Scores for that day.
+  const from = selectedId
+    ? (typeof location.state?.from === "string" ? location.state.from : date ? `/?date=${date}` : "/")
     : `${location.pathname}${location.search}`;
 
   return (

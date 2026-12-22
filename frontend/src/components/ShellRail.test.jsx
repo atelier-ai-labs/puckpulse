@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ShellRail from "./ShellRail.jsx";
@@ -45,6 +46,19 @@ describe("ShellRail (PP-026)", () => {
     renderAt("/standings");
     await screen.findByRole("complementary", { name: "Scoreboard" });
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    for (const name of ["Players", "Explore", "My Team", "Standings"]) {
+      await userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("link", { name: new RegExp(name) }));
+    }
+    await screen.findByRole("complementary", { name: "Scoreboard" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends Back to Scores for a direct game link, not to the first game", async () => {
+    renderAt("/games/2");
+    const rail = await screen.findByRole("complementary", { name: "Scoreboard" });
+    await waitFor(() => expect(within(rail).getAllByRole("link", { name: /at/ })).toHaveLength(2));
+    await userEvent.click(within(rail).getByRole("link", { name: /BOS at NYR/ }));
+    expect(within(rail).getByRole("link", { name: /All games on Scores/ })).toHaveAttribute("href", "/");
   });
 
   it("keeps a retry when the schedule is unavailable", async () => {

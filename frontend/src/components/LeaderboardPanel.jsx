@@ -1,5 +1,5 @@
 import { teamLogo } from "../utils/teamLogo.js";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import StatAbbr from "./StatAbbr.jsx";
 import StatGlossary from "./StatGlossary.jsx";
 import AllPlayerSearch from "./AllPlayerSearch.jsx";
@@ -54,12 +54,17 @@ function getVisiblePages(current, total) {
   return pages;
 }
 
-function LeaderboardPanel({ players, onSelectPlayer }) {
-  const [group, setGroup] = useState("skaters"); // skaters | goalies
-  const [sortKey, setSortKey] = useState("points");
-  const [sortDir, setSortDir] = useState("desc");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange }) {
+  const [group, setGroup] = useState(initialView?.group ?? "skaters"); // skaters | goalies
+  const [sortKey, setSortKey] = useState(initialView?.sortKey ?? "points");
+  const [sortDir, setSortDir] = useState(initialView?.sortDir ?? "desc");
+  const [search, setSearch] = useState(initialView?.search ?? "");
+  const [page, setPage] = useState(initialView?.page ?? 1);
+
+  // Report the view so the page can restore it when Back returns here.
+  useEffect(() => {
+    onViewChange?.({ group, sortKey, sortDir, search, page });
+  }, [group, sortKey, sortDir, search, page, onViewChange]);
 
   const columns = group === "goalies" ? GOALIE_COLUMNS : SKATER_COLUMNS;
 
