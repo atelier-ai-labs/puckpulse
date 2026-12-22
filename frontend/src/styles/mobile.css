@@ -37,7 +37,9 @@
     text-decoration: none;
   }
   .tabbar-item svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar-item { position: relative; }
   .tabbar-item-active { color: var(--accent); }
+  .tabbar-item-active::before { content: ""; position: absolute; top: 0; left: 25%; right: 25%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
   .race-col-pace { display: none; }
   .race-odds-bar { width: 36px; }
   .odds-why-list > div { grid-template-columns: 1fr auto; gap: 2px 10px; }

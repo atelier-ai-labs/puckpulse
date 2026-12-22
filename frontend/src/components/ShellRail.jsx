@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useSchedule } from "../hooks/useSchedule.js";
 import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 import { isValidISODate, relativeDayLabel, todayISO } from "../utils/dates.js";
+import { getSelectedDate } from "../utils/selectedDate.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { phase, sortGames, stateKey, statusLabel } from "./gameStatus.js";
 import { StateLabel } from "./ui/system.jsx";
@@ -24,7 +25,7 @@ function railDate(location) {
   if (location.pathname === "/") return fromSearch(location.search);
   const from = location.state?.from;
   if (typeof from === "string" && from.startsWith("/?")) return fromSearch(from.slice(1));
-  return null;
+  return getSelectedDate();
 }
 
 const gameId = (pathname) => pathname.match(/^\/games\/(\d+)/)?.[1];
@@ -49,14 +50,18 @@ function RailGame({ game, selected, from, replace }) {
         aria-current={selected ? "true" : undefined}
         aria-label={`${away?.abbrev} at ${home?.abbrev}, ${statusLabel(game)}${showScore ? `, ${away?.score ?? 0} to ${home?.score ?? 0}` : ""}`}
       >
-        <span className="rail-game-status"><StateLabel state={stateKey(game)}>{statusLabel(game)}</StateLabel></span>
-        {[away, home].map((team, i) => (
-          <span key={i} className="rail-game-team">
-            {team?.logo ? <img src={teamLogo(team.logo)} alt="" width="22" height="22" /> : <span className="rail-game-logo" />}
-            <span className="rail-game-abbrev">{team?.abbrev || "—"}</span>
-            {showScore && <strong className="pp-num">{team?.score ?? 0}</strong>}
-          </span>
-        ))}
+        <span className="rail-game-team">
+          {away?.logo ? <img src={teamLogo(away.logo)} alt="" width="32" height="32" /> : <span className="rail-game-logo" />}
+          <span className="rail-game-abbrev">{away?.abbrev || "—"}</span>
+        </span>
+        <span className="rail-game-mid">
+          <StateLabel state={stateKey(game)}>{statusLabel(game)}</StateLabel>
+          {showScore && <strong className="pp-num">{away?.score ?? 0} – {home?.score ?? 0}</strong>}
+        </span>
+        <span className="rail-game-team rail-game-team-home">
+          <span className="rail-game-abbrev">{home?.abbrev || "—"}</span>
+          {home?.logo ? <img src={teamLogo(home.logo)} alt="" width="32" height="32" /> : <span className="rail-game-logo" />}
+        </span>
       </Link>
     </li>
   );

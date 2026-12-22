@@ -56,6 +56,10 @@ const ICONS = {
   ),
 };
 
+export function SectionIcon({ name }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
+}
+
 // Bottom navigation on phones, within thumb reach like a native app.
 // Hidden on wider screens, where TopNav shows the same sections.
 function TabBar() {
@@ -72,7 +76,7 @@ function TabBar() {
           aria-current={section.key === active ? "page" : undefined}
           onClick={() => rememberTab(section.key)}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[section.key]}</svg>
+          <SectionIcon name={section.key} />
           <span>{section.label}</span>
         </Link>
       ))}

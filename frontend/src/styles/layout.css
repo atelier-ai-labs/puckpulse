@@ -27,7 +27,7 @@
    every tab except Scores (whose own list is the board). It is bounded to the
    viewport and scrolls inside itself, so a long slate stays reachable. */
 @media (min-width: 1280px) {
-  .app-body-rail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; max-width: 1460px; padding: 0 var(--gutter); }
+  .app-body-rail { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; max-width: 1460px; padding: 0 var(--gutter); }
   .app-body-rail .app-content { max-width: 1120px; }
   .shell-rail {
     position: sticky;
@@ -44,13 +44,14 @@
     background: var(--pp-surface);
   }
   .rail-games { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .rail-game { display: grid; gap: 4px; min-height: var(--pp-tap); padding: 8px 10px; border: 1px solid var(--pp-rule); border-radius: 10px; color: var(--pp-ink); text-decoration: none; }
+  .rail-game { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; height: 52px; padding: 0 10px; border: 1px solid var(--pp-rule); border-radius: 10px; color: var(--pp-ink); text-decoration: none; }
+  .rail-game-mid { display: grid; justify-items: center; gap: 2px; text-align: center; font-size: var(--pp-text-sm); }
+  .rail-game-team-home { justify-content: flex-end; }
   .rail-game:hover { background: var(--card-raised); }
   .rail-game:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
   .rail-game-selected { background: var(--accent-soft); box-shadow: inset 3px 0 var(--pp-ice); }
   .rail-game-team { display: flex; align-items: center; gap: 8px; font-size: var(--pp-text-md); }
-  .rail-game-team strong { margin-left: auto; }
-  .rail-game-logo { width: 22px; height: 22px; }
+  .rail-game-team img, .rail-game-logo { width: 32px; height: 32px; flex: none; }
   .rail-game-abbrev { font-family: var(--pp-font-display); font-size: 18px; font-weight: 700; }
   .rail-note { margin: 0; color: var(--pp-dim); font-size: var(--pp-text-sm); }
   .rail-all { font-size: var(--pp-text-sm); }

@@ -7,6 +7,7 @@ import PickemCard from "../components/PickemCard.jsx";
 import SwingOfTheNight from "../components/SwingOfTheNight.jsx";
 import TopHeadlines from "../components/TopHeadlines.jsx";
 import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
+import { setSelectedDate } from "../utils/selectedDate.js";
 import { isValidISODate, longDateLabel, relativeDayLabel, shiftDate, todayISO } from "../utils/dates.js";
 
 const UNDO_MS = 8000;
@@ -28,6 +29,7 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
   const param = searchParams.get("date");
   const date = isValidISODate(param) ? param : today;
   const isToday = date === today;
+  useEffect(() => { setSelectedDate(isToday ? null : date); }, [date, isToday]);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
 

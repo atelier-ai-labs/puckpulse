@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { SECTIONS, sectionFor } from "./navSections.js";
+import { SectionIcon } from "./TabBar.jsx";
 import { rememberTab } from "../hooks/useLaunchRoute.js";
 
 function ThemeToggle({ theme, toggle }) {
@@ -42,7 +43,8 @@ function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => 
               aria-current={section.key === active ? "page" : undefined}
               onClick={() => rememberTab(section.key)}
             >
-              {section.label}
+              <SectionIcon name={section.key} />
+              <span>{section.label}</span>
             </Link>
           ))}
         </nav>
