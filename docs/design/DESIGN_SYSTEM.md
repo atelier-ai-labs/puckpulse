@@ -1,8 +1,8 @@
 # PuckPulse design system
 
-This is a compact handoff system for the fan-facing Scores, Tonight and Game Center work. Existing app primitives remain the implementation authority until a workstream adopts a token or component through a reviewed PR.
+This is a compact handoff system for all five fan-facing destinations. Existing app primitives remain the implementation authority until a workstream adopts a token or component through a reviewed PR.
 
-PP-018 implements the shared tokens, card, state label, disclosure and responsive grid in `frontend/src/styles/system.css` and `frontend/src/components/ui/system.jsx`, with the `--pp-*` colors aliased to the current theme roles. See [`../PP-018-navigation-and-visual-system.md`](../PP-018-navigation-and-visual-system.md) for the approved navigation and how to adopt the parts.
+PP-018 implements the shared tokens, card, state label, disclosure and responsive grid in `frontend/src/styles/system.css` and `frontend/src/components/ui/system.jsx`, with the `--pp-*` colors aliased to the current theme roles. See [`../PP-018-navigation-and-visual-system.md`](../PP-018-navigation-and-visual-system.md) for the original implementation and how to adopt the parts. [Navigation](NAVIGATION.md) defines the new shell.
 
 ## Visual character
 
@@ -35,7 +35,7 @@ Use theme-aware pairs instead of hardcoded light-only or dark-only surfaces. Kee
 
 ## Components
 
-- **Top navigation** — Scores is the primary game-day entry. Keep secondary destinations quiet and group specialized tools behind the journey that needs them.
+- **Top navigation** — My Team, Scores, Standings, Players and Explore in that order. Use top navigation and a persistent desktop scoreboard, then a bottom bar on phones. Follow [Navigation](NAVIGATION.md) for entry behavior.
 - **Game card** — matchup, state, start time or clock, network and one clear action. Upcoming cards may show probability and records when data exists.
 - **Game hero** — away and home identity, state, score or `VS`, venue and relevant record. Team crests are supporting identity, never the only label.
 - **Insight block** — one short answer, one expandable evidence path, source/time status and an unavailable state.

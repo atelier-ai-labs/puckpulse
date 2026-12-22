@@ -1,6 +1,6 @@
 # PuckPulse roadmap
 
-**Last reviewed:** 2026-12-13. This file follows the Atelier AI Labs roadmap standard (v1.0). Atelier HQ reads
+**Last reviewed:** 2026-12-21. This file follows the Atelier AI Labs roadmap standard (v1.0). Atelier HQ reads
 it to suggest what to work on, so every item uses the same fields.
 
 ## Vision
@@ -26,7 +26,7 @@ Architecture and setup are in [README.md](README.md).
 ## Current state
 
 - Live at puckpulse.io. The repo moved to `atelier-ai-labs/puckpulse` on 2026-11-17.
-- Working today: scores, standings (sortable by any column on desktop), goal alerts, pick'em, the Bets tab
+- Working today: scores, standings (sortable by any column on desktop), goal alerts, pick'em, Bets under Explore
   with fair odds (30% model / 70% market), My bets graded with closing-line value, Value of the night, Swing
   of the night, pregame briefs, the data-check investigator, post drafts, and the AI assistant with streaming
   answers, Langfuse tracing and an LLM judge in its evals.
@@ -37,8 +37,7 @@ Architecture and setup are in [README.md](README.md).
 
 ## Roadmap
 
-**What would bring someone back on the next game day?** Start with PP-017 and PP-025. Use the findings
-to choose the next small improvement. The phases below can change as we learn.
+**What would bring someone back on the next game day?** Start the [2.0 handoff](docs/design/README.md) with PP-026. Keep PP-025 as the independent retention baseline. Preserve work in flight and review each implementation before moving on.
 
 - Raye looks for recurring fan frustrations in public sources. Verre checks those reports against the
   current product, usage data and direct feedback. Record where evidence is thin or contradictory.
@@ -209,13 +208,24 @@ to choose the next small improvement. The phases below can change as we learn.
 - Show the next puck drop, a concise recent-game insight or recap, and a clear path to follow a team or explore an existing analytics view.
 - Keep the state calm and compact. Do not fabricate news or turn an off day into a dashboard of unrelated features.
 - Before implementation, read `docs/design/README.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/design/PRODUCT_VISION.md` and `docs/PP-017-product-audit.md`.
+- Distinguish a league-wide off day from an idle favorite and link back into Scores.
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
 
 **Done when:**
 - A no-games fixture has useful desktop and mobile states, while later starts, the offseason and schedule errors remain distinct.
 - The next-game link, team follow action and recent-game link work with keyboard and touch.
 - Existing empty-scoreboard tests pass.
+- A busy league night with an idle favorite still shows the league slate.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
 
-**Depends on:** PP-018, PP-020
+**Depends on:** PP-020, PP-027
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/SCORES_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-022 — Favorite-team home experience
 
@@ -228,12 +238,23 @@ to choose the next small improvement. The phases below can change as we learn.
 - Use the existing favorite-team and alert foundations. Show upcoming game, latest result, one relevant insight and a way back to all games.
 - Make following optional, reversible and usable without an account using the existing local preferences.
 - Before implementation, read `docs/design/README.md`, `docs/design/PRODUCT_VISION.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md`. Use the accepted whole-team lineup default when a lineup is shown: four lines, three pairs and goalies, with team switch and Compare; do not reintroduce individual-unit selectors as the default.
+- On neutral launch use My Team with a favorite and Scores otherwise. Link the team identity to the roster and each fixture to its own game.
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
 
 **Done when:**
 - First visit, one favorite, multiple favorites, unfollow and unavailable-schedule fixtures all render safely.
 - The favorite-team view shares the visual system and passes mobile, accessibility and frontend checks.
+- Explicit deep links bypass the default. Switching favorites leaves alert consent unchanged.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
 
-**Depends on:** PP-018
+**Depends on:** PP-026
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/MY_TEAM_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-023 — Analytics exploration for curious fans
 
@@ -243,16 +264,27 @@ to choose the next small improvement. The phases below can change as we learn.
 - **Goal:** Create one focused exploration that lets a fan move from a plain-language insight to the underlying team or player evidence.
 
 **Requirements:**
-- Choose one exploration from PP-017's audit, such as a player comparison or team chance-quality trend.
+- Focus the exploration on player impact relative to league and team peers.
 - Show a clear default explanation, then expose definitions, filters and exact values without requiring betting knowledge.
 - Reuse existing data and document limitations.
 - Before implementation, read `docs/design/README.md`, `docs/design/PRODUCT_VISION.md`, `docs/design/DESIGN_SYSTEM.md` and `docs/PP-017-product-audit.md`.
+- Document sources and qualification rules for five-on-five xG share, individual xG per 60, league positional percentile and team rank.
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
 
 **Done when:**
 - A casual path and an advanced path reach the same evidence without duplicated calculations.
 - Empty, loading and unavailable states are tested, and one short usability review records the next improvement.
+- Known totals reconcile before rounding. Zero minutes, ties, insufficient samples and mismatched seasons have explicit tests.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
 
-**Depends on:** PP-018
+**Depends on:** PP-030
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/PLAYER_DNA_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-024 — Share a game insight and learn from fans
 
@@ -275,6 +307,240 @@ to choose the next small improvement. The phases below can change as we learn.
 **Out of scope:** Automatic social posting, paid promotion, accounts solely for feedback, or a new community product.
 
 **Depends on:** PP-020, PP-025
+
+### PuckPulse 2.0 — Responsive product rollout
+
+#### PP-026 — Shared navigation and persistent desktop scoreboard
+
+- **Status:** planned
+- **Priority:** P1
+- **Goal:** Follow any game without losing the current destination.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Reuse the shared tokens and one schedule subscription. Preserve every public route while adding five destinations, favorite-aware entry and a sticky desktop scoreboard.
+
+**Done when:**
+- All five tabs support game selection and Back with the date and filters intact. Direct links still open the intended game.
+- A long slate remains reachable while scrolling, and changing tabs does not multiply schedule requests. Mobile content clears the bottom bar.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** Screen rewrites and new polling services.
+
+**Depends on:** PP-018
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-027 — League Scores and daily game selection
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Find any game by date and follow it through the final.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Connect date, Live filtering and game rows to the shared board. Preserve selection through incomplete previews and clock changes.
+
+**Done when:**
+- Mixed, all-final and delayed fixtures retain the right game ID. The last live game ending leaves a usable list.
+- Desktop has a single persistent scoreboard and one swing story. Phone users reach the schedule before secondary content.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** New prediction models or pick grading.
+
+**Depends on:** PP-026
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/SCORES_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-028 — Unify Game Center entry and responsive states
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Open one consistent game from any board or team page.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Reuse PP-016, PP-019 and PP-020. Keep the preview, lineups, win probability, shot and danger maps tied to one scheduled game through state changes.
+
+**Done when:**
+- A preview survives a missing betting feed. Switching teams shows all available lines, pairs and goalies together.
+- Live, intermission and final replays retain map toggles, accessible evidence and a working return path.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** Rebuilding the xG model or changing betting tools.
+
+**Depends on:** PP-020, PP-022, PP-027
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/GAMECENTER_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-029 — Standings to team roster
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Follow the playoff race into any team and roster.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Preserve sorting, scope and playoff links. Open the team route directly from a row and link players by ID.
+
+**Done when:**
+- Division, wild card, conference and league fixtures handle ties and unavailable odds.
+- A keyboard and touch round trip from a sorted table through a roster and player restores the selected scope.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** New playoff simulations.
+
+**Depends on:** PP-026
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/STANDINGS_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-030 — Player search, profiles and comparison
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Find a player and compare their season with a peer.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Reuse leaderboard, player and comparison routes. Connect roster links, search, recent form, game log and career.
+
+**Done when:**
+- Skater and goalie fixtures use distinct metrics. Missing logs, short samples and traded players retain the correct season.
+- Fans can choose two compatible players and return to the original search or roster.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** New metrics and Player DNA calculations.
+
+**Depends on:** PP-029
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/PLAYERS_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-031 — Player DNA context and share card
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Explain the gap between individual production and team results.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Use validated player metrics from PP-023. Show available linemate splits, shot locations, impact and career with a dated 4:5 share card.
+
+**Done when:**
+- A matched split names the teammate, exposure and exclusions. Missing shifts hide unsupported comparisons.
+- A user can export a legible 1080 × 1350 card with season, sample and peer context, no URL and no automatic posting.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** A proprietary player grade, new models or social posting.
+
+**Depends on:** PP-023
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/PLAYER_DNA_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-032 — Explore discovery and research links
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Reach comparisons, news, forecasts and existing research in one place.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Group current destinations according to the Explore spec. Include a supported feature comparison and direct Pick’em access.
+
+**Done when:**
+- All visible rows reach working routes and restore scroll on return. A missing featured player leaves the tools accessible.
+- Bets, My Bets and Report Card remain together with the responsible gambling notice. Existing shared links still resolve.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** Deleting routes, new gambling features and automated promotion.
+
+**Depends on:** PP-026, PP-030, PP-031
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/EXPLORE_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-033 — Beat the Pulse daily picks
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Play against the model on the same games without wagering.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Build on existing Pick’em identity, recovery and grading. Connect My Team, Scores and Explore with a common saved result, model reveal and voluntary result card.
+
+**Done when:**
+- A saved pick appears across all three entries. Closed, failed and missing-model cases never create fictitious results.
+- Paired records, accuracy, streak and share text reconcile with settled fixtures including ties and corrections. Existing history survives.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** Leagues, prizes, paid features, new sign-in or automatic sharing.
+
+**Depends on:** PP-022, PP-027, PP-032
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/BEAT_THE_PULSE_SPEC.md
+- docs/design/prototypes/puckpulse-2.0.html
+
+#### PP-034 — Responsive release rehearsal
+
+- **Status:** planned
+- **Priority:** P2
+- **Goal:** Document whether PuckPulse 2.0 is ready for owner review.
+
+**Requirements:**
+- Read docs/design/README.md and the referenced screen spec. Open docs/design/prototypes/puckpulse-2.0.html locally and use production data contracts only.
+- Run the design walkthrough with actual routes and controlled data. Compare navigation, keyboard access, refresh traffic and load performance against dev. Record blockers and rollback steps.
+
+**Done when:**
+- All five destinations and game states have reproducible evidence at 320, 390, 768 and 1440 CSS pixels. Regression results and baseline differences are recorded.
+- A release checklist links unresolved defects, states the no-live-games rule and leaves release to the owner.
+- Record 390px mobile and 1440px desktop screenshots, keyboard and touch checks, and relevant test results in the PR for independent review.
+
+**Out of scope:** Deployment, production changes and feature expansion.
+
+**Depends on:** PP-021, PP-028, PP-031, PP-032, PP-033
+
+**References:**
+- docs/design/README.md
+- docs/design/NAVIGATION.md
+- docs/design/DESIGN_SYSTEM.md
+- docs/design/prototypes/puckpulse-2.0.html
 
 ### Maintenance and seasonal work
 
