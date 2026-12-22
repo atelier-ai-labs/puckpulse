@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useNavigationType } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import LeaderboardPanel from "../components/LeaderboardPanel.jsx";
@@ -12,7 +12,11 @@ const rememberView = (view) => { savedView = view; };
 function LeaderboardPage() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
-  const [initialView] = useState(() => (navigationType === "POP" ? savedView : null));
+  const location = useLocation();
+  // The in-app "← Players" link on a game page passes state.gameId (a PUSH).
+  const [initialView] = useState(() =>
+    navigationType === "POP" || location.state?.gameId ? savedView : null
+  );
 
   const { data: leaders, status: leadersStatus } = useFetchWithStatus(
     // Slim view: only the fields LeaderboardPanel renders (~0.5 MB vs 1.18 MB).
