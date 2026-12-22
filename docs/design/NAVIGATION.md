@@ -19,6 +19,16 @@ This is the target after PP-018. Preserve the routes recorded in [the audit](../
 - Opening a matchup preserves the originating tab, filters, date and scroll position for Back. Updating the game state must retain the selected ID. When data fails, keep the last verified state with a timestamp or show unavailable and retry.
 - Keep News, Playoffs and all existing Explore tools routable during the transition. Keep Tonight as a compatible preview path. Keep the owner post kit unlisted. No new top-level betting or Tonight tab.
 
+## Visual review for PP-026
+
+Compare [desktop](reference/desktop.png) and [phone](reference/phone.png) from the approved interactive reference at commit `114b12a`. These are input examples. Use freshly rendered PR captures for review.
+
+- At 1440 × 900 center the five icon and label pairs in the header. Mark the active destination with ice-blue emphasis and an underline. Reserve roughly one third of the shell for the right scoreboard. Keep the favorite control accessible.
+- Use one compact list with quiet dividers. Each matchup occupies one horizontal row around 52 CSS pixels high. Show the away team and score on the left, clock or status in the center, then home score and team on the right. Use roughly 32px-wide mark slots. Avoid a separate tall card for each matchup. On Scores keep a single sticky game list. Its page content belongs to PP-027.
+- At 390 × 844 keep all five icon and label pairs visible in the bottom bar. Use at least 44px touch targets. Show active state with color and a marker. Check that the last actionable row clears the bar.
+- Keep a chosen score date through a tab change. Check request counts by alternating Explore and Scores at least twice within a minute. Include the Pick'em card in this check.
+- Record the reference and implementation together for all five tabs, keyed to the reviewed commit. A linked hosted comparison artifact on the PR counts as screenshot evidence. Inspect text hierarchy, contrast, alignment, logo legibility, focus and active markers even when the measured geometry passes. Identify the tab, viewport and actual difference for each requested correction.
+
 ## Evidence
 
 Test an anonymous launch, favorite launch, explicit shared URL, long slate, empty date, delayed feed and Back from a selected game. Record the route and focus destination for each. Check all five tabs at 390 and 1440 CSS pixels.
