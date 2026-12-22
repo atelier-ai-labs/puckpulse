@@ -13,6 +13,9 @@ import { cachedResponse } from "./utils/responseCache.js";
 import TopNav from "./components/TopNav.jsx";
 import TabBar from "./components/TabBar.jsx";
 import UpdateBanner from "./components/UpdateBanner.jsx";
+import ShellRail from "./components/ShellRail.jsx";
+import MyTeamPage from "./pages/MyTeamPage.jsx";
+import { useLaunchRoute } from "./hooks/useLaunchRoute.js";
 import ScoresPage from "./pages/ScoresPage.jsx";
 import StandingsPage from "./pages/StandingsPage.jsx";
 import PlayoffsPage from "./pages/PlayoffsPage.jsx";
@@ -84,6 +87,7 @@ export default function NHLDashboard() {
   const location = useLocation();
   usePageTitle();
   useScrollToTop();
+  useLaunchRoute(); // PP-026: My Team for a fan with a favorite, Scores otherwise (explicit URLs win)
   useTonightReturn(); // PP-011's audience test: counts a return on a later game day
   // Held here, not in the header, so a switch re-renders the whole page
   // (team logos pick their version by theme as they render).
@@ -213,9 +217,11 @@ export default function NHLDashboard() {
       <TopNav search={search} onSearchChange={setSearch} theme={theme} onToggleTheme={toggleTheme} />
       <IntelligencePanel context={intelligenceContext} label={intelligenceLabel} topic={chatTopic} favoriteTeamName={favoriteTeamName} />
 
+      <div className="app-body">
       <div className="app-content">
         <Routes>
           <Route path="/" element={<ScoresPage standings={standings} playoffOddsByTeam={playoffOddsByTeam} />} />
+          <Route path="/my-team" element={<MyTeamPage standings={standings} playoffOddsByTeam={playoffOddsByTeam} />} />
           <Route
             path="/standings"
             element={standingsGate || (
@@ -272,6 +278,8 @@ export default function NHLDashboard() {
           <Route path="/leaderboard" element={<Navigate to="/players" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      </div>
+      <ShellRail />
       </div>
 
       <SiteFooter />

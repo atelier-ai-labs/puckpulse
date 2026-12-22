@@ -1,7 +1,15 @@
 import { Link, useLocation } from "react-router-dom";
 import { SECTIONS, sectionFor } from "./navSections.js";
+import { rememberTab } from "../hooks/useLaunchRoute.js";
 
 const ICONS = {
+  // Shield
+  myteam: (
+    <>
+      <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.500-7-10V6l7-3z" />
+      <path d="M12 8v6M9 11h6" />
+    </>
+  ),
   // Puck
   scores: (
     <>
@@ -62,6 +70,7 @@ function TabBar() {
           to={section.to}
           className={section.key === active ? "tabbar-item tabbar-item-active" : "tabbar-item"}
           aria-current={section.key === active ? "page" : undefined}
+          onClick={() => rememberTab(section.key)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[section.key]}</svg>
           <span>{section.label}</span>

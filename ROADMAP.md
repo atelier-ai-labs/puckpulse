@@ -312,7 +312,7 @@ Architecture and setup are in [README.md](README.md).
 
 #### PP-026 — Shared navigation and persistent desktop scoreboard
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P1
 - **Goal:** Follow any game without losing the current destination.
 

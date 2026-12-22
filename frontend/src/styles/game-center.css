@@ -245,7 +245,8 @@
 /* Desktop scoreboard */
 .gc-nickname { display: none; }
 .gc-split { display: grid; grid-template-columns: minmax(268px, 32%) minmax(0, 1fr); gap: 20px; align-items: start; }
-.gc-split .scoreboard-games { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+/* PP-026: the Scores list stays in view while the selected game scrolls, and a long slate scrolls inside it. */
+.gc-split .scoreboard-games { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden auto; position: sticky; top: 76px; max-height: calc(100vh - 96px); }
 .gc-split .scoreboard-game {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 102px;
