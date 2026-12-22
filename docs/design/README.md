@@ -10,6 +10,8 @@ The current [navigation contract](NAVIGATION.md) and screen specs supersede the 
 
 ## Walkthrough
 
+For PP-026 open the approved [desktop](reference/desktop.png) and [phone](reference/phone.png) captures before editing. Both show Explore so you can isolate the shared navigation and rail. The [shell acceptance criteria](NAVIGATION.md#visual-review-for-pp-026) apply across tabs. Later orders own the content of each screen. If the agent has no browser, read the images directly and record what still needs hosted verification.
+
 1. Start on My Team. Open Full Game Center and switch Shots to Danger. Use Back, then try tomorrow for a team off day.
 2. In Scores, open Colorado at Dallas and switch teams in projected lines. Open a final. Try Beat the Pulse and reveal a prediction.
 3. In Standings change scope, open Pittsburgh and tap a player. In Players search for Jack Hughes and inspect his game log.
