@@ -139,3 +139,87 @@ a.my-team-game:hover { border-color: var(--border-strong); }
 .alert-settings-teams { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .alert-settings-teams > span { color: var(--text-dim); font-size: 12px; }
 .alert-settings > .link-button { margin-left: auto; }
+
+/* ---------- PP-022 My Team home (pages/MyTeamPage.jsx) ----------
+   Built from the PP-018 system (pp-card, pp-section, StateLabel): one column
+   at 390px, the next game and latest result side by side when there is room.
+   Every control is at least --pp-tap (44px) tall for touch. */
+.my-team-page { display: grid; gap: var(--pp-space-4); min-width: 0; }
+.my-team-page > * { margin-top: 0; margin-bottom: 0; }
+.my-team-home-switch { display: flex; flex-wrap: wrap; gap: var(--pp-space-2); }
+.my-team-home-switch .my-team-tab { min-height: var(--pp-tap); padding: 6px 14px 6px 8px; font-size: 13px; }
+.my-team-home-switch .my-team-tab:focus-visible,
+.my-team-home-controls button:focus-visible,
+.my-team-home-retry:focus-visible,
+.my-team-home-fixture:focus-visible,
+.my-team-identity:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
+.my-team-home-identity { display: flex; align-items: center; justify-content: space-between; gap: var(--pp-space-3); min-width: 0; }
+.my-team-home-identity .my-team-identity { min-height: var(--pp-tap); }
+.my-team-home-name { margin: 0; font-family: var(--pp-font-display); font-size: var(--pp-text-xl); font-weight: 800; line-height: 1.05; overflow-wrap: anywhere; }
+.my-team-home-identity .my-team-identity:hover .my-team-home-name { color: var(--pp-ice); }
+.my-team-home-lead { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--pp-space-3); }
+.my-team-home-game { align-content: start; }
+.my-team-home-live { border-color: var(--bad-line); }
+.my-team-home-matchup { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pp-space-2); font-size: var(--pp-text-lg); font-weight: 700; }
+.my-team-home-matchup img { width: 32px; height: 32px; object-fit: contain; }
+.my-team-home-result { font-size: var(--pp-text-md); font-weight: 800; }
+.my-team-home-result.result-w { color: var(--good); }
+.my-team-home-result.result-l { color: var(--bad); }
+.my-team-home-result.result-otl { color: var(--warn); }
+.my-team-home-status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pp-space-2); margin: 0; color: var(--pp-dim); font-size: var(--pp-text-sm); }
+.my-team-home-status .link-button { min-height: var(--pp-tap); }
+.my-team-home-unavailable { justify-items: start; }
+.my-team-home-retry {
+  min-height: var(--pp-tap);
+  padding: 0 18px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--pp-radius-pill);
+  background: var(--accent-soft);
+  color: var(--pp-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.my-team-home-insight .my-team-line { margin: 0; }
+.my-team-home-insight .my-team-line summary { min-height: var(--pp-tap); align-content: center; }
+.my-team-home-title { display: flex; align-items: baseline; justify-content: space-between; gap: var(--pp-space-3); }
+.my-team-home-fixtures { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--pp-rule); border-radius: var(--pp-radius); background: var(--pp-surface); overflow: hidden; }
+.my-team-home-fixtures li + li { border-top: 1px solid var(--pp-rule); }
+.my-team-home-fixture { display: flex; align-items: center; gap: var(--pp-space-3); min-height: 52px; padding: 0 var(--pp-space-4); color: inherit; text-decoration: none; }
+.my-team-home-fixture:hover { background: var(--pp-rail); }
+.my-team-home-arrow { color: var(--pp-ice); font-weight: 700; }
+.my-team-home-manage .my-team-home-controls { justify-content: flex-start; }
+.my-team-home-controls .link-button { min-height: var(--pp-tap); }
+.my-team-home-controls .alerts-button { min-height: var(--pp-tap); }
+.my-team-home-first { justify-items: start; }
+.my-team-home-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pp-space-3); }
+.my-team-home-actions .team-picker select { min-height: var(--pp-tap); }
+.my-team-home-skip { display: inline-flex; align-items: center; min-height: var(--pp-tap); color: var(--pp-ice); font-weight: 600; text-decoration: none; }
+.my-team-home-skip:hover { text-decoration: underline; }
+.my-team-home-back, .my-team-home-roster { margin: 0; }
+.my-team-home-back .accent-link, .my-team-home-roster .accent-link { display: inline-flex; align-items: center; min-height: var(--pp-tap); }
+.my-team-page .my-team-undo { margin: 0; text-align: left; }
+@media (max-width: 640px) {
+  .my-team-home-name { font-size: 26px; }
+  .my-team-home-identity { align-items: flex-start; }
+}
+
+.my-team-match {
+  display: block;
+  grid-column: 1 / -1;
+  border: 1px solid var(--pp-rule);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+  text-decoration: none;
+}
+.my-team-match-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  padding: 10px 14px;
+}
+.my-team-match-footer small { color: var(--text-dim); }

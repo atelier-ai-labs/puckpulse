@@ -229,7 +229,7 @@ Architecture and setup are in [README.md](README.md).
 
 #### PP-022 — Favorite-team home experience
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** M · **Area:** fan
 - **Goal:** Let a returning fan see the next meaningful update for a favorite team without losing the league-wide view.
