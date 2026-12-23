@@ -367,4 +367,47 @@ describe("GamePage", () => {
 
     expect(await screen.findByText(/temporarily unavailable/i)).toBeInTheDocument();
   });
+
+  it("keeps a way back and a retry when the box score fails (PP-028)", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValueOnce({ ok: false, json: () => Promise.resolve({ detail: "Feed down." }) })
+      .mockResolvedValue({ ok: true, json: () => Promise.resolve(finalGame()) });
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/games/2026020044", state: { from: "/my-team" } }]}>
+        <Routes>
+          <Route path="/games/:gameId" element={<GamePage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole("link", { name: "← My Team" })).toHaveAttribute("href", "/my-team");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Box score")).toBeInTheDocument();
+  });
+
+  it("an upcoming game keeps its identity and preview when the betting feed, brief and lineup all fail (PP-028)", async () => {
+    const upcoming = finalGame({
+      id: 2026020120, gameState: "FUT", gameDate: "2026-10-15", linescore: {}, shotsByPeriod: [], summary: {}, teamGameStats: [],
+      awayTeam: { abbrev: "PHI" }, homeTeam: { abbrev: "DET" }, matchup: {},
+    });
+    const sim = { model: { home_edge: 0.16, scale: 1.457 }, teams: { PHI: { rating: -0.2 }, DET: { rating: 0.3 } }, games: [] };
+    globalThis.fetch = vi.fn().mockImplementation((url) => {
+      if (url.includes("/boxscore")) return Promise.resolve({ ok: true, json: () => Promise.resolve(upcoming) });
+      if (url.includes("/season-sim")) return Promise.resolve({ ok: true, json: () => Promise.resolve(sim) });
+      return Promise.reject(new Error("offline"));
+    });
+    render(
+      <MemoryRouter initialEntries={["/games/2026020120"]}>
+        <Routes>
+          <Route path="/games/:gameId" element={<GamePage standings={[]} />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole("img", { name: /PHI \d+% chance to win, DET \d+%/ })).toBeInTheDocument();
+    expect(screen.getAllByText("PHI").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Lines" })).toBeInTheDocument();
+    expect(screen.queryByText("Shot map")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("How the betting markets see it"));
+    expect(await screen.findByText(/couldn.t load the market odds/i)).toBeInTheDocument();
+  });
 });

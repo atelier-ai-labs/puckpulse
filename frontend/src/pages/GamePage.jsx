@@ -404,7 +404,17 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
     return () => clearInterval(timer);
   }, [isLive, load]);
 
-  if (error) return <div className="page-message status-error">{error}</div>;
+  if (error) {
+    return (
+      <main className="game-page">
+        <div className="game-topbar"><Link className="back-link" to={backTo}>← {backLabel}</Link></div>
+        <div className="page-message status-error" role="alert">{error}</div>
+        <button type="button" className="link-button" onClick={() => load().catch((e) => setError(e.message || "Could not load this box score."))}>
+          Try again
+        </button>
+      </main>
+    );
+  }
   if (!game) return <div className="page-message">Loading box score…</div>;
 
   const away = game.awayTeam;

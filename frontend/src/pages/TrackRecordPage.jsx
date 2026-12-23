@@ -1,5 +1,5 @@
 import { shortDateLabel } from "../utils/dates.js";
-import { Link } from "react-router-dom";
+import GameLink from "../components/GameLink.jsx";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 
@@ -62,14 +62,14 @@ function RecentPicks({ games }) {
           const result = g.favorite_won == null ? "no pick" : g.favorite_won ? "right" : "wrong";
           return (
             <li key={g.game_id}>
-              <Link className="pick-row" to={`/games/${g.game_id}`}>
+              <GameLink className="pick-row" gameId={g.game_id}>
                 <span className="pick-date">{shortDateLabel(g.game_date)}</span>
                 <span className="pick-game">
                   {g.away} {g.away_score}, {g.home} {g.home_score}{g.ended && g.ended !== "REG" ? ` (${g.ended})` : ""}
                 </span>
                 <span className="pick-call">{pick}</span>
                 <span className={`pick-mark pick-mark-${result.replace(" ", "-")}`} aria-label={result}>{mark}</span>
-              </Link>
+              </GameLink>
             </li>
           );
         })}

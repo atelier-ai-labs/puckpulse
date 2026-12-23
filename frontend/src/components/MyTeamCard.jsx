@@ -6,6 +6,7 @@ import { formatOdds } from "../utils/playoffRace.js";
 import { gameTimeLabel } from "../utils/dates.js";
 import { formatPct } from "../utils/pointsPace.js";
 import GoalAlerts from "./GoalAlerts.jsx";
+import GameLink from "./GameLink.jsx";
 import { MAX_FOLLOWED, useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 import { playoffPace, usePlayoffLine, useTeamSchedule } from "../hooks/useMyTeamData.js";
 
@@ -66,26 +67,26 @@ function GameLine({ schedule }) {
   if (schedule.live) {
     const g = schedule.live;
     return (
-      <Link className="my-team-game my-team-game-live" to={`/games/${g.id}`} aria-label={`Live: ${versus(g)}, ${g.team_score}–${g.opponent_score}`}>
+      <GameLink className="my-team-game my-team-game-live" gameId={g.id} aria-label={`Live: ${versus(g)}, ${g.team_score}–${g.opponent_score}`}>
         <span className="my-team-game-label"><span className="live-dot" aria-hidden="true" />Live</span>
         <span className="my-team-game-main">
           {versus(g)} <strong>{g.team_score}–{g.opponent_score}</strong>
         </span>
         <span className="my-team-game-cta">Watch ›</span>
-      </Link>
+      </GameLink>
     );
   }
   const next = schedule.upcoming[0];
   if (!next) return <p className="my-team-game my-team-game-none">No games scheduled.</p>;
   return (
-    <Link className="my-team-game" to={`/games/${next.id}`} aria-label={`Next game: ${versus(next)}, ${gameTimeLabel(next.start_time_utc)}`}>
+    <GameLink className="my-team-game" gameId={next.id} aria-label={`Next game: ${versus(next)}, ${gameTimeLabel(next.start_time_utc)}`}>
       <span className="my-team-game-label">Next</span>
       <span className="my-team-game-main">
         {next.opponent_logo && <img src={teamLogo(next.opponent_logo)} alt="" />}
         {versus(next)}
       </span>
       <span className="my-team-game-time">{gameTimeLabel(next.start_time_utc)}</span>
-    </Link>
+    </GameLink>
   );
 }
 
@@ -97,15 +98,15 @@ export function RecentResults({ games }) {
       <ol>
         {games.map((g) => (
           <li key={g.id}>
-            <Link
-              to={`/games/${g.id}`}
+            <GameLink
+              gameId={g.id}
               className={`result-chip result-${g.result.toLowerCase()}`}
               title={`${g.result === "OTL" ? `Lost in ${g.last_period_type}` : g.result === "W" ? "Won" : "Lost"} ${g.team_score}–${g.opponent_score} ${versus(g)}`}
             >
               <span className="result-chip-outcome">{g.result === "OTL" ? "OT" : g.result}</span>
               <span className="result-chip-score">{g.team_score}–{g.opponent_score}</span>
               <span className="result-chip-opp">{versus(g)}</span>
-            </Link>
+            </GameLink>
           </li>
         ))}
       </ol>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import GoalAlerts from "../components/GoalAlerts.jsx";
 import GameHero from "../components/GameHero.jsx";
+import GameLink from "../components/GameLink.jsx";
 import { phase } from "../components/gameStatus.js";
 import { useSchedule } from "../hooks/useSchedule.js";
 import HeadlineList from "../components/HeadlineList.jsx";
@@ -187,14 +188,14 @@ function TeamHome({ team, isMain, followed, odds, teams, onSelect, onFollow, onM
           <ul className="my-team-home-fixtures">
             {upNext.map((g) => (
               <li key={g.id}>
-                <Link className="my-team-home-fixture" to={`/games/${g.id}`} aria-label={`${versus(g)}, ${gameTimeLabel(g.start_time_utc)}: open the game`}>
+                <GameLink className="my-team-home-fixture" gameId={g.id} aria-label={`${versus(g)}, ${gameTimeLabel(g.start_time_utc)}: open the game`}>
                   <span className="my-team-game-main">
                     {g.opponent_logo && <img src={teamLogo(g.opponent_logo)} alt="" />}
                     {versus(g)}
                   </span>
                   <span className="my-team-game-time pp-num">{gameTimeLabel(g.start_time_utc)}</span>
                   <span className="my-team-home-arrow" aria-hidden="true">›</span>
-                </Link>
+                </GameLink>
               </li>
             ))}
           </ul>
@@ -266,32 +267,32 @@ function TodayGame({ fixture, live, team }) {
   }
   const playing = phase(game) === "live";
   return (
-    <Link className={`gc my-team-match${playing ? " my-team-home-live" : ""}`} to={`/games/${game.id}`}>
+    <GameLink className={`gc my-team-match${playing ? " my-team-home-live" : ""}`} gameId={game.id}>
       <GameHero game={game} />
       <div className="my-team-match-footer">
         <span>{phase(game) === "upcoming" ? "Open preview" : "Open Game Center"} ›</span>
         {playing && <small>Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small>}
       </div>
-    </Link>
+    </GameLink>
   );
 }
 
 function LiveGame({ game }) {
   return (
-    <Link className="pp-card my-team-home-game my-team-home-live" to={`/games/${game.id}`}>
+    <GameLink className="pp-card my-team-home-game my-team-home-live" gameId={game.id}>
       <StateLabel state="live" />
       <span className="my-team-home-matchup">
         {game.opponent_logo && <img src={teamLogo(game.opponent_logo)} alt="" />}
         {versus(game)} <strong className="pp-num" aria-live="polite">{score(game)}</strong>
       </span>
       <span className="my-team-game-cta">Open Game Center ›</span>
-    </Link>
+    </GameLink>
   );
 }
 
 function NextGame({ game }) {
   return (
-    <Link className="pp-card my-team-home-game" to={`/games/${game.id}`}>
+    <GameLink className="pp-card my-team-home-game" gameId={game.id}>
       <span className="pp-eyebrow">Next game</span>
       <span className="my-team-home-matchup">
         {game.opponent_logo && <img src={teamLogo(game.opponent_logo)} alt="" />}
@@ -299,7 +300,7 @@ function NextGame({ game }) {
       </span>
       <span className="pp-muted pp-num">{gameTimeLabel(game.start_time_utc)}</span>
       <span className="my-team-game-cta">Open preview ›</span>
-    </Link>
+    </GameLink>
   );
 }
 
@@ -315,14 +316,14 @@ function NoGame() {
 function LatestResult({ game }) {
   const when = shortDateLabel(game.date || game.start_time_utc);
   return (
-    <Link className="pp-card my-team-home-game" to={`/games/${game.id}`}>
+    <GameLink className="pp-card my-team-home-game" gameId={game.id}>
       <span className="pp-eyebrow">Latest result{when ? ` · ${when}` : ""}</span>
       <span className="my-team-home-matchup">
         <span className={`my-team-home-result result-${game.result?.toLowerCase()}`}>{resultWord(game)}</span>
         <strong className="pp-num">{score(game)}</strong> {versus(game)}
       </span>
       <span className="my-team-game-cta">Review the game ›</span>
-    </Link>
+    </GameLink>
   );
 }
 
