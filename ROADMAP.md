@@ -351,12 +351,8 @@ docs/design/prototypes/puckpulse-2.0.html
 
 **Depends on:** PP-026
 
-**References:**
-- docs/design/README.md
-- docs/design/NAVIGATION.md
-- docs/design/DESIGN_SYSTEM.md
-- docs/design/SCORES_SPEC.md
-- docs/design/prototypes/puckpulse-2.0.html
+**References:** docs/design/README.md, docs/design/NAVIGATION.md, docs/design/DESIGN_SYSTEM.md,
+docs/design/SCORES_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-028 — Unify Game Center entry and responsive states
 
