@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import "./App.css";
-import { API_BASE, DIVISION_ORDER, LEAGUE_TAB } from "./config.js";
+import { API_BASE, DIVISION_ORDER, LEAGUE_TAB, WILD_CARD_TAB, CONFERENCE_TABS } from "./config.js";
 import IntelligencePanel from "./components/IntelligencePanel.jsx";
 import SiteFooter from "./components/SiteFooter.jsx";
 import { useFetchWithStatus } from "./hooks/useFetchWithStatus.js";
@@ -199,6 +199,13 @@ export default function NHLDashboard() {
           r.team_name.toLowerCase().includes(q) ||
           r.team_abbrev.toLowerCase().includes(q)
       );
+    } else if (activeDivision === WILD_CARD_TAB) {
+      // Division leaders are secured out of the race; the rest rank by wild-card place, East then West.
+      rows = rows
+        .filter((r) => !(r.wildcard_sequence === 0 && r.division_sequence <= 3))
+        .sort((a, b) => String(a.conference).localeCompare(String(b.conference)) || a.wildcard_sequence - b.wildcard_sequence);
+    } else if (CONFERENCE_TABS.includes(activeDivision)) {
+      rows = rows.filter((r) => r.conference === activeDivision);
     } else if (activeDivision && activeDivision !== LEAGUE_TAB) {
       rows = rows.filter((r) => r.division === activeDivision);
     }
@@ -226,7 +233,7 @@ export default function NHLDashboard() {
             path="/standings"
             element={standingsGate || (
               <StandingsPage
-                divisions={divisions.length ? [...divisions, LEAGUE_TAB] : divisions}
+                divisions={divisions.length ? [...divisions, WILD_CARD_TAB, ...CONFERENCE_TABS, LEAGUE_TAB] : divisions}
                 activeDivision={activeDivision}
                 onSelectDivision={setActiveDivision}
                 isSearching={isSearching}

@@ -10,12 +10,22 @@ import StatGlossary from "./StatGlossary.jsx";
 // Columns marked col-optional hide on phones so the table fits without
 // sideways scrolling; the essentials stay.
 
-function PlayerCell({ p }) {
+function PlayerCell({ p, onSelectPlayer }) {
   return (
     <td className="col-team">
       <span className="roster-player">
         {p.headshot_url ? <img className="player-thumb" src={p.headshot_url} alt="" /> : <span className="player-thumb" />}
-        <span className="player-name-cell" title={`${p.first_name} ${p.last_name}`}>{p.first_name} {p.last_name}</span>
+        <a
+          className="player-name-cell"
+          href={`/players/${p.player_id}`}
+          title={`${p.first_name} ${p.last_name}`}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectPlayer(p.player_id);
+          }}
+        >{p.first_name} {p.last_name}</a>
       </span>
     </td>
   );
@@ -55,7 +65,7 @@ function SkaterTable({ label, players, onSelectPlayer }) {
             {players.map((p) => (
               <tr key={p.player_id} onClick={() => onSelectPlayer(p.player_id)}>
                 <td className="col-rank">{p.sweater_number ?? "—"}</td>
-                <PlayerCell p={p} />
+                <PlayerCell p={p} onSelectPlayer={onSelectPlayer} />
                 <td>{p.games_played ?? "—"}</td>
                 <td>{p.goals ?? "—"}</td>
                 <td>{p.assists ?? "—"}</td>
@@ -97,7 +107,7 @@ function GoalieTable({ players, onSelectPlayer }) {
             {players.map((p) => (
               <tr key={p.player_id} onClick={() => onSelectPlayer(p.player_id)}>
                 <td className="col-rank">{p.sweater_number ?? "—"}</td>
-                <PlayerCell p={p} />
+                <PlayerCell p={p} onSelectPlayer={onSelectPlayer} />
                 <td>{p.games_played ?? "—"}</td>
                 <td>{p.wins ?? "—"}</td>
                 <td>{p.losses ?? "—"}</td>
@@ -132,10 +142,19 @@ function LinesSection({ abbrev }) {
   );
 }
 
+const POSITION_FILTERS = [
+  { key: "all", label: "All" },
+  { key: "F", label: "Forwards" },
+  { key: "D", label: "Defense" },
+  { key: "G", label: "Goalies" },
+];
+
 function RosterPanel({ team, roster, onSelectPlayer, onBack }) {
-  const forwards = roster.filter((p) => ["C", "L", "R"].includes(p.position_code));
-  const defensemen = roster.filter((p) => p.position_code === "D");
-  const goalies = roster.filter((p) => p.position_code === "G");
+  const [position, setPosition] = useState("all");
+  const show = (key) => position === "all" || position === key;
+  const forwards = show("F") ? roster.filter((p) => ["C", "L", "R"].includes(p.position_code)) : [];
+  const defensemen = show("D") ? roster.filter((p) => p.position_code === "D") : [];
+  const goalies = show("G") ? roster.filter((p) => p.position_code === "G") : [];
 
   return (
     <main className="roster-panel">
@@ -143,6 +162,19 @@ function RosterPanel({ team, roster, onSelectPlayer, onBack }) {
       <TeamSummary team={team} />
       {team && <TeamNews abbrev={team.team_abbrev} />}
       {team && <SeasonSimulator team={team} />}
+      <div className="view-toggle roster-filters" role="group" aria-label="Position filter">
+        {POSITION_FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            className={f.key === position ? "view-toggle-btn view-toggle-btn-active" : "view-toggle-btn"}
+            aria-pressed={f.key === position}
+            onClick={() => setPosition(f.key)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
       <SkaterTable label="Forwards" players={forwards} onSelectPlayer={onSelectPlayer} />
       <SkaterTable label="Defense" players={defensemen} onSelectPlayer={onSelectPlayer} />
       <GoalieTable players={goalies} onSelectPlayer={onSelectPlayer} />

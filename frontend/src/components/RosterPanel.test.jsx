@@ -18,6 +18,24 @@ describe("RosterPanel", () => {
     expect(within(screen.getByRole("table", { name: "Defense" })).getAllByText("—").length).toBeGreaterThan(0);
   });
 
+  it("links players by ID and filters by position", async () => {
+    const onSelectPlayer = vi.fn();
+    const roster = [
+      { player_id: 8478402, first_name: "Jörgen", last_name: "Åkesson", position_code: "C" },
+      { player_id: 2, first_name: "Kris", last_name: "Letang", position_code: "D" },
+      { player_id: 3, first_name: "Tristan", last_name: "Jarry", position_code: "G" },
+    ];
+    render(<MemoryRouter><RosterPanel team={null} roster={roster} onSelectPlayer={onSelectPlayer} onBack={() => {}} /></MemoryRouter>);
+    const link = screen.getByRole("link", { name: "Jörgen Åkesson" });
+    expect(link).toHaveAttribute("href", "/players/8478402");
+    await userEvent.click(link);
+    expect(onSelectPlayer).toHaveBeenCalledWith(8478402);
+
+    await userEvent.click(screen.getByRole("button", { name: "Goalies" }));
+    expect(screen.queryByRole("table", { name: "Forwards" })).not.toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Goalies" })).toBeInTheDocument();
+  });
+
   it("shows the team's lines from its last game, fetched only when opened", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,

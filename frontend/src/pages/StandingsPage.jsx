@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import DivisionTabs from "../components/DivisionTabs.jsx";
-import { LEAGUE_TAB } from "../config.js";
+import { LEAGUE_TAB, WILD_CARD_TAB, CONFERENCE_TABS } from "../config.js";
 import StandingsTable from "../components/StandingsTable.jsx";
 import StatGlossary from "../components/StatGlossary.jsx";
 
@@ -12,6 +12,15 @@ const VIEWS = [
   { key: "standard", label: "Standard" },
   { key: "advanced", label: "Advanced" },
 ];
+
+const WHOLE_TABLE_SCOPES = [LEAGUE_TAB, WILD_CARD_TAB, ...CONFERENCE_TABS];
+
+function rankKey(scope) {
+  if (scope === LEAGUE_TAB) return "league_sequence";
+  if (scope === WILD_CARD_TAB) return "wildcard_sequence";
+  if (CONFERENCE_TABS.includes(scope)) return "conference_sequence";
+  return "division_sequence";
+}
 
 function StandingsPage({
   divisions,
@@ -58,8 +67,8 @@ function StandingsPage({
       </div>
       <StandingsTable
         rows={visibleRows}
-        rankBy={activeDivision === LEAGUE_TAB && !isSearching ? "league_sequence" : "division_sequence"}
-        cutoff={activeDivision !== LEAGUE_TAB && !isSearching && !sortBy}
+        rankBy={isSearching ? "division_sequence" : rankKey(activeDivision)}
+        cutoff={!isSearching && !sortBy && !WHOLE_TABLE_SCOPES.includes(activeDivision)}
         onSelectTeam={onSelectTeam}
         playoffOddsByTeam={playoffOddsByTeam}
         view={view}

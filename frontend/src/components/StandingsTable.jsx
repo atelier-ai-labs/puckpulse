@@ -12,7 +12,7 @@ function StreakBadge({ code, count }) {
 }
 
 function PlayoffOddsCell({ pct }) {
-  if (pct == null) return <td className="col-po">—</td>;
+  if (pct == null) return <td className="col-po" aria-label="Playoff odds unavailable" title="Playoff odds unavailable">—</td>;
   const value = Number(pct) * 100;
   return (
     <td className={value >= 50 ? "col-po po-in" : "col-po po-out"}>
@@ -109,18 +109,33 @@ function SortHeader({ sortKey, sortBy, sortDir, onSort, className = "", children
       aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
       onClick={() => onSort(sortKey)}
     >
-      {children}{active ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+      {/* The button gives keyboard users focus; its click bubbles to the header. */}
+      <button type="button" className="sort-header-btn">
+        {children}{active ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+      </button>
     </th>
   );
 }
 
-function TeamCell({ row, following }) {
+function TeamCell({ row, following, onSelectTeam }) {
   return (
     <td className="col-team">
       <span className="team-cell">
         {row.logo_url ? <img className="team-cell-logo" src={teamLogo(row.logo_url)} alt="" /> : <span className="team-cell-logo" />}
-        <span className="team-abbrev">{row.team_abbrev}</span>
-        <span className="team-name">{row.team_name}</span>
+        <a
+          className="team-link"
+          href={`/teams/${row.team_abbrev}`}
+          aria-label={`Open ${row.team_name} roster`}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectTeam(row.team_abbrev);
+          }}
+        >
+          <span className="team-abbrev">{row.team_abbrev}</span>
+          <span className="team-name">{row.team_name}</span>
+        </a>
         {following.includes(row.team_abbrev) && <FavoriteStar />}
       </span>
     </td>
@@ -135,6 +150,10 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
   const displayRows = sortBy ? sortRows(rows, sortBy, sortDir, playoffOddsByTeam) : [...rows].sort((a, b) => a[rankBy] - b[rankBy]);
   // While sorted by a stat, the rank is the place in that stat.
   const rank = (row, i) => (sortBy ? i + 1 : row[rankBy]);
+  // Teams level on points keep the source order; mark the tie, never call it a clinch.
+  const tied = (i) =>
+    !sortBy && (displayRows[i - 1]?.points === displayRows[i].points || displayRows[i + 1]?.points === displayRows[i].points);
+  const tieMark = (i) => tied(i) && <abbr className="tie-mark" title="Tied on points">T</abbr>;
   const sort = { sortBy, sortDir, onSort };
   const advanced = view === "advanced";
   // rank + team + the view's stat columns
@@ -182,8 +201,8 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
           )}
           {displayRows.map((row, i) => (
             <tr key={row.team_abbrev} onClick={() => onSelectTeam(row.team_abbrev)}>
-              <td className="col-rank">{rank(row, i)}</td>
-              <TeamCell row={row} following={following} />
+              <td className="col-rank">{rank(row, i)}{tieMark(i)}</td>
+              <TeamCell row={row} following={following} onSelectTeam={onSelectTeam} />
               <td>{row.games_played}</td>
               {advanced ? (
                 <>
@@ -230,14 +249,14 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
               aria-label={`Open ${row.team_name} team page`}
               onClick={() => onSelectTeam(row.team_abbrev)}
             >
-              <span className="standings-row-rank">{rank(row, i)}</span>
+              <span className="standings-row-rank">{rank(row, i)}{tieMark(i)}</span>
               {row.logo_url ? <img className="standings-row-logo" src={teamLogo(row.logo_url)} alt="" /> : <span className="standings-row-logo" />}
               <span className="standings-row-team">
                 <strong>{row.team_name}{following.includes(row.team_abbrev) && <FavoriteStar />}</strong>
                 <small>{row.wins}-{row.losses}-{row.ot_losses} · L10 {row.l10_wins}-{row.l10_losses}-{row.l10_ot_losses}{streak}</small>
               </span>
               <span className={odds != null && Number(odds) >= 0.5 ? "standings-row-po po-in" : "standings-row-po"}>
-                <strong>{formatOdds(odds)}</strong><small>PO%</small>
+                <strong aria-label={odds == null ? "Playoff odds unavailable" : undefined}>{formatOdds(odds)}</strong><small>PO%</small>
               </span>
               <span className="standings-row-pts"><strong>{row.points}</strong><small>PTS</small></span>
             </button>
