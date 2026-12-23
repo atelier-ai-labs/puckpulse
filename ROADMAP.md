@@ -329,11 +329,8 @@ Architecture and setup are in [README.md](README.md).
 
 **Depends on:** PP-018
 
-**References:**
-- docs/design/README.md
-- docs/design/NAVIGATION.md
-- docs/design/DESIGN_SYSTEM.md
-- docs/design/prototypes/puckpulse-2.0.html
+**References:** docs/design/README.md, docs/design/NAVIGATION.md, docs/design/DESIGN_SYSTEM.md,
+docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-027 — League Scores and daily game selection
 
