@@ -26,7 +26,7 @@ describe("ExplorePage", () => {
   it("lists the other tools with a purpose each, and puts betting last", () => {
     renderPage();
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Play and compare", "How the model is doing", "Betting research"]);
+    expect(headings).toEqual(["Follow the league", "Play and compare", "How the model is doing", "Betting research"]);
     expect(screen.getByRole("link", { name: /^Pick'em\b/ })).toHaveTextContent(/Pick tonight's winners/);
     expect(screen.getByRole("link", { name: /^Track record\b/ })).toHaveAttribute("href", "/track-record");
   });

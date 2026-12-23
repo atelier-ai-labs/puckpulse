@@ -6,8 +6,9 @@ const appRoutes = [...appSource.matchAll(/<Route\s+path="([^"]+)"/g)].map((m) =>
 const exploreLinks = EXPLORE_GROUPS.flatMap((g) => g.items.map((i) => i.to));
 
 describe("navigation (PP-018)", () => {
-  it("shows six destinations led by Scores, with betting out of primary navigation", () => {
-    expect(SECTIONS.map((s) => s.label)).toEqual(["Scores", "Standings", "Playoffs", "Players", "News", "Explore"]);
+  it("shows the five PP-026 destinations, with betting out of primary navigation", () => {
+    expect(SECTIONS.map((s) => s.label)).toEqual(["My Team", "Scores", "Standings", "Players", "Explore"]);
+    expect(exploreLinks).toEqual(expect.arrayContaining(["/news", "/playoffs"]));
     expect(SECTIONS.map((s) => s.to)).not.toContain("/bets");
   });
 
@@ -50,7 +51,10 @@ describe("navigation (PP-018)", () => {
     expect(sectionFor("/my-bets")).toBe("explore");
     expect(sectionFor("/report-card")).toBe("explore");
     expect(sectionFor("/pickem")).toBe("explore");
-    expect(sectionFor("/track-record")).toBe("playoffs");
+    expect(sectionFor("/track-record")).toBe("explore");
+    expect(sectionFor("/news")).toBe("explore");
+    expect(sectionFor("/playoffs")).toBe("explore");
+    expect(sectionFor("/my-team")).toBe("myteam");
     expect(sectionFor("/compare")).toBe("players");
     expect(sectionFor("/teams/BOS")).toBe("standings");
   });

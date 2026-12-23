@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
+import { useSchedule } from "../hooks/useSchedule.js";
 import { todayISO } from "../utils/dates.js";
 import { ordinal } from "../utils/ordinal.js";
 import { fetchMe, pickable, pickOpen, record, savedKey } from "../utils/pickem.js";
@@ -12,7 +13,8 @@ import { fetchMe, pickable, pickOpen, record, savedKey } from "../utils/pickem.j
 export default function PickemCard() {
   const key = savedKey();
   const today = todayISO();
-  const { data: scores } = useFetchWithStatus(`${API_BASE}/games/date/${today}`);
+  // The shared schedule subscription: no extra request for today's games.
+  const { games: scheduleGames } = useSchedule(null);
   const { data: board } = useFetchWithStatus(`${API_BASE}/pickem/leaderboard`);
   const [me, setMe] = useState(null);
 
@@ -23,7 +25,7 @@ export default function PickemCard() {
     return () => { cancelled = true; };
   }, [key, today]);
 
-  const games = (scores?.games || []).filter(pickable);
+  const games = scheduleGames.filter(pickable);
   if (games.length === 0) return null;
   const open = games.filter((g) => pickOpen(g));
   const picked = me ? games.filter((g) => me.picks?.[String(g.id)]).length : 0;

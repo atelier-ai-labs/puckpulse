@@ -1,10 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { phase, sortGames, statusLabel } from "./gameStatus.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { todayISO } from "../utils/dates.js";
-import { cachedResponse, rememberResponse } from "../utils/responseCache.js";
+import { useSchedule } from "../hooks/useSchedule.js";
 import { nhlVideoUrl } from "../utils/highlights.js";
 import { pregameChance } from "../utils/seasonSim.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
@@ -24,8 +24,6 @@ function watchWidth(notify) {
 }
 const isWide = () => wide()?.matches ?? false;
 
-const scoresUrl = (date) => `${API_BASE}/games/date/${date || todayISO()}`;
-const gamesIn = (response) => (Array.isArray(response?.games) ? response.games : undefined);
 
 // Every card shows a US network (ESPN+/HULU/Disney+ -> ESPN+, TNT/HBO MAX -> TNT, ESPN+ when there's no
 // US national), then the Canadian national one (SN family preferred over TVAS) if any.
@@ -123,33 +121,10 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
   const location = useLocation();
   const desktop = useSyncExternalStore(watchWidth, isWide);
   const [selection, setSelection] = useState(location.state?.gameId);
-  // Coming back from a box score: show the scores we just had, then refresh.
-  // The cache holds the API's response as-is ({games: [...]}), the same as
-  // useFetchWithStatus, since the pick'em page fetches this URL too.
-  const [games, setGames] = useState(() => gamesIn(cachedResponse(scoresUrl(date))) ?? []);
-  const [status, setStatus] = useState(() => (gamesIn(cachedResponse(scoresUrl(date))) ? "ready" : "loading"));
-  useEffect(() => {
-    let active = true;
-    // Re-read "today" on each refresh, so a page left open past midnight moves on.
-    const load = () => {
-      const url = scoresUrl(date);
-      return fetch(url)
-        .then((response) => {
-          if (!response.ok) throw new Error("scoreboard unavailable");
-          return response.json();
-        })
-        .then((data) => {
-          if (!active) return;
-          rememberResponse(url, data);
-          setGames(gamesIn(data) ?? []);
-          setStatus("ready");
-        })
-        .catch(() => active && setStatus("error"));
-    };
-    load();
-    const timer = date ? null : window.setInterval(load, 60_000);
-    return () => { active = false; if (timer) window.clearInterval(timer); };
-  }, [date]);
+  // The shell and this page share one subscription per day (PP-026), so
+  // switching tabs never starts a second request or timer. Coming back from a
+  // box score shows the scores we just had, then refreshes.
+  const { games, status, updatedAt, retry } = useSchedule(date);
 
   // PuckPulse's pregame chances for upcoming games: the same model inputs the
   // game page and pick'em use (small, and cached), fetched only when needed.
@@ -181,7 +156,17 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
   return (
     <section className={split ? "scoreboard gc-split" : "scoreboard"} aria-label="Today's NHL scoreboard">
       {status === "loading" && <p className="scoreboard-empty">Loading games…</p>}
-      {status === "error" && <p className="scoreboard-empty status-error">Scores are unavailable right now.</p>}
+      {status === "error" && (
+        <p className="scoreboard-empty status-error" role="alert">
+          Scores are unavailable right now. <button type="button" className="link-button" onClick={retry}>Retry</button>
+        </p>
+      )}
+      {status === "stale" && (
+        <p className="scoreboard-empty status-error" role="status">
+          Showing the last scores we had{updatedAt ? `, from ${new Date(updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.{" "}
+          <button type="button" className="link-button" onClick={retry}>Retry</button>
+        </p>
+      )}
       {status === "ready" && games.length === 0 && (
         <p className="scoreboard-empty">{date ? "No games on this day." : "No games scheduled today."}</p>
       )}

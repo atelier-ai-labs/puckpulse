@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { SECTIONS, sectionFor } from "../components/navSections.js";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import { teamLogo } from "../utils/teamLogo.js";
@@ -358,6 +359,8 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
   );
   // Back to the scoreboard day this game was opened from (defaults to today).
   const backTo = location.state?.from || "/";
+  // PP-026: games open from any tab, so Back names the tab it returns to.
+  const backLabel = SECTIONS.find((s) => s.key === sectionFor(backTo.split(/[?#]/)[0]))?.label || "Scores";
   const [game, setGame] = useState(null);
   const [error, setError] = useState("");
 
@@ -415,7 +418,7 @@ function GameDetail({ gameId, standings, playoffOddsByTeam }) {
   return (
     <main className={started ? "game-page gc-page" : "game-page"}>
       <div className="game-topbar">
-        <Link className="back-link" to={backTo} state={{ gameId: game.id }}>← Scores</Link>
+        <Link className="back-link" to={backTo} state={{ gameId: game.id }}>← {backLabel}</Link>
         {started && <span className="gc-date"><span>Game Center · </span>{game.gameDate}</span>}
         <ShareButton gameId={game.id || gameId} title={`${game.awayTeam?.abbrev} @ ${game.homeTeam?.abbrev} on PuckPulse`} />
       </div>
