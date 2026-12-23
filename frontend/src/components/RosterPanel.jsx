@@ -20,9 +20,9 @@ function PlayerCell({ p, onSelectPlayer }) {
           href={`/players/${p.player_id}`}
           title={`${p.first_name} ${p.last_name}`}
           onClick={(e) => {
+            e.stopPropagation();
             if (e.metaKey || e.ctrlKey || e.shiftKey) return;
             e.preventDefault();
-            e.stopPropagation();
             onSelectPlayer(p.player_id);
           }}
         >{p.first_name} {p.last_name}</a>

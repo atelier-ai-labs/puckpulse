@@ -70,6 +70,34 @@ describe("StandingsTable", () => {
     expect(within(rendered[1]).getByLabelText("Playoff odds unavailable")).toBeInTheDocument();
   });
 
+  it("keeps wild card rows grouped by conference and never ties across conferences", () => {
+    const wc = [
+      team({ team_abbrev: "VGK", team_name: "Vegas", conference: "Western", wildcard_sequence: 1, points: 90 }),
+      team({ team_abbrev: "NYR", team_name: "Rangers", conference: "Eastern", wildcard_sequence: 2, points: 90 }),
+      team({ team_abbrev: "BOS", team_name: "Bruins", conference: "Eastern", wildcard_sequence: 1, points: 90 }),
+    ];
+    render(<StandingsTable rows={wc} rankBy="wildcard_sequence" onSelectTeam={vi.fn()} sortBy={null} sortDir="desc" onSort={vi.fn()} />);
+    const rendered = dataRows();
+    expect(rendered.map((r) => within(r).getByText(/^(VGK|NYR|BOS)$/).textContent)).toEqual(["BOS", "NYR", "VGK"]);
+    expect(within(rendered[0]).getByTitle("Tied on points")).toBeInTheDocument();
+    expect(within(rendered[1]).getByTitle("Tied on points")).toBeInTheDocument();
+    expect(within(rendered[2]).queryByTitle("Tied on points")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["conference_sequence", "Eastern"],
+    ["league_sequence", "Western"],
+  ])("handles ties and unavailable odds in the %s scope", (rankBy, conf) => {
+    const r = [
+      team({ team_abbrev: "AAA", team_name: "A", conference: conf, [rankBy]: 1, points: 80 }),
+      team({ team_abbrev: "BBB", team_name: "B", conference: conf, [rankBy]: 2, points: 80 }),
+    ];
+    render(<StandingsTable rows={r} rankBy={rankBy} onSelectTeam={vi.fn()} playoffOddsByTeam={{}} sortBy={null} sortDir="desc" onSort={vi.fn()} />);
+    // Rendered in both the desktop table and the mobile list.
+    expect(screen.getAllByTitle("Tied on points").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByLabelText("Playoff odds unavailable").length).toBeGreaterThan(0);
+  });
+
   it("opens the team route directly from the row's link", async () => {
     const onSelectTeam = vi.fn();
     render(<StandingsTable rows={rows} onSelectTeam={onSelectTeam} sortBy={null} sortDir="desc" onSort={vi.fn()} />);

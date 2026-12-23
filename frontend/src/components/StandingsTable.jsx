@@ -127,9 +127,9 @@ function TeamCell({ row, following, onSelectTeam }) {
           href={`/teams/${row.team_abbrev}`}
           aria-label={`Open ${row.team_name} roster`}
           onClick={(e) => {
+            e.stopPropagation();
             if (e.metaKey || e.ctrlKey || e.shiftKey) return;
             e.preventDefault();
-            e.stopPropagation();
             onSelectTeam(row.team_abbrev);
           }}
         >
@@ -147,12 +147,12 @@ function TeamCell({ row, following, onSelectTeam }) {
 function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir, onSort, onClearSort, view = "standard", rankBy = "division_sequence", cutoff = false }) {
   const [following] = useFollowedTeams();
   // Copy before sorting so this never mutates the rows prop in place.
-  const displayRows = sortBy ? sortRows(rows, sortBy, sortDir, playoffOddsByTeam) : [...rows].sort((a, b) => a[rankBy] - b[rankBy]);
+  const displayRows = sortBy ? sortRows(rows, sortBy, sortDir, playoffOddsByTeam) : [...rows].sort((a, b) => (rankBy === "wildcard_sequence" ? String(a.conference).localeCompare(String(b.conference)) : 0) || a[rankBy] - b[rankBy]);
   // While sorted by a stat, the rank is the place in that stat.
   const rank = (row, i) => (sortBy ? i + 1 : row[rankBy]);
   // Teams level on points keep the source order; mark the tie, never call it a clinch.
-  const tied = (i) =>
-    !sortBy && (displayRows[i - 1]?.points === displayRows[i].points || displayRows[i + 1]?.points === displayRows[i].points);
+  const level = (a, b) => a && b && a.points === b.points && a.conference === b.conference;
+  const tied = (i) => !sortBy && (level(displayRows[i - 1], displayRows[i]) || level(displayRows[i], displayRows[i + 1]));
   const tieMark = (i) => tied(i) && <abbr className="tie-mark" title="Tied on points">T</abbr>;
   const sort = { sortBy, sortDir, onSort };
   const advanced = view === "advanced";

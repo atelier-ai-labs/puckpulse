@@ -21,7 +21,8 @@
 .view-toggle-btn-active { background: var(--accent-soft); color: var(--accent); }
 .sort-header-btn { all: unset; cursor: pointer; }
 .sort-header-btn:focus-visible, .team-link:focus-visible, .player-name-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.team-link, a.player-name-cell { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.team-link { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+a.player-name-cell { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; }
 .tie-mark { margin-left: 3px; font-size: 10px; color: var(--text-dim); text-decoration: none; }
 .roster-filters { margin: 8px 0; }
 .division-tabs { flex-wrap: wrap; }
