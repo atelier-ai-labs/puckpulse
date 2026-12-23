@@ -1,29 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { phase, sortGames, statusLabel } from "./gameStatus.js";
 import { teamLogo } from "../utils/teamLogo.js";
-import { todayISO } from "../utils/dates.js";
 import { useSchedule } from "../hooks/useSchedule.js";
 import { nhlVideoUrl } from "../utils/highlights.js";
 import { pregameChance } from "../utils/seasonSim.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import FavoriteStar from "./FavoriteStar.jsx";
-import GameHero from "./GameHero.jsx";
-import GameLineups from "./GameLineups.jsx";
-import PregameWinBar from "./PregameWinBar.jsx";
-import ShotMap from "./ShotMap.jsx";
-import WhatToWatch from "./WhatToWatch.jsx";
-import { whatToWatch } from "../utils/whatToWatch.js";
-
-const wide = () => window.matchMedia?.("(min-width: 800px)");
-function watchWidth(notify) {
-  const media = wide();
-  media?.addEventListener("change", notify);
-  return () => media?.removeEventListener("change", notify);
-}
-const isWide = () => wide()?.matches ?? false;
-
 
 // Every card shows a US network (ESPN+/HULU/Disney+ -> ESPN+, TNT/HBO MAX -> TNT, ESPN+ when there's no
 // US national), then the Canadian national one (SN family preferred over TVAS) if any.
@@ -41,10 +25,10 @@ function networks(game, usOnly = false) {
 }
 
 // chance: PuckPulse's pregame chance for this team (upcoming games only).
-function TeamLine({ team, phase: gamePhase, isWinner, isLoser, chance }) {
+function TeamLine({ side, team, phase: gamePhase, isWinner, isLoser, chance }) {
   const showScore = gamePhase !== "upcoming";
   return (
-    <span className={`game-card-team${isWinner ? " is-winner" : ""}${isLoser ? " is-loser" : ""}`}>
+    <span className={`game-card-team game-card-team-${side}${isWinner ? " is-winner" : ""}${isLoser ? " is-loser" : ""}`}>
       {team?.logo ? <img className="game-card-logo" src={teamLogo(team.logo)} alt="" /> : <span className="game-card-logo" />}
       <span className="game-card-abbrev">{team?.abbrev || "—"}</span>
       <span className="gc-nickname">{team?.name?.default || team?.commonName?.default || team?.abbrev}</span>
@@ -73,7 +57,7 @@ function GameCard({ game, onOpen, mine, inputs, selected }) {
         className={`scoreboard-game game-card-${p}${mine ? " game-card-mine" : ""}`}
         type="button"
         onClick={onOpen}
-        aria-pressed={selected}
+        aria-current={selected ? "true" : undefined}
         aria-label={`${away?.abbrev} at ${home?.abbrev}, ${statusLabel(game)}${odds}`}
       >
         <span className="game-card-status">
@@ -82,8 +66,8 @@ function GameCard({ game, onOpen, mine, inputs, selected }) {
           {tv && <span className="game-card-tv">{tv}</span>}
           {mine && <FavoriteStar />}
         </span>
-        <TeamLine team={away} phase={p} isWinner={decided && awayWon} isLoser={decided && !awayWon} chance={chance && 1 - chance.home} />
-        <TeamLine team={home} phase={p} isWinner={decided && !awayWon} isLoser={decided && awayWon} chance={chance?.home} />
+        <TeamLine side="away" team={away} phase={p} isWinner={decided && awayWon} isLoser={decided && !awayWon} chance={chance && 1 - chance.home} />
+        <TeamLine side="home" team={home} phase={p} isWinner={decided && !awayWon} isLoser={decided && awayWon} chance={chance?.home} />
       </button>
       {/* A sibling, not inside the button: links can't nest in buttons. */}
       {recap && (
@@ -119,8 +103,8 @@ function orderGames(games, pinTeams) {
 export default function Scoreboard({ date = null, pinTeams = [], filter = "all", onFilter = null, aside = null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const desktop = useSyncExternalStore(watchWidth, isWide);
-  const [selection, setSelection] = useState(location.state?.gameId);
+  // The game we came back from stays marked, by ID, through clock updates and re-sorting.
+  const selection = location.state?.gameId;
   // The shell and this page share one subscription per day (PP-026), so
   // switching tabs never starts a second request or timer. Coming back from a
   // box score shows the scores we just had, then refreshes.
@@ -132,12 +116,9 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
   const { data: inputs } = useFetchWithStatus(anyUpcoming ? `${API_BASE}/season-sim` : null);
 
   // Remember which day we came from, so the box score's back link returns there.
-  // Tonight's games that haven't started open their section of Tonight (PP-011):
-  // the facts for tonight's decision, with a link on to the full preview.
   const openGame = (game) => {
     const from = `${location.pathname}${location.search}`;
-    if (!date && phase(game) === "upcoming") navigate(`/tonight#game-${game.id}`, { state: { from, via: "scoreboard" } });
-    else navigate(`/games/${game.id}`, { state: { from } });
+    navigate(`/games/${game.id}`, { state: { from } });
   };
 
   const liveCount = games.filter((g) => phase(g) === "live").length;
@@ -148,19 +129,8 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
   }, [liveOnly, liveCount, status, onFilter]);
   const allOrdered = orderGames(games, pinTeams);
   const ordered = liveOnly && liveCount > 0 ? allOrdered.filter((g) => phase(g) === "live") : allOrdered;
-  // The selection is kept by game ID (never position) through clock updates and re-sorting, and survives the
-  // Live filter hiding it; if it isn't listed, the first game shows without the selection being forgotten.
-  const current = ordered.find((g) => g.id === selection) || ordered[0];
-  // On phones the compact rows still take you straight to the full game.
-  const split = desktop && Boolean(current);
-  const scheduled = current && phase(current) === "upcoming";
-  const chance = scheduled && pregameChance(inputs, current.gameDate, current.homeTeam?.abbrev, current.awayTeam?.abbrev);
-  // The selected upcoming game's Tonight facts, for its "What to watch" line (PP-016). Only fetched for the
-  // desktop pregame surface; a missing board just hides the insight.
-  const { data: tonight } = useFetchWithStatus(split && scheduled ? `${API_BASE}/tonight?date=${date || todayISO()}` : null);
-  const insight = split && scheduled
-    ? whatToWatch(tonight?.games?.[String(current.id)], { away: current.awayTeam?.abbrev, home: current.homeTeam?.abbrev })
-    : null;
+  // Every row opens its game directly, at every width; the side column (desktop) holds Beat the Pulse + swing.
+  const split = ordered.length > 0;
 
   return (
     <section className={split ? "scoreboard gc-split" : "scoreboard"} aria-label="Today's NHL scoreboard">
@@ -191,32 +161,12 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
       <div className="scoreboard-games">
         {ordered.map((game) => (
           <GameCard key={game.id} game={game} mine={pinRank(game, pinTeams) >= 0} inputs={inputs}
-            selected={split ? current.id === game.id : undefined}
-            onOpen={() => split ? setSelection(game.id) : openGame(game)} />
+            selected={game.id === selection}
+            onOpen={() => openGame(game)} />
         ))}
       </div>
-      {/* Beside the list on desktop (Beat the Pulse, the swing, then the selected game); under it on a phone. */}
-      {split ? (
-        <div className="scores-side">
-          {aside}
-          <div className="gc gc-feature" key={current.id}>
-            <GameHero game={current} awayRecord={current.awayTeam.record} homeRecord={current.homeTeam.record} />
-            {scheduled ? (
-              <div className="gc-preview">
-                <strong>{networks(current)}</strong>
-                <PregameWinBar away={current.awayTeam.abbrev} home={current.homeTeam.abbrev} chance={chance} />
-                <WhatToWatch insight={insight} />
-                <GameLineups gameId={current.id} away={current.awayTeam} home={current.homeTeam} projectedOnly />
-              </div>
-            ) : (
-              <ShotMap game={current} live={phase(current) === "live"} compact />
-            )}
-            <button type="button" className="gc-open" onClick={() => openGame(current)}>
-              {scheduled ? "Game preview" : "Full game center"} →
-            </button>
-          </div>
-        </div>
-      ) : aside}
+      {/* Beside the list on desktop (Beat the Pulse, then the swing); under it on a phone. */}
+      {split ? <div className="scores-side">{aside}</div> : aside}
     </section>
   );
 }

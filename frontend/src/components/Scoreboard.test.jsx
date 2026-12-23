@@ -213,9 +213,9 @@ describe("Scoreboard with a favorite team", () => {
 });
 
 describe("Scoreboard taps (PP-011)", () => {
-  // These are phone taps. In the desktop split view a click selects the game in place.
+  // Rows navigate directly at every width; run these at the desktop width.
   beforeEach(() => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -238,8 +238,8 @@ describe("Scoreboard taps (PP-011)", () => {
     return screen.getByTestId("where").textContent;
   }
 
-  it("opens a game that hasn't started in its section of Tonight", async () => {
-    expect(await tap(/UTA at BOS/)).toBe("/tonight#game-1");
+  it("opens a game that hasn't started straight in Game Center", async () => {
+    expect(await tap(/UTA at BOS/)).toBe("/games/1");
   });
 
   it("still opens a live game's box score", async () => {

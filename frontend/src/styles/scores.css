@@ -86,10 +86,6 @@
 .scores-aside > * { margin: 0 !important; }
 .scores-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .scores-side .scores-aside { margin-top: 0; }
-.gc-feature { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--card); }
-.gc-feature .gc-marquee { margin: 0; border-radius: 0; }
-.gc-feature .gc-open { width: 100%; padding: 12px; color: var(--accent-strong); font-weight: 650; border-top: 1px solid var(--border); }
-.gc-feature .gc-open:hover { background: var(--accent-soft); }
 .scoreboard { min-width: 0; }
 .scoreboard-games {
   display: grid;
@@ -119,30 +115,32 @@
 .scoreboard-game:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .scoreboard-game[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
 .scoreboard-game > .game-card-status { grid-area: 1 / 2; }
-.scoreboard-game > .game-card-team:nth-of-type(1) { grid-area: 1 / 1; }
-.scoreboard-game > .game-card-team:nth-of-type(2) { grid-area: 1 / 3; flex-direction: row-reverse; }
+.scoreboard-game > .game-card-team-away { grid-area: 1 / 1; }
+.scoreboard-game > .game-card-team-home { grid-area: 1 / 3; flex-direction: row-reverse; }
 .game-card-recap { margin-right: 10px; padding: 8px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .game-card-recap:hover { background: var(--accent-mid); }
 .game-card-live .game-card-status { color: var(--live); }
 .game-card-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; min-width: 0; color: var(--text-dim); font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; }
 .game-card-tv { display: none; width: 100%; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .game-card-team { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
-.game-card-logo { width: 28px; height: 28px; flex: 0 0 28px; object-fit: contain; }
+.game-card-logo { width: 32px; height: 32px; flex: 0 0 32px; object-fit: contain; }
 .game-card-abbrev { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
 .game-card-record, .gc-nickname { display: none; }
 .game-card-score { margin-left: auto; font-family: var(--font-display); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .game-card-chance { margin-left: auto; color: var(--text-dim); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.scoreboard-game > .game-card-team:nth-of-type(2) :is(.game-card-score, .game-card-chance) { margin-left: 0; margin-right: auto; }
+.scoreboard-game > .game-card-team-home :is(.game-card-score, .game-card-chance) { margin-left: 0; margin-right: auto; }
 @media (max-width: 479px) { .game-card-chance { display: none; } }
 @media (min-width: 800px) {
   .game-card-tv { display: block; }
   .game-card-record { display: inline; }
 }
 /* Desktop: the list takes about two thirds and stays in view; Beat the Pulse and the swing sit beside it. */
-.gc-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 0 24px; align-items: start; }
-.gc-split > :not(.scoreboard-games, .scores-side) { grid-column: 1 / -1; }
-.gc-split .scoreboard-games { position: sticky; top: 76px; max-height: calc(100vh - 96px); }
-.gc-split .scores-side { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow-y: auto; }
+@media (min-width: 800px) {
+  .gc-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 0 24px; align-items: start; }
+  .gc-split > :not(.scoreboard-games, .scores-side) { grid-column: 1 / -1; }
+  .gc-split .scoreboard-games { position: sticky; top: 76px; max-height: calc(100vh - 96px); }
+  .gc-split .scores-side { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow-y: auto; }
+}
 .game-card-team.is-loser { color: var(--text-dim); }
 .game-card-team.is-loser .game-card-logo { opacity: 0.6; }
 .scoreboard-empty { margin: 0 0 12px; color: var(--text-dim); font-size: 13px; }

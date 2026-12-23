@@ -66,8 +66,9 @@ describe("ScoresPage", () => {
       </MemoryRouter>
     );
     await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${day}$`)));
-    const live = await screen.findByRole("button", { name: /^Live/ }).catch(() => null);
-    if (live) expect(live).toHaveAttribute("aria-pressed", "true");
+    const live = await screen.findByRole("button", { name: /^Live/ });
+    expect(live).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: /^CCC at DDD/ })).toBeNull();
     expect(screen.getByTestId("location").textContent).toContain("filter=live");
   });
 
