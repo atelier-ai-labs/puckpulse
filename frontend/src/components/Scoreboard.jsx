@@ -116,7 +116,7 @@ function orderGames(games, pinTeams) {
 // keeps showing last night's games until late morning, which put
 // yesterday's finals under today's date.
 // pinTeams: the followed teams, main first; their games lead the list.
-export default function Scoreboard({ date = null, pinTeams = [], filter = "all", onFilter = null }) {
+export default function Scoreboard({ date = null, pinTeams = [], filter = "all", onFilter = null, aside = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const desktop = useSyncExternalStore(watchWidth, isWide);
@@ -151,7 +151,7 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
   // The selection is kept by game ID (never position) through clock updates and re-sorting, and survives the
   // Live filter hiding it; if it isn't listed, the first game shows without the selection being forgotten.
   const current = ordered.find((g) => g.id === selection) || ordered[0];
-  // On phones the compact cards still take you straight to the full game.
+  // On phones the compact rows still take you straight to the full game.
   const split = desktop && Boolean(current);
   const scheduled = current && phase(current) === "upcoming";
   const chance = scheduled && pregameChance(inputs, current.gameDate, current.homeTeam?.abbrev, current.awayTeam?.abbrev);
@@ -195,24 +195,28 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
             onOpen={() => split ? setSelection(game.id) : openGame(game)} />
         ))}
       </div>
-      {split && (
-        <div className="gc gc-feature" key={current.id}>
-          <GameHero game={current} awayRecord={current.awayTeam.record} homeRecord={current.homeTeam.record} />
-          {scheduled ? (
-            <div className="gc-preview">
-              <strong>{networks(current)}</strong>
-              <PregameWinBar away={current.awayTeam.abbrev} home={current.homeTeam.abbrev} chance={chance} />
-              <WhatToWatch insight={insight} />
-              <GameLineups gameId={current.id} away={current.awayTeam} home={current.homeTeam} projectedOnly />
-            </div>
-          ) : (
-            <ShotMap game={current} live={phase(current) === "live"} compact />
-          )}
-          <button type="button" className="gc-open" onClick={() => openGame(current)}>
-            {scheduled ? "Game preview" : "Full game center"} →
-          </button>
+      {/* Beside the list on desktop (Beat the Pulse, the swing, then the selected game); under it on a phone. */}
+      {split ? (
+        <div className="scores-side">
+          {aside}
+          <div className="gc gc-feature" key={current.id}>
+            <GameHero game={current} awayRecord={current.awayTeam.record} homeRecord={current.homeTeam.record} />
+            {scheduled ? (
+              <div className="gc-preview">
+                <strong>{networks(current)}</strong>
+                <PregameWinBar away={current.awayTeam.abbrev} home={current.homeTeam.abbrev} chance={chance} />
+                <WhatToWatch insight={insight} />
+                <GameLineups gameId={current.id} away={current.awayTeam} home={current.homeTeam} projectedOnly />
+              </div>
+            ) : (
+              <ShotMap game={current} live={phase(current) === "live"} compact />
+            )}
+            <button type="button" className="gc-open" onClick={() => openGame(current)}>
+              {scheduled ? "Game preview" : "Full game center"} →
+            </button>
+          </div>
         </div>
-      )}
+      ) : aside}
     </section>
   );
 }

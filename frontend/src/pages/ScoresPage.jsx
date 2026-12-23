@@ -81,9 +81,8 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
       {/* Scores first: the games lead, with your team's game pinned to the top.
           Your team's card and the headlines follow; the morning digest lives on News. */}
       <p className="page-subtitle scores-date">{longDateLabel(date)} · times in {timeZoneName()}</p>
-      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} filter={filter} onFilter={setFilter} />
-      {isToday && <PickemCard />}
-      {isToday && <SwingOfTheNight />}
+      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} filter={filter} onFilter={setFilter}
+        aside={isToday ? <div className="scores-aside"><PickemCard /><SwingOfTheNight /></div> : null} />
       {myTeams.length > 0 ? (
         <MyTeamCard followed={myTeams} oddsByTeam={playoffOddsByTeam} teams={standings}
                     onUnfollow={(team, before) => setUndo({ team, before })} />
