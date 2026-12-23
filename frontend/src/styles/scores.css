@@ -1,5 +1,13 @@
 .scores-header { justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .scores-date { margin: 0 0 16px; }
+/* PP-027: All / Live filter above the game list. */
+.scoreboard-filter { display: flex; gap: 6px; margin: 0 0 10px; }
+.scoreboard-filter-button {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.scoreboard-filter-button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.gc-split > .scoreboard-filter { grid-column: 1 / -1; margin: 0; }
 .date-bar { display: flex; align-items: center; gap: 6px; }
 .date-bar-step, .date-bar-today {
   height: 34px;

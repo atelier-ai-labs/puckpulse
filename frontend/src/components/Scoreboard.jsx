@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { phase, sortGames, statusLabel } from "./gameStatus.js";
@@ -116,7 +116,7 @@ function orderGames(games, pinTeams) {
 // keeps showing last night's games until late morning, which put
 // yesterday's finals under today's date.
 // pinTeams: the followed teams, main first; their games lead the list.
-export default function Scoreboard({ date = null, pinTeams = [] }) {
+export default function Scoreboard({ date = null, pinTeams = [], filter = "all", onFilter = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const desktop = useSyncExternalStore(watchWidth, isWide);
@@ -140,7 +140,16 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
     else navigate(`/games/${game.id}`, { state: { from } });
   };
 
-  const ordered = orderGames(games, pinTeams);
+  const liveCount = games.filter((g) => phase(g) === "live").length;
+  const liveOnly = filter === "live";
+  // The last live game ending returns the list to All (PP-027), once the feed has answered.
+  useEffect(() => {
+    if (liveOnly && liveCount === 0 && status !== "loading" && status !== "error") onFilter?.("all");
+  }, [liveOnly, liveCount, status, onFilter]);
+  const allOrdered = orderGames(games, pinTeams);
+  const ordered = liveOnly && liveCount > 0 ? allOrdered.filter((g) => phase(g) === "live") : allOrdered;
+  // The selection is kept by game ID (never position) through clock updates and re-sorting, and survives the
+  // Live filter hiding it; if it isn't listed, the first game shows without the selection being forgotten.
   const current = ordered.find((g) => g.id === selection) || ordered[0];
   // On phones the compact cards still take you straight to the full game.
   const split = desktop && Boolean(current);
@@ -169,6 +178,15 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
       )}
       {status === "ready" && games.length === 0 && (
         <p className="scoreboard-empty">{date ? "No games on this day." : "No games scheduled today."}</p>
+      )}
+      {onFilter && (liveCount > 0 || liveOnly) && (
+        <div className="scoreboard-filter" role="group" aria-label="Filter games">
+          {[["all", "All"], ["live", "Live (" + liveCount + ")"]].map(([key, label]) => (
+            <button key={key} type="button" className="scoreboard-filter-button" aria-pressed={filter === key} onClick={() => onFilter(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
       )}
       <div className="scoreboard-games">
         {ordered.map((game) => (

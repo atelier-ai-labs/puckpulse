@@ -249,4 +249,29 @@ describe("Scoreboard taps (PP-011)", () => {
   it("opens the game page for another day's games", async () => {
     expect(await tap(/UTA at BOS/, { date: "2026-10-08" })).toBe("/games/1");
   });
+
+  it("filters to live games and returns to All when the last live game ends", async () => {
+    const onFilter = vi.fn();
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, live, finalOT] }) });
+    const { rerender } = render(<MemoryRouter><Scoreboard filter="live" onFilter={onFilter} /></MemoryRouter>);
+    await screen.findByRole("button", { name: /^PIT at WSH/ });
+    expect(screen.queryByRole("button", { name: /^UTA at BOS/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Live (1)" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(onFilter).toHaveBeenCalledWith("all");
+    expect(onFilter).toHaveBeenCalledTimes(1);
+
+    // Every game is now final: the Live filter hands back to All and the whole slate is listed.
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, { ...live, gameState: "OFF" }, finalOT] }) });
+    rerender(<MemoryRouter><Scoreboard key="x" filter="live" onFilter={onFilter} date="2026-10-08" /></MemoryRouter>);
+    await waitFor(() => expect(onFilter).toHaveBeenCalledTimes(2));
+    expect(await screen.findAllByRole("button", { name: / at / })).toHaveLength(3);
+  });
+
+  it("offers no Live filter when nothing is live", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [finalOT] }) });
+    render(<MemoryRouter><Scoreboard onFilter={() => {}} /></MemoryRouter>);
+    await screen.findByRole("button", { name: /^NSH at TOR/ });
+    expect(screen.queryByRole("button", { name: /Live/ })).toBeNull();
+  });
 });

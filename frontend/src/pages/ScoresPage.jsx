@@ -11,6 +11,7 @@ import { setSelectedDate } from "../utils/selectedDate.js";
 import { isValidISODate, longDateLabel, relativeDayLabel, shiftDate, todayISO } from "../utils/dates.js";
 
 const UNDO_MS = 8000;
+const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone?.replace(/_/g, " ") || "your local time";
 
 // The selected day lives in the URL (/?date=2026-10-06), so the back
 // button, refreshes, and shared links all keep it. No date = today.
@@ -32,6 +33,16 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
   useEffect(() => { setSelectedDate(isToday ? null : date); }, [date, isToday]);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
+
+  // The Live filter lives in the URL too, so Back from a game restores it. Only today has live games.
+  const filter = isToday && searchParams.get("filter") === "live" ? "live" : "all";
+  const setFilter = useCallback((next) => {
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev);
+      if (next === "live") params.set("filter", "live"); else params.delete("filter");
+      return params;
+    }, { replace: true });
+  }, [setSearchParams]);
 
   const goTo = (next) => {
     setSearchParams(next === today ? {} : { date: next });
@@ -68,8 +79,8 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
       </div>
       {/* Scores first: the games lead, with your team's game pinned to the top.
           Your team's card and the headlines follow; the morning digest lives on News. */}
-      <p className="page-subtitle scores-date">{longDateLabel(date)}</p>
-      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} />
+      <p className="page-subtitle scores-date">{longDateLabel(date)} · times in {timeZoneName()}</p>
+      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} filter={filter} onFilter={setFilter} />
       {isToday && <PickemCard />}
       {isToday && <SwingOfTheNight />}
       {myTeams.length > 0 ? (
