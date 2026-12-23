@@ -56,44 +56,46 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
 
   return (
     <main className="page">
-      {isToday && <PickemCard />}
-      <div className="page-header scores-header">
-        <h1>Scores</h1>
-        <div className="date-bar" role="group" aria-label="Choose a day">
-          <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, -1))} aria-label="Previous day">‹</button>
-          <div className="date-bar-picker-wrap">
-            <button
-              type="button"
-              className="date-bar-picker"
-              aria-haspopup="dialog"
-              aria-expanded={calendarOpen}
-              aria-label={`${relativeDayLabel(date, today)}, open calendar`}
-              onClick={() => setCalendarOpen((open) => !open)}
-            >
-              {relativeDayLabel(date, today)}
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
-            </button>
-            {calendarOpen && (
-              <GameCalendar value={date} today={today} onSelect={goTo} onClose={closeCalendar} />
+      <div className="scores-intro">
+        <div className="page-header scores-header">
+          <h1>Scores</h1>
+          <div className="date-bar" role="group" aria-label="Choose a day">
+            <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, -1))} aria-label="Previous day">‹</button>
+            <div className="date-bar-picker-wrap">
+              <button
+                type="button"
+                className="date-bar-picker"
+                aria-haspopup="dialog"
+                aria-expanded={calendarOpen}
+                aria-label={`${relativeDayLabel(date, today)}, open calendar`}
+                onClick={() => setCalendarOpen((open) => !open)}
+              >
+                {relativeDayLabel(date, today)}
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+              </button>
+              {calendarOpen && (
+                <GameCalendar value={date} today={today} onSelect={goTo} onClose={closeCalendar} />
+              )}
+            </div>
+            <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, 1))} aria-label="Next day">›</button>
+            {!isToday && (
+              <button type="button" className="date-bar-today" onClick={() => goTo(today)}>Today</button>
             )}
           </div>
-          <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, 1))} aria-label="Next day">›</button>
-          {!isToday && (
-            <button type="button" className="date-bar-today" onClick={() => goTo(today)}>Today</button>
-          )}
         </div>
+        {isToday && <PickemCard />}
+        <div className="day-strip" role="group" aria-label="Quick days">
+          {[[-1, "Yesterday"], [0, "Today"], [1, "Tomorrow"]].map(([n, label]) => {
+            const target = shiftDate(today, n);
+            return (
+              <button key={label} type="button" className="day-strip-button" aria-pressed={date === target} onClick={() => goTo(target)}>{label}</button>
+            );
+          })}
+        </div>
+        {/* Scores first: the games lead, with your team's game pinned to the top.
+            Your team's card and the headlines follow; the morning digest lives on News. */}
+        <p className="page-subtitle scores-date">{longDateLabel(date)}{countLabel} · times in {timeZoneName()}</p>
       </div>
-      <div className="day-strip" role="group" aria-label="Quick days">
-        {[[-1, "Yesterday"], [0, "Today"], [1, "Tomorrow"]].map(([n, label]) => {
-          const target = shiftDate(today, n);
-          return (
-            <button key={label} type="button" className="day-strip-button" aria-pressed={date === target} onClick={() => goTo(target)}>{label}</button>
-          );
-        })}
-      </div>
-      {/* Scores first: the games lead, with your team's game pinned to the top.
-          Your team's card and the headlines follow; the morning digest lives on News. */}
-      <p className="page-subtitle scores-date">{longDateLabel(date)}{countLabel} · times in {timeZoneName()}</p>
       <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} filter={filter} onFilter={setFilter}
         aside={isToday ? <div className="scores-aside"><SwingOfTheNight /></div> : null} />
       {myTeams.length > 0 ? (

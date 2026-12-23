@@ -40,7 +40,7 @@ describe("PickemCard", () => {
     mockApi();
     renderIt(<PickemCard />);
     expect(await screen.findByText(/PuckPulse is 42-25/)).toBeInTheDocument();
-    expect(screen.getByText("Can you beat PuckPulse?")).toBeInTheDocument();
+    expect(screen.getByText("Beat the Pulse")).toBeInTheDocument();
     expect(screen.getByLabelText("Leaderboard top three")).toHaveTextContent("1agent00 162Nate 73Mighty Ducks 1");
     expect(screen.getByRole("link")).toHaveAttribute("href", "/pickem");
     expect(screen.getByText("Play ›")).toBeInTheDocument();

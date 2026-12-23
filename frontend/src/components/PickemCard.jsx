@@ -38,7 +38,7 @@ export default function PickemCard() {
   const rankText = rank >= 0 ? `${ordinal(rank + 1)} of ${players.length}` : null;
   let headline, detail, cta;
   if (!me) {
-    headline = "Can you beat PuckPulse?";
+    headline = "Beat the Pulse";
     detail = <>Pick {games.length === 1 ? "the 1 game" : `${games.length} games`} still to start{pp?.graded ? <> · <span className="nowrap">PuckPulse is {pp.correct}-{pp.graded - pp.correct}</span></> : null}</>;
     cta = "Play";
   } else if (open.length > 0) {
