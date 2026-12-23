@@ -203,3 +203,23 @@ a.my-team-game:hover { border-color: var(--border-strong); }
   .my-team-home-name { font-size: 26px; }
   .my-team-home-identity { align-items: flex-start; }
 }
+
+.my-team-match {
+  display: block;
+  grid-column: 1 / -1;
+  border: 1px solid var(--pp-rule);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+  text-decoration: none;
+}
+.my-team-match-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  padding: 10px 14px;
+}
+.my-team-match-footer small { color: var(--text-dim); }

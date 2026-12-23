@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import GoalAlerts from "../components/GoalAlerts.jsx";
+import GameHero from "../components/GameHero.jsx";
+import { phase } from "../components/gameStatus.js";
+import { useSchedule } from "../hooks/useSchedule.js";
 import HeadlineList from "../components/HeadlineList.jsx";
 import { PlayoffLine, RecentResults, TeamPicker } from "../components/MyTeamCard.jsx";
 import { playoffPace, usePlayoffLine, useTeamSchedule } from "../hooks/useMyTeamData.js";
@@ -165,7 +168,9 @@ function TeamHome({ team, isMain, followed, odds, teams, onSelect, onFollow, onM
             </p>
           )}
           <section className="my-team-home-lead" aria-label="Next and latest games">
-            {data.live ? <LiveGame game={data.live} /> : next ? <NextGame game={next} /> : <NoGame />}
+            {data.live || (data.plays_today && next)
+              ? <TodayGame fixture={data.live || next} live={Boolean(data.live)} team={team.team_abbrev} />
+              : next ? <NextGame game={next} /> : <NoGame />}
             {data.recent?.[0] && <LatestResult game={data.recent[0]} />}
           </section>
         </>
@@ -242,6 +247,32 @@ function ScheduleUnavailable({ team, onRetry }) {
       </p>
       <button type="button" className="my-team-home-retry" onClick={onRetry}>Retry</button>
     </section>
+  );
+}
+
+// Reuse the day's shared scoreboard. Never borrow another game's clock or
+// substitute a missing score with zero while the two feeds catch up.
+function TodayGame({ fixture, live, team }) {
+  const { games, status, updatedAt } = useSchedule();
+  const game = games.find((g) => g.id === fixture.id);
+  const away = game?.awayTeam;
+  const home = game?.homeTeam;
+  if (!game || status !== "ready" || !updatedAt ||
+      away?.abbrev !== (fixture.home ? fixture.opponent : team) ||
+      home?.abbrev !== (fixture.home ? team : fixture.opponent) ||
+      (live && phase(game) === "upcoming") ||
+      (phase(game) !== "upcoming" && (away.score == null || home.score == null))) {
+    return live ? <LiveGame game={fixture} /> : <NextGame game={fixture} />;
+  }
+  const playing = phase(game) === "live";
+  return (
+    <Link className={`gc my-team-match${playing ? " my-team-home-live" : ""}`} to={`/games/${game.id}`}>
+      <GameHero game={game} />
+      <div className="my-team-match-footer">
+        <span>{phase(game) === "upcoming" ? "Open preview" : "Open Game Center"} ›</span>
+        {playing && <small>Updated {new Date(updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small>}
+      </div>
+    </Link>
   );
 }
 

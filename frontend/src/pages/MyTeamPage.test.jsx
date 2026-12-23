@@ -43,8 +43,9 @@ const FOLLOW_KEY = "nhl-dash:followed-teams";
 const followed = () => JSON.parse(window.localStorage.getItem(FOLLOW_KEY));
 
 // fetch by route; `schedules[abbrev]` is a body, or a number for an error status.
-function mockApi(schedules = {}, playoffLine = null) {
+function mockApi(schedules = {}, playoffLine = null, slate = []) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (url.includes("/games/date/")) return { ok: true, json: async () => ({ games: slate }) };
     if (playoffLine && url.endsWith("/playoff-line")) return { ok: true, json: async () => playoffLine };
     const team = /\/teams\/([A-Z]{3})\/schedule$/.exec(url)?.[1];
     if (team) {
@@ -134,6 +135,20 @@ describe("MyTeamPage (PP-022)", () => {
     expect(screen.getByText(/^Need\s~95\spts/)).toBeInTheDocument();
     expect(screen.getByText(/PuckPulse daily season simulation, as of/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /recent form/i })).not.toBeInTheDocument(); // one insight only
+  });
+
+  it("uses only the matching scoreboard clock when another game leads the slate", async () => {
+    window.localStorage.setItem(FOLLOW_KEY, JSON.stringify(["PIT"]));
+    const live = game(30, "CAR", { state: "LIVE", team_score: 2, opponent_score: 1 });
+    const matchup = { gameState: "LIVE", awayTeam: { abbrev: "CAR", score: 1 }, homeTeam: { abbrev: "PIT", score: 2 } };
+    mockApi({ PIT: schedule("PIT", { live }) }, null, [
+      { ...matchup, id: 29, clock: { timeRemaining: "01:23" } },
+      { ...matchup, id: 30, clock: { timeRemaining: "08:42" } },
+    ]);
+    renderPage();
+    const clock = await screen.findByText(/08:42/);
+    expect(clock.closest("a")).toHaveAttribute("href", "/games/30");
+    expect(screen.queryByText(/01:23/)).toBeNull();
   });
 
   it("shows a live game first, linked to its Game Center", async () => {
