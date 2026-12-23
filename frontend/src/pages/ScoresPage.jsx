@@ -34,8 +34,9 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
 
-  // The Live filter lives in the URL too, so Back from a game restores it. Only today has live games.
-  const filter = isToday && searchParams.get("filter") === "live" ? "live" : "all";
+  // The Live filter lives in the URL too, so Back from a game restores it. It applies to any day:
+  // a late game can still be live on yesterday's slate. The board drops it when nothing is live.
+  const filter = searchParams.get("filter") === "live" ? "live" : "all";
   const setFilter = useCallback((next) => {
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);

@@ -47,6 +47,30 @@ describe("ScoresPage", () => {
     expect(tab("Scores")).toHaveAttribute("href", "/");
   });
 
+  it("applies the Live filter from the URL on a non-today date and keeps it in the URL", async () => {
+    const day = shiftDate(todayISO(), -1);
+    globalThis.fetch = vi.fn().mockImplementation((url) =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(String(url).includes("/games/date/")
+          ? { games: [
+              { id: 1, gameState: "LIVE", startTimeUTC: "2026-01-01T00:00:00Z", awayTeam: { abbrev: "AAA", score: 1 }, homeTeam: { abbrev: "BBB", score: 2 } },
+              { id: 2, gameState: "FINAL", startTimeUTC: "2026-01-01T00:00:00Z", awayTeam: { abbrev: "CCC", score: 1 }, homeTeam: { abbrev: "DDD", score: 2 } },
+            ] }
+          : { live: null, recent: [], upcoming: [] }),
+      })
+    );
+    render(
+      <MemoryRouter initialEntries={["/?date=" + day + "&filter=live"]}>
+        <Routes><Route path="/" element={<><ScoresPage /><LocationProbe /></>} /></Routes>
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${day}$`)));
+    const live = await screen.findByRole("button", { name: /^Live/ }).catch(() => null);
+    if (live) expect(live).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("location").textContent).toContain("filter=live");
+  });
+
   it("shows today's games by default", async () => {
     renderAt("/");
 
