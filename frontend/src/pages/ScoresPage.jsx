@@ -6,6 +6,7 @@ import MyTeamCard, { TeamPicker } from "../components/MyTeamCard.jsx";
 import PickemCard from "../components/PickemCard.jsx";
 import SwingOfTheNight from "../components/SwingOfTheNight.jsx";
 import TopHeadlines from "../components/TopHeadlines.jsx";
+import { useSchedule } from "../hooks/useSchedule.js";
 import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 import { setSelectedDate } from "../utils/selectedDate.js";
 import { isValidISODate, longDateLabel, relativeDayLabel, shiftDate, todayISO } from "../utils/dates.js";
@@ -31,6 +32,9 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
   const date = isValidISODate(param) ? param : today;
   const isToday = date === today;
   useEffect(() => { setSelectedDate(isToday ? null : date); }, [date, isToday]);
+  const { games: dayGames, status: dayStatus } = useSchedule(isToday ? null : date);
+  const countLabel = dayStatus === "ready" || dayStatus === "stale"
+    ? ` · ${dayGames.length} ${dayGames.length === 1 ? "game" : "games"}` : "";
   const [calendarOpen, setCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
 
@@ -52,6 +56,7 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
 
   return (
     <main className="page">
+      {isToday && <PickemCard />}
       <div className="page-header scores-header">
         <h1>Scores</h1>
         <div className="date-bar" role="group" aria-label="Choose a day">
@@ -78,11 +83,19 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
           )}
         </div>
       </div>
+      <div className="day-strip" role="group" aria-label="Quick days">
+        {[[-1, "Yesterday"], [0, "Today"], [1, "Tomorrow"]].map(([n, label]) => {
+          const target = shiftDate(today, n);
+          return (
+            <button key={label} type="button" className="day-strip-button" aria-pressed={date === target} onClick={() => goTo(target)}>{label}</button>
+          );
+        })}
+      </div>
       {/* Scores first: the games lead, with your team's game pinned to the top.
           Your team's card and the headlines follow; the morning digest lives on News. */}
-      <p className="page-subtitle scores-date">{longDateLabel(date)} · times in {timeZoneName()}</p>
+      <p className="page-subtitle scores-date">{longDateLabel(date)}{countLabel} · times in {timeZoneName()}</p>
       <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} filter={filter} onFilter={setFilter}
-        aside={isToday ? <div className="scores-aside"><PickemCard /><SwingOfTheNight /></div> : null} />
+        aside={isToday ? <div className="scores-aside"><SwingOfTheNight /></div> : null} />
       {myTeams.length > 0 ? (
         <MyTeamCard followed={myTeams} oddsByTeam={playoffOddsByTeam} teams={standings}
                     onUnfollow={(team, before) => setUndo({ team, before })} />

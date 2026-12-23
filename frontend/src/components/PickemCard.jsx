@@ -25,9 +25,11 @@ export default function PickemCard() {
     return () => { cancelled = true; };
   }, [key, today]);
 
-  const games = scheduleGames.filter(pickable);
-  if (games.length === 0) return null;
-  const open = games.filter((g) => pickOpen(g));
+  // Only games that haven't started count: live and final games can't be picked any more.
+  const eligible = scheduleGames.filter(pickable);
+  const games = eligible.filter((g) => pickOpen(g));
+  if (eligible.length === 0 || (!me && games.length === 0)) return null;
+  const open = games;
   const picked = me ? games.filter((g) => me.picks?.[String(g.id)]).length : 0;
   const players = board?.players || [];
   const rank = me ? players.findIndex((p) => p.name === me.name) : -1;
@@ -37,7 +39,7 @@ export default function PickemCard() {
   let headline, detail, cta;
   if (!me) {
     headline = "Can you beat PuckPulse?";
-    detail = <>Pick tonight&apos;s {games.length} winners{pp?.graded ? <> · <span className="nowrap">PuckPulse is {pp.correct}-{pp.graded - pp.correct}</span></> : null}</>;
+    detail = <>Pick {games.length === 1 ? "the 1 game" : `${games.length} games`} still to start{pp?.graded ? <> · <span className="nowrap">PuckPulse is {pp.correct}-{pp.graded - pp.correct}</span></> : null}</>;
     cta = "Play";
   } else if (open.length > 0) {
     headline = picked === games.length ? "You're all set tonight" : `${picked} of ${games.length} picked`;
@@ -51,7 +53,7 @@ export default function PickemCard() {
   const leaders = players.slice(0, 3);
 
   return (
-    <Link className="pickem-promo" to="/pickem">
+    <Link className="pickem-promo pickem-promo-compact" to="/pickem">
       <span className="pickem-promo-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" /></svg>
       </span>

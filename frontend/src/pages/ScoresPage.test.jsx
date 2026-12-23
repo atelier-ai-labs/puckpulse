@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import ScoresPage from "./ScoresPage.jsx";
@@ -42,7 +42,7 @@ describe("ScoresPage", () => {
     await userEvent.click(tab("Explore"));
     await userEvent.click(tab("Scores"));
     expect(screen.getByTestId("location").textContent).toBe(day);
-    await userEvent.click(screen.getByRole("button", { name: "Today" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Quick days" })).getByRole("button", { name: "Today" }));
     await userEvent.click(tab("Explore"));
     expect(tab("Scores")).toHaveAttribute("href", "/");
   });
@@ -75,9 +75,13 @@ describe("ScoresPage", () => {
   it("shows today's games by default", async () => {
     renderAt("/");
 
-    expect(screen.getByText("Today")).toBeInTheDocument();
+    const strip = within(screen.getByRole("group", { name: "Quick days" }));
+    expect(strip.getByRole("button", { name: "Yesterday" })).toHaveAttribute("aria-pressed", "false");
+    expect(strip.getByRole("button", { name: "Today" })).toHaveAttribute("aria-pressed", "true");
+    expect(strip.getByRole("button", { name: "Tomorrow" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Around the NHL" })).toBeInTheDocument();
     await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${todayISO()}$`)));
-    expect(screen.queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Today" })).toHaveLength(1);
   });
 
   it("steps to the previous day and loads that day's games", async () => {
@@ -87,7 +91,8 @@ describe("ScoresPage", () => {
 
     const yesterday = shiftDate(todayISO(), -1);
     expect(screen.getByTestId("location")).toHaveTextContent(`/?date=${yesterday}`);
-    expect(screen.getByText("Yesterday")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yesterday, open calendar" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Quick days" })).getByRole("button", { name: "Yesterday" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${yesterday}$`)));
     expect(await screen.findByText("No games on this day.")).toBeInTheDocument();
   });
@@ -96,7 +101,7 @@ describe("ScoresPage", () => {
     renderAt("/?date=2026-10-06");
 
     await waitFor(() => expect(fetchedUrl()).toMatch(/\/games\/date\/2026-10-06$/));
-    await userEvent.click(screen.getByRole("button", { name: "Today" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Quick days" })).getByRole("button", { name: "Today" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
   });

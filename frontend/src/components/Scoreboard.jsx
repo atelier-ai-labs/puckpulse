@@ -149,15 +149,18 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
       {status === "ready" && games.length === 0 && (
         <p className="scoreboard-empty">{date ? "No games on this day." : "No games scheduled today."}</p>
       )}
-      {onFilter && (liveCount > 0 || liveOnly) && (
-        <div className="scoreboard-filter" role="group" aria-label="Filter games">
-          {[["all", "All"], ["live", "Live (" + liveCount + ")"]].map(([key, label]) => (
-            <button key={key} type="button" className="scoreboard-filter-button" aria-pressed={filter === key} onClick={() => onFilter(key)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="scoreboard-head">
+        <h2 className="scoreboard-title">Around the NHL</h2>
+        {onFilter && (liveCount > 0 || liveOnly) && (
+          <div className="scoreboard-filter" role="group" aria-label="Filter games">
+            {[["all", "All"], ["live", "Live (" + liveCount + ")"]].map(([key, label]) => (
+              <button key={key} type="button" className="scoreboard-filter-button" aria-pressed={filter === key} onClick={() => onFilter(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="scoreboard-games">
         {ordered.map((game) => (
           <GameCard key={game.id} game={game} mine={pinRank(game, pinTeams) >= 0} inputs={inputs}

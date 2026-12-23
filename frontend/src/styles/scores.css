@@ -1,7 +1,15 @@
 .scores-header { justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .scores-date { margin: 0 0 16px; }
 /* PP-027: All / Live filter above the game list. */
-.scoreboard-filter { display: flex; gap: 6px; margin: 0 0 10px; }
+.scoreboard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.scoreboard-title { margin: 0; font-size: 18px; }
+.scoreboard-filter { display: flex; gap: 6px; margin: 0; margin-left: auto; }
+.day-strip { display: flex; margin: 8px 0 10px; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.day-strip-button { flex: 1; min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.day-strip-button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.pickem-promo-compact { gap: 10px; margin: 0 0 10px; padding: 10px 14px; }
+.pickem-promo-compact .pickem-promo-leaders, .pickem-promo-compact .pickem-promo-icon { display: none; }
+.pickem-promo-compact { grid-template-columns: minmax(0, 1fr) auto; }
 .scoreboard-filter-button {
   min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px;
   background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;

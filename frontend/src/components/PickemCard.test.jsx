@@ -14,7 +14,11 @@ const BOARD = { players: [{ name: "agent00", correct: 16, graded: 34 }, { name: 
   { name: "Mighty Ducks", correct: 1, graded: 4 }, { name: "Fourth", correct: 0, graded: 2 }], puckpulse: { correct: 42, graded: 67 } };
 const ME = { name: "Nate", record: { correct: 7, graded: 10, pending: 0 }, vs_puckpulse: { games: 0 }, picks: { 1: "DET" } };
 
-function mockApi({ games = [OPEN, LIVE], posts = [] } = {}) {
+const OPEN2 = { ...OPEN, id: 3, awayTeam: { abbrev: "BOS" }, homeTeam: { abbrev: "NYR" } };
+const FINAL = { ...OPEN, id: 4, gameState: "OFF" };
+
+// Only games that haven't started count (2 upcoming + live + final = "of 2").
+function mockApi({ games = [OPEN, OPEN2, LIVE, FINAL], posts = [] } = {}) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (url, opts) => {
     const reply = (json) => ({ ok: true, status: 200, json: async () => json });
     if (opts?.body) posts.push([url, JSON.parse(opts.body)]);
