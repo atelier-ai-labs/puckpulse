@@ -144,7 +144,7 @@ function TeamCell({ row, following, onSelectTeam }) {
 
 // cutoff: mark where the division's guaranteed playoff spots end (a
 // division tab, not searching): the top 3 are in, the rest race for the wild cards.
-function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir, onSort, onClearSort, view = "standard", rankBy = "division_sequence", cutoff = false }) {
+function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir, onSort, onClearSort, view = "standard", rankBy = "division_sequence", cutoff = false, cutoffMode = "division" }) {
   const [following] = useFollowedTeams();
   // Copy before sorting so this never mutates the rows prop in place.
   const displayRows = sortBy ? sortRows(rows, sortBy, sortDir, playoffOddsByTeam) : [...rows].sort((a, b) => (rankBy === "wildcard_sequence" ? String(a.conference).localeCompare(String(b.conference)) : 0) || a[rankBy] - b[rankBy]);
@@ -157,7 +157,7 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
   const sort = { sortBy, sortDir, onSort };
   const advanced = view === "advanced";
   // rank + team + the view's stat columns
-  const columnCount = 2 + (advanced ? 2 + ADVANCED_SORT_COLUMNS.length : 12);
+  const columnCount = 2 + (advanced ? 2 + ADVANCED_SORT_COLUMNS.length : 11);
 
   return (
     <>
@@ -200,7 +200,10 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
             </tr>
           )}
           {displayRows.map((row, i) => (
-            <tr key={row.team_abbrev} onClick={() => onSelectTeam(row.team_abbrev)}>
+            <Fragment key={row.team_abbrev}>
+            {cutoff && cutoffMode === "division" && i === 3 && <tr className="standings-cutoff-row"><td colSpan={columnCount}>Wild-card race</td></tr>}
+            {cutoff && cutoffMode === "wildcard" && row.wildcard_sequence === 3 && <tr className="standings-cutoff-row"><td colSpan={columnCount}>Wild card cutoff</td></tr>}
+            <tr onClick={() => onSelectTeam(row.team_abbrev)}>
               <td className="col-rank">{rank(row, i)}{tieMark(i)}</td>
               <TeamCell row={row} following={following} onSelectTeam={onSelectTeam} />
               <td>{row.games_played}</td>
@@ -230,6 +233,7 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
                 </>
               )}
             </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -242,7 +246,8 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
         const streak = row.streak_code ? ` · ${row.streak_code}${row.streak_count}` : "";
         return (
           <Fragment key={row.team_abbrev}>
-            {cutoff && i === 3 && <div className="standings-cutoff" role="separator">Wild-card race</div>}
+            {cutoff && cutoffMode === "division" && i === 3 && <div className="standings-cutoff" role="separator">Wild-card race</div>}
+            {cutoff && cutoffMode === "wildcard" && row.wildcard_sequence === 3 && <div className="standings-cutoff" role="separator">Wild card cutoff</div>}
             <button
               className="standings-row"
               type="button"
@@ -253,12 +258,14 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
               {row.logo_url ? <img className="standings-row-logo" src={teamLogo(row.logo_url)} alt="" /> : <span className="standings-row-logo" />}
               <span className="standings-row-team">
                 <strong>{row.team_name}{following.includes(row.team_abbrev) && <FavoriteStar />}</strong>
-                <small>{row.wins}-{row.losses}-{row.ot_losses} · L10 {row.l10_wins}-{row.l10_losses}-{row.l10_ot_losses}{streak}</small>
+                <small>{row.wins}-{row.losses}-{row.ot_losses}<span className="standings-form"> · L10 {row.l10_wins}-{row.l10_losses}-{row.l10_ot_losses}{streak}</span></small>
               </span>
+              <span className="standings-num">{row.games_played ?? "—"}<small>GP</small></span>
+              <span className="standings-row-pts"><strong>{row.points}</strong><small>PTS</small></span>
+              <span className="standings-num">{row.goal_differential > 0 ? "+" : ""}{row.goal_differential ?? "—"}<small>DIFF</small></span>
               <span className={odds != null && Number(odds) >= 0.5 ? "standings-row-po po-in" : "standings-row-po"}>
                 <strong aria-label={odds == null ? "Playoff odds unavailable" : undefined}>{formatOdds(odds)}</strong><small>PO%</small>
               </span>
-              <span className="standings-row-pts"><strong>{row.points}</strong><small>PTS</small></span>
             </button>
           </Fragment>
         );

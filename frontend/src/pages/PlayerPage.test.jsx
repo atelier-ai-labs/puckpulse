@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import PlayerPage from "./PlayerPage.jsx";
 import usePageTitle from "../hooks/usePageTitle.js";
 
@@ -31,7 +31,28 @@ function renderAt(path, { state } = {}) {
   );
 }
 
+function OriginalRoster() {
+  return <p>{useLocation().search}</p>;
+}
+
 describe("PlayerPage", () => {
+  it("returns to the filtered original roster even when the player changed teams", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => player });
+    render(
+      <MemoryRouter initialEntries={[
+        "/teams/PIT?position=F",
+        { pathname: "/players/8477492", state: { from: "roster", teamAbbrev: "PIT" } },
+      ]}>
+        <Routes>
+          <Route path="/players/:playerId" element={<PlayerPage />} />
+          <Route path="/teams/PIT" element={<OriginalRoster />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /back to pit roster/i }));
+    expect(screen.getByText("?position=F")).toBeInTheDocument();
+  });
+
   it("shows a loading state, then the player once the fetch resolves", async () => {
     renderAt("/players/8477492");
 

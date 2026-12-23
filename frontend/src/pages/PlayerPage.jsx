@@ -19,10 +19,14 @@ function PlayerPage() {
   // roster, which is always a sensible destination and doesn't depend on
   // browser history existing at all.
   const cameFromLeaderboard = location.state?.from === "leaderboard";
+  const rosterTeam = location.state?.from === "roster" && location.state.teamAbbrev;
   const team = playerDetail?.team_abbrev;
-  const backLabel = cameFromLeaderboard ? "Back to Players" : team ? `Back to ${team} roster` : "Back to Players";
+  const backTeam = rosterTeam || team;
+  const backLabel = cameFromLeaderboard ? "Back to Players" : backTeam ? `Back to ${backTeam} roster` : "Back to Players";
   const handleBack = () => {
-    if (cameFromLeaderboard) navigate("/players");
+    // A traded player's current club can differ from the roster we opened.
+    if (rosterTeam) navigate(-1);
+    else if (cameFromLeaderboard) navigate("/players");
     else navigate(team ? `/teams/${team}` : "/players");
   };
 

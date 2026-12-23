@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import "./App.css";
 import { API_BASE, DIVISION_ORDER, LEAGUE_TAB, WILD_CARD_TAB, CONFERENCE_TABS } from "./config.js";
@@ -82,6 +82,7 @@ export default function NHLDashboard() {
   const [search, setSearch] = useState("");
   const [standingsSortBy, setStandingsSortBy] = useState(null);
   const [standingsSortDir, setStandingsSortDir] = useState("desc");
+  const standingsScroll = useRef(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -117,7 +118,17 @@ export default function NHLDashboard() {
     { initialData: [], transform: (data) => (Array.isArray(data) ? data : []) }
   );
 
-  const handleSelectTeam = (teamAbbrev) => navigate(`/teams/${teamAbbrev}`);
+  const handleSelectTeam = (teamAbbrev) => {
+    if (location.pathname === "/standings") standingsScroll.current = window.scrollY;
+    navigate(`/teams/${teamAbbrev}`);
+  };
+
+  useEffect(() => {
+    if (location.pathname !== "/standings" || standingsScroll.current == null) return;
+    const y = standingsScroll.current;
+    standingsScroll.current = null;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }, [location.pathname]);
 
   // Sorting is only offered on advanced columns, so leaving that view drops
   // the sort -- otherwise teams would stay ordered by a hidden column.
@@ -199,10 +210,11 @@ export default function NHLDashboard() {
           r.team_name.toLowerCase().includes(q) ||
           r.team_abbrev.toLowerCase().includes(q)
       );
-    } else if (activeDivision === WILD_CARD_TAB) {
+    } else if (activeDivision === WILD_CARD_TAB || activeDivision?.startsWith(`${WILD_CARD_TAB} —`)) {
       // Division leaders are secured out of the race; the rest rank by wild-card place, East then West.
       rows = rows
-        .filter((r) => !(r.wildcard_sequence === 0 && r.division_sequence <= 3))
+        .filter((r) => r.division_sequence > 3 && r.wildcard_sequence > 0)
+        .filter((r) => !activeDivision.includes(" — ") || r.conference === activeDivision.split(" — ")[1])
         .sort((a, b) => String(a.conference).localeCompare(String(b.conference)) || a.wildcard_sequence - b.wildcard_sequence);
     } else if (CONFERENCE_TABS.includes(activeDivision)) {
       rows = rows.filter((r) => r.conference === activeDivision);
@@ -233,7 +245,10 @@ export default function NHLDashboard() {
             path="/standings"
             element={standingsGate || (
               <StandingsPage
-                divisions={divisions.length ? [...divisions, WILD_CARD_TAB, ...CONFERENCE_TABS, LEAGUE_TAB] : divisions}
+                standings={standings}
+                favorite={favoriteTeam}
+                modelDate={playoffOdds.find((t) => t.season_id === standings[0]?.season_id)?.as_of_date}
+                divisions={divisions}
                 activeDivision={activeDivision}
                 onSelectDivision={setActiveDivision}
                 isSearching={isSearching}

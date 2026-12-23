@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useTeamSchedule } from "../hooks/useMyTeamData.js";
+import { gameTimeLabel, shortDateLabel } from "../utils/dates.js";
 import { formatToi } from "../utils/format.js";
 import TeamNews from "./TeamNews.jsx";
 import TeamSummary from "./TeamSummary.jsx";
@@ -149,8 +152,30 @@ const POSITION_FILTERS = [
   { key: "G", label: "Goalies" },
 ];
 
+function NextMatchup({ abbrev }) {
+  const { data, error } = useTeamSchedule(abbrev);
+  const game = data?.live || data?.upcoming?.[0];
+  if (!game?.id) {
+    return <p className="roster-matchup pp-muted">{error ? "Schedule unavailable" : data ? "No upcoming game scheduled" : "Loading schedule…"}</p>;
+  }
+  const when = game.start_time_utc ? gameTimeLabel(game.start_time_utc) : shortDateLabel(game.date) || "Time TBD";
+  return (
+    <Link className="roster-matchup pp-card" to={`/games/${game.id}`}>
+      <strong>{data.live ? "Live" : "Next game"} · {game.home ? "vs" : "at"} {game.opponent}</strong>
+      <span>{data.live ? "Game Center" : when} →</span>
+    </Link>
+  );
+}
+
 function RosterPanel({ team, roster, onSelectPlayer, onBack }) {
-  const [position, setPosition] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const position = POSITION_FILTERS.find((f) => f.key === params.get("position"))?.key ?? "all";
+  function setPosition(key) {
+    const next = new URLSearchParams(params);
+    if (key === "all") next.delete("position");
+    else next.set("position", key);
+    setParams(next, { replace: true });
+  }
   const show = (key) => position === "all" || position === key;
   const forwards = show("F") ? roster.filter((p) => ["C", "L", "R"].includes(p.position_code)) : [];
   const defensemen = show("D") ? roster.filter((p) => p.position_code === "D") : [];
@@ -160,8 +185,7 @@ function RosterPanel({ team, roster, onSelectPlayer, onBack }) {
     <main className="roster-panel">
       <button className="back-link" onClick={onBack}>&larr; Standings</button>
       <TeamSummary team={team} />
-      {team && <TeamNews abbrev={team.team_abbrev} />}
-      {team && <SeasonSimulator team={team} />}
+      {team && <NextMatchup abbrev={team.team_abbrev} />}
       <div className="view-toggle roster-filters" role="group" aria-label="Position filter">
         {POSITION_FILTERS.map((f) => (
           <button
@@ -178,7 +202,11 @@ function RosterPanel({ team, roster, onSelectPlayer, onBack }) {
       <SkaterTable label="Forwards" players={forwards} onSelectPlayer={onSelectPlayer} />
       <SkaterTable label="Defense" players={defensemen} onSelectPlayer={onSelectPlayer} />
       <GoalieTable players={goalies} onSelectPlayer={onSelectPlayer} />
+      {roster.length > 0 && !forwards.length && !defensemen.length && !goalies.length && <p>No players at this position.</p>}
+      {!roster.length && <p>Roster unavailable.</p>}
       {team && <LinesSection abbrev={team.team_abbrev} />}
+      {team && <TeamNews abbrev={team.team_abbrev} />}
+      {team && <SeasonSimulator team={team} />}
       <StatGlossary labels={{ ATOI: "TOI" }} terms={["GP", "G", "A", "PTS", "+/-", "ATOI", "SOG", "PIM", "W", "L", "OTL", "GAA", "SV%", "SO"]} />
     </main>
   );

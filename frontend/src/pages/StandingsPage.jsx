@@ -17,12 +17,15 @@ const WHOLE_TABLE_SCOPES = [LEAGUE_TAB, WILD_CARD_TAB, ...CONFERENCE_TABS];
 
 function rankKey(scope) {
   if (scope === LEAGUE_TAB) return "league_sequence";
-  if (scope === WILD_CARD_TAB) return "wildcard_sequence";
+  if (scope === WILD_CARD_TAB || scope?.startsWith(`${WILD_CARD_TAB} —`)) return "wildcard_sequence";
   if (CONFERENCE_TABS.includes(scope)) return "conference_sequence";
   return "division_sequence";
 }
 
 function StandingsPage({
+  standings = [],
+  favorite,
+  modelDate,
   divisions,
   activeDivision,
   onSelectDivision,
@@ -38,11 +41,26 @@ function StandingsPage({
   onSort,
   onClearSort,
 }) {
+  const mine = standings.find((t) => t.team_abbrev === favorite);
+  const wild = rankKey(activeDivision) === "wildcard_sequence";
+  const line = mine && standings.find((t) => t.conference === mine.conference && t.wildcard_sequence === 2);
+  const gap = line && mine.points - line.points;
+  const games = line && line.games_played - mine.games_played;
   return (
     <main>
       <div className="page-header page">
         <h1>Standings</h1>
       </div>
+      {mine && !isSearching && (
+        <div className="standings-favorite">
+          <strong>★ {mine.team_abbrev} · {mine.points} PTS</strong>
+          <span>{mine.division_sequence ? `#${mine.division_sequence} in ` : ""}{mine.division}</span>
+          {line && mine.division_sequence > 3 && <span>
+            {line === mine ? "Holds WC2" : gap === 0 ? "Tied on points with WC2" : `${Math.abs(gap)} pts ${gap > 0 ? "above" : "below"} WC2`}
+            {games > 0 && ` · ${games} game${games === 1 ? "" : "s"} in hand`}
+          </span>}
+        </div>
+      )}
       <div className="standings-controls">
         <DivisionTabs
           divisions={divisions}
@@ -65,10 +83,12 @@ function StandingsPage({
           ))}
         </div>
       </div>
+      {wild && !isSearching && <p className="standings-context">After each division’s top three, the next two teams in each conference qualify.</p>}
       <StandingsTable
         rows={visibleRows}
         rankBy={isSearching ? "division_sequence" : rankKey(activeDivision)}
         cutoff={!isSearching && !sortBy && !WHOLE_TABLE_SCOPES.includes(activeDivision)}
+        cutoffMode={wild ? "wildcard" : "division"}
         onSelectTeam={onSelectTeam}
         playoffOddsByTeam={playoffOddsByTeam}
         view={view}
@@ -78,6 +98,7 @@ function StandingsPage({
         onClearSort={onClearSort}
       />
       <p className="data-credit">
+        {view === "standard" && modelDate && <span>Model as of {modelDate}. </span>}
         {view === "advanced"
           ? "5-on-5 advanced stats (xG%, xGF, xGA, shots, PDO) from PuckPulse's own expected goals (xG), built from NHL play-by-play."
           : "Playoff odds (PO%) blend goals with PuckPulse's own expected goals (xG), built from NHL play-by-play."}
