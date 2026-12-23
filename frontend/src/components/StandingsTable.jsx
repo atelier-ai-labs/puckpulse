@@ -151,7 +151,7 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
   // While sorted by a stat, the rank is the place in that stat.
   const rank = (row, i) => (sortBy ? i + 1 : row[rankBy]);
   // Teams level on points keep the source order; mark the tie, never call it a clinch.
-  const level = (a, b) => a && b && a.points === b.points && a.conference === b.conference;
+  const level = (a, b) => a && b && a.points === b.points && (rankBy !== "wildcard_sequence" || a.conference === b.conference);
   const tied = (i) => !sortBy && (level(displayRows[i - 1], displayRows[i]) || level(displayRows[i], displayRows[i + 1]));
   const tieMark = (i) => tied(i) && <abbr className="tie-mark" title="Tied on points">T</abbr>;
   const sort = { sortBy, sortDir, onSort };
