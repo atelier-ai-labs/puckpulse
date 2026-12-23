@@ -1,87 +1,20 @@
 import { ordinal } from "../utils/ordinal.js";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { API_BASE } from "../config.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { formatOdds } from "../utils/playoffRace.js";
 import { gameTimeLabel } from "../utils/dates.js";
-import { cachedResponse, rememberResponse } from "../utils/responseCache.js";
-import { formatPct, pointsPace } from "../utils/pointsPace.js";
+import { formatPct } from "../utils/pointsPace.js";
 import GoalAlerts from "./GoalAlerts.jsx";
 import { MAX_FOLLOWED, useFollowedTeams } from "../hooks/useFavoriteTeam.js";
-
-const LIVE_REFRESH_MS = 30_000;
+import { playoffPace, usePlayoffLine, useTeamSchedule } from "../hooks/useMyTeamData.js";
 
 const versus = (game) => `${game.home ? "vs" : "@"} ${game.opponent}`;
-
-// Loads the team's schedule summary; refreshes every 30s while a game is live.
-function useTeamSchedule(abbrev) {
-  const url = `${API_BASE}/teams/${abbrev}/schedule`;
-  const [state, setState] = useState(() => {
-    const cached = cachedResponse(url);
-    return cached ? { abbrev, data: cached, error: false } : { abbrev: null, data: null, error: false };
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer = null;
-    const load = () =>
-      fetch(url)
-        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
-        .then((data) => {
-          if (cancelled) return;
-          rememberResponse(url, data);
-          setState({ abbrev, data, error: false });
-          if (data.live) timer = setTimeout(load, LIVE_REFRESH_MS);
-        })
-        .catch(() => !cancelled && setState((s) => ({ ...s, abbrev, error: true })));
-    load();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [abbrev, url]);
-
-  // Ignore a previous team's data while the new team's loads (its last copy shows meanwhile, if there is one).
-  return state.abbrev === abbrev ? state : { data: cachedResponse(url) ?? null, error: false };
-}
-
-const STALE_LINE_DAYS = 7;
-
-// The playoff line from the daily sim (GET /playoff-line): once-a-day data,
-// shown from the cache first. Never fetches /season-sim.
-function usePlayoffLine() {
-  const url = `${API_BASE}/playoff-line`;
-  const [data, setData] = useState(() => cachedResponse(url) ?? null);
-  useEffect(() => {
-    let cancelled = false;
-    fetch(url)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
-      .then((body) => {
-        if (cancelled || !body || typeof body !== "object" || !body.cutline) return;
-        rememberResponse(url, body);
-        setData(body);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
-  return data;
-}
-
-function isStale(asOf, now = Date.now()) {
-  if (!asOf) return true;
-  return now - new Date(`${asOf}T12:00:00Z`).getTime() > STALE_LINE_DAYS * 86_400_000;
-}
 
 const pts = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
 
 export function PlayoffLine({ data, team }) {
-  if (!data || data.games_remaining === 0 || isStale(data.as_of_date)) return null;
-  const row = data.teams?.[team.team_abbrev];
-  if (!row) return null;
-  const pace = pointsPace(data.cutline?.[row.conference], { ...row, clinch_indicator: team.clinch_indicator }, data.season_games);
+  const pace = playoffPace(data, team);
   if (!pace) return null;
 
   // One clean line: what it takes, and where the team is headed (named, since
@@ -156,7 +89,7 @@ function GameLine({ schedule }) {
   );
 }
 
-function RecentResults({ games }) {
+export function RecentResults({ games }) {
   if (!games.length) return null;
   return (
     <div className="my-team-recent">
