@@ -92,7 +92,7 @@ export default function WinProbability({ gameId, away, home, playoff = false, re
   const swingFor = (p) => (swing.team === "home" ? p : 1 - p);
 
   return (
-    <section className="boxscore-card win-prob">
+    <section className="boxscore-card win-prob" id="win-probability">
       <h2>Win probability</h2>
       <GameExplainer explanation={{ ...explainWinProbability(data, { away, home, final, winner }), definitions: DEFINITIONS }}
         away={away} home={home}
