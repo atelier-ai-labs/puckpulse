@@ -1,3 +1,4 @@
+import { tabDestination } from "../utils/selectedDate.js";
 import { Link, useLocation } from "react-router-dom";
 import { SECTIONS, sectionFor } from "./navSections.js";
 import { rememberTab } from "../hooks/useLaunchRoute.js";
@@ -63,7 +64,8 @@ export function SectionIcon({ name }) {
 // Bottom navigation on phones, within thumb reach like a native app.
 // Hidden on wider screens, where TopNav shows the same sections.
 function TabBar() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const active = sectionFor(pathname);
 
   return (
@@ -71,7 +73,7 @@ function TabBar() {
       {SECTIONS.map((section) => (
         <Link
           key={section.key}
-          to={section.to}
+          to={tabDestination(section, location)}
           className={section.key === active ? "tabbar-item tabbar-item-active" : "tabbar-item"}
           aria-current={section.key === active ? "page" : undefined}
           onClick={() => rememberTab(section.key)}

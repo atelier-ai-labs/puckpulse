@@ -2,6 +2,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import ScoresPage from "./ScoresPage.jsx";
+import TopNav from "../components/TopNav.jsx";
+import TabBar from "../components/TabBar.jsx";
 import { shiftDate, todayISO } from "../utils/dates.js";
 
 function LocationProbe() {
@@ -9,7 +11,7 @@ function LocationProbe() {
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderAt(path, props = {}) {
+function renderAt(path, props = {}, navigation = null) {
   globalThis.fetch = vi.fn().mockImplementation((url) =>
     Promise.resolve({
       ok: true,
@@ -18,8 +20,10 @@ function renderAt(path, props = {}) {
   );
   return render(
     <MemoryRouter initialEntries={[path]}>
+      {navigation}
       <Routes>
         <Route path="/" element={<><ScoresPage {...props} /><LocationProbe /></>} />
+        <Route path="/explore" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>
   );
@@ -29,6 +33,20 @@ function renderAt(path, props = {}) {
 const fetchedUrl = () => globalThis.fetch.mock.calls.map(([url]) => String(url)).filter((u) => u.includes("/games/date/")).at(-1);
 
 describe("ScoresPage", () => {
+  it.each([["desktop", TopNav], ["phone", TabBar]])("keeps the day across %s tab changes and clears it on Today", async (_, Nav) => {
+    renderAt("/", {}, <Nav />);
+    const tab = (name) => screen.getByRole("link", { name });
+    await userEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    const day = "/?date=" + shiftDate(todayISO(), -1);
+    expect(tab("Scores")).toHaveAttribute("href", day);
+    await userEvent.click(tab("Explore"));
+    await userEvent.click(tab("Scores"));
+    expect(screen.getByTestId("location").textContent).toBe(day);
+    await userEvent.click(screen.getByRole("button", { name: "Today" }));
+    await userEvent.click(tab("Explore"));
+    expect(tab("Scores")).toHaveAttribute("href", "/");
+  });
+
   it("shows today's games by default", async () => {
     renderAt("/");
 

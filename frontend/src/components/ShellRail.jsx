@@ -1,8 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import { useSchedule } from "../hooks/useSchedule.js";
 import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
-import { isValidISODate, relativeDayLabel, todayISO } from "../utils/dates.js";
-import { getSelectedDate } from "../utils/selectedDate.js";
+import { relativeDayLabel, todayISO } from "../utils/dates.js";
+import { scheduleDate } from "../utils/selectedDate.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { phase, sortGames, stateKey, statusLabel } from "./gameStatus.js";
 import { StateLabel } from "./ui/system.jsx";
@@ -14,19 +14,6 @@ import { StateLabel } from "./ui/system.jsx";
 // nothing) so the subscription, and its refresh timer, never restarts when
 // the fan changes tabs. Phones don't show it (the bottom bar and the Scores
 // tab serve them); CSS hides it below desktop width.
-
-// The day the shell follows: the Scores day in the URL, else the day the open
-// game was reached from, else today.
-function railDate(location) {
-  const fromSearch = (search) => {
-    const value = new URLSearchParams(search).get("date");
-    return isValidISODate(value) ? value : null;
-  };
-  if (location.pathname === "/") return fromSearch(location.search);
-  const from = location.state?.from;
-  if (typeof from === "string" && from.startsWith("/?")) return fromSearch(from.slice(1));
-  return getSelectedDate();
-}
 
 const gameId = (pathname) => pathname.match(/^\/games\/(\d+)/)?.[1];
 
@@ -69,7 +56,7 @@ function RailGame({ game, selected, from, replace }) {
 
 export default function ShellRail() {
   const location = useLocation();
-  const date = railDate(location);
+  const date = scheduleDate(location);
   const { games, status, retry } = useSchedule(date);
   const [following] = useFollowedTeams();
   if (location.pathname === "/") return null;

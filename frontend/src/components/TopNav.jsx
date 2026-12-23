@@ -1,3 +1,4 @@
+import { tabDestination } from "../utils/selectedDate.js";
 import { Link, useLocation } from "react-router-dom";
 import { SECTIONS, sectionFor } from "./navSections.js";
 import { SectionIcon } from "./TabBar.jsx";
@@ -22,7 +23,8 @@ function ThemeToggle({ theme, toggle }) {
 }
 
 function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => {} }) {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   // Same sections as the phone tab bar; Pick'em and betting research live under Explore (PP-018).
   const active = sectionFor(pathname);
 
@@ -38,7 +40,7 @@ function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => 
           {SECTIONS.map((section) => (
             <Link
               key={section.key}
-              to={section.to}
+              to={tabDestination(section, location)}
               className={section.key === active ? "nav-tab nav-tab-active" : "nav-tab"}
               aria-current={section.key === active ? "page" : undefined}
               onClick={() => rememberTab(section.key)}
