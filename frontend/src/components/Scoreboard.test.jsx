@@ -250,6 +250,18 @@ describe("Scoreboard taps (PP-011)", () => {
     expect(await tap(/UTA at BOS/, { date: "2026-10-08" })).toBe("/games/1");
   });
 
+  it("keeps Live while a cached pregame slate refreshes after puck drop", async () => {
+    const onFilter = vi.fn();
+    const date = "2026-10-09";
+    rememberResponse(`${API_BASE}/games/date/${date}`, { games: [upcoming] });
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, live] }) });
+    render(<MemoryRouter><Scoreboard date={date} filter="live" onFilter={onFilter} /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: /^UTA at BOS/ })).toBeInTheDocument();
+    await screen.findByRole("button", { name: /^PIT at WSH/ });
+    expect(screen.queryByRole("button", { name: /^UTA at BOS/ })).toBeNull();
+    expect(onFilter).not.toHaveBeenCalled();
+  });
+
   it("filters to live games and returns to All when the last live game ends", async () => {
     const onFilter = vi.fn();
     globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, live, finalOT] }) });

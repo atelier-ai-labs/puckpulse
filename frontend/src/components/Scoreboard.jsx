@@ -125,8 +125,9 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
   const liveOnly = filter === "live";
   // The last live game ending returns the list to All (PP-027), once the feed has answered.
   useEffect(() => {
-    if (liveOnly && liveCount === 0 && status !== "loading" && status !== "error") onFilter?.("all");
-  }, [liveOnly, liveCount, status, onFilter]);
+    // A cached pregame slate is also "ready", but has no successful refresh yet.
+    if (liveOnly && liveCount === 0 && status === "ready" && updatedAt != null) onFilter?.("all");
+  }, [liveOnly, liveCount, status, updatedAt, onFilter]);
   const allOrdered = orderGames(games, pinTeams);
   const ordered = liveOnly && liveCount > 0 ? allOrdered.filter((g) => phase(g) === "live") : allOrdered;
   // Every row opens its game directly, at every width; the side column (desktop) holds Beat the Pulse + swing.
