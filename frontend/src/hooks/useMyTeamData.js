@@ -35,7 +35,15 @@ export function useTeamSchedule(abbrev) {
           setState({ abbrev, data, error: false });
           if (data.live) timer = setTimeout(load, LIVE_REFRESH_MS);
         })
-        .catch(() => !cancelled && setState((s) => ({ ...s, abbrev, error: true })));
+        .catch(() => {
+          if (cancelled) return;
+          // Keep the copy showing only if it is this team's; never carry another team's schedule over.
+          setState((s) => ({
+            abbrev,
+            data: s.abbrev === abbrev ? s.data : cachedResponse(url) ?? null,
+            error: true,
+          }));
+        });
     load();
     return () => {
       cancelled = true;

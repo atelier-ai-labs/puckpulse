@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import MyTeamPage from "./MyTeamPage.jsx";
 import * as push from "../utils/push.js";
+import { clearResponseCache } from "../utils/responseCache.js";
 
 // PP-022 fixtures: first visit, one favorite, multiple favorites, unfollow and
 // an unavailable schedule. Network responses are local; shapes follow
@@ -244,6 +245,22 @@ describe("MyTeamPage (PP-022)", () => {
     expect(await screen.findByRole("link", { name: /next game/i })).toHaveAttribute("href", "/games/21");
     expect(screen.queryByRole("heading", { name: "Schedule unavailable" })).not.toBeInTheDocument();
     expect(followed()).toEqual(["PIT"]);
+  });
+
+  it("switching to a favorite whose schedule fails never shows the previous team's games", async () => {
+    clearResponseCache(); // no cached FLA copy: the failure must show the unavailable state
+    window.localStorage.setItem(FOLLOW_KEY, JSON.stringify(["PIT", "FLA"]));
+    mockApi({ PIT: schedule("PIT", { upcoming: [game(41, "OTT", { home: false })] }), FLA: 503 });
+    renderPage();
+    expect(await screen.findByRole("link", { name: /next game.*@ OTT/i })).toHaveAttribute("href", "/games/41");
+
+    await userEvent.click(screen.getByRole("button", { name: /FLA/ }));
+    expect(screen.getByRole("heading", { level: 1, name: "Florida Panthers" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Schedule unavailable" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /OTT/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /next game/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/latest result/i)).not.toBeInTheDocument();
+    expect(followed()).toEqual(["PIT", "FLA"]);
   });
 
   it("keeps a followed team on screen while the standings are unavailable", async () => {
