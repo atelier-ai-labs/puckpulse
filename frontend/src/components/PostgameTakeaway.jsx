@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { buildTakeaway } from "../utils/postgameTakeaway.js";
 import { Disclosure } from "./ui/system.jsx";
@@ -32,6 +32,7 @@ function reveal(hash) {
 // PuckPulse model, readings kept apart) opens on demand, and each piece links
 // to the Game Center view it comes from.
 export default function PostgameTakeaway({ game }) {
+  const location = useLocation();
   const id = useId();
   const shotMap = useFeed(`${API_BASE}/games/${game.id}/shot-map`);
   const winProbability = useFeed(`${API_BASE}/games/${game.id}/win-probability`);
@@ -67,7 +68,7 @@ export default function PostgameTakeaway({ game }) {
               {item.reading && (
                 <p className="gc-evidence-reading"><span className="gc-tag gc-tag-reading">Our reading</span> {item.reading}</p>
               )}
-              <Link className="gc-evidence-link" replace preventScrollReset
+              <Link className="gc-evidence-link" replace preventScrollReset state={location.state}
                 to={{ search: item.link.search, hash: item.link.hash }}
                 onClick={() => reveal(item.link.hash)}>
                 {item.link.label} <span aria-hidden="true">›</span>
