@@ -244,41 +244,6 @@
 
 /* Desktop scoreboard */
 .gc-nickname { display: none; }
-.gc-split { display: grid; grid-template-columns: minmax(268px, 32%) minmax(0, 1fr); gap: 20px; align-items: start; }
-/* PP-026: the Scores list stays in view while the selected game scrolls, and a long slate scrolls inside it. */
-.gc-split > .scoreboard-empty { grid-column: 1 / -1; margin: 0; }
-.gc-split .scoreboard-games { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden auto; position: sticky; top: 76px; max-height: calc(100vh - 96px); }
-.gc-split .scoreboard-game {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 102px;
-  grid-template-rows: auto auto;
-  gap: 3px 14px;
-  padding: 12px;
-  border: none;
-  border-radius: 0;
-}
-.gc-split .game-card-wrap + .game-card-wrap { border-top: 1px solid var(--border); }
-.gc-split .scoreboard-game:hover { background: var(--card-raised); }
-.gc-split .scoreboard-game[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
-.gc-split .game-card-status {
-  grid-area: 1 / 2 / 3;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  text-align: right;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.gc-split .game-card-tv { width: 100%; margin: 0; color: var(--text-dim); font-size: 11px; }
-.gc-split .game-card-wrap:has(.game-card-recap) .game-card-status { padding-bottom: 23px; }
-.gc-split .game-card-recap { top: auto; bottom: 13px; right: 12px; }
-.gc-split .game-card-logo { width: 38px; height: 29px; flex-basis: 38px; transform: scale(1.18); }
-.gc-split .game-card-record, .gc-split .game-card-abbrev { display: none; }
-.gc-split .gc-nickname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; }
-.gc-split .game-card-score { font-size: 23px; }
-.gc-feature { position: sticky; top: 83px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--card); }
-.gc-feature .gc-marquee { margin: 0; border-radius: 0; }
-.gc-feature .gc-open { width: 100%; padding: 12px; color: var(--accent-strong); font-weight: 650; border-top: 1px solid var(--border); }
-.gc-feature .gc-open:hover { background: var(--accent-soft); }
 .gc-preview { padding: 18px; text-align: center; }
 .gc-preview p { margin-bottom: 0; }
 .gc .gc-venue { white-space: normal; text-wrap: balance; }
@@ -357,11 +322,6 @@
   .gc .gc-stepper button { width: 38px; }
   .gc .gc-selected { gap: 10px; }
   .gc .gc-person { font-size: 13px; }
-}
-
-@media (min-width: 800px) and (max-width: 1010px) {
-  .gc-split .gc-nickname { display: none; }
-  .gc-split .game-card-abbrev { display: block; }
 }
 
 @media (max-width: 640px) {

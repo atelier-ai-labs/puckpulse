@@ -1,5 +1,24 @@
 .scores-header { justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .scores-date { margin: 0 0 16px; }
+/* PP-027: All / Live filter above the game list. */
+.scoreboard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.scoreboard-title { margin: 0; font-size: 18px; }
+.scoreboard-filter { display: flex; gap: 6px; margin: 0; margin-left: auto; }
+.day-strip { display: flex; margin: 8px 0 10px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.day-strip-button { flex: 1; min-height: 44px; padding: 0 4px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.day-strip-button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.scores-intro .pickem-promo-compact { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin: 10px 0; padding: 12px 14px; box-shadow: none; }
+.pickem-promo-compact :is(.pickem-promo-leaders, .pickem-promo-icon, .pickem-promo-eyebrow) { display: none; }
+.pickem-promo-compact .pickem-promo-cta { grid-column: auto; justify-self: end; color: var(--accent); padding: 0; background: transparent; }
+.scoreboard-filter-button {
+  min-width: 44px; min-height: 44px; padding: 0 8px; border: none; border-bottom: 2px solid transparent;
+  background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.scoreboard-filter-button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--accent); }
+@media (min-width: 800px) {
+  .scores-intro:has(.pickem-promo-compact) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); column-gap: 24px; }
+  .scores-intro .pickem-promo-compact { grid-column: 2; grid-row: 1 / 4; align-self: start; margin: 0; }
+}
 .date-bar { display: flex; align-items: center; gap: 6px; }
 .date-bar-step, .date-bar-today {
   height: 34px;
@@ -73,44 +92,76 @@
 .game-calendar-day.is-selected { background: var(--accent); color: var(--on-accent); }
 .game-calendar-day.is-selected small { color: var(--accent-bg-text); }
 .game-calendar-note { margin: 8px 0 0; color: var(--text-dim); font-size: 12px; text-align: center; }
+/* PP-027: one full-width stack of compact rows (~52px): away logo + code, score, centered clock/state,
+   score, home code + logo. The same list is the desktop board: sticky, scrolling inside itself. */
+.scores-aside { display: grid; gap: 12px; align-content: start; min-width: 0; margin-top: 16px; }
+.scores-aside > * { margin: 0 !important; }
+.scores-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.scores-side .scores-aside { margin-top: 0; }
+.scoreboard { min-width: 0; }
 .scoreboard-games {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 12px;
+  overflow: hidden auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
 }
+.game-card-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.game-card-wrap + .game-card-wrap { border-top: 1px solid var(--border); }
 .scoreboard-game {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(76px, auto) minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
+  min-height: 52px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.scoreboard-game:hover { border-color: var(--accent); }
-.game-card-wrap { position: relative; display: grid; }
-.game-card-recap { position: absolute; top: 9px; right: 10px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; text-decoration: none; }
+.scoreboard-game:hover { background: var(--card-raised); }
+.scoreboard-game:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.scoreboard-game[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+.scoreboard-game > .game-card-status { grid-area: 1 / 2; }
+.scoreboard-game > .game-card-team-away { grid-area: 1 / 1; }
+.scoreboard-game > .game-card-team-home { grid-area: 1 / 3; flex-direction: row-reverse; }
+.game-card-recap { margin-right: 10px; padding: 8px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .game-card-recap:hover { background: var(--accent-mid); }
-.game-card-live { border-color: var(--bad-line); }
-.game-card-status { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-dim); font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
 .game-card-live .game-card-status { color: var(--live); }
-.game-card-tv { margin-left: auto; overflow: hidden; font-weight: 500; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
+.game-card-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; min-width: 0; color: var(--text-dim); font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; }
+.game-card-tv { display: none; width: 100%; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .game-card-team { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
-.game-card-logo { width: 26px; height: 26px; flex: 0 0 26px; object-fit: contain; }
-.game-card-abbrev { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: 0.01em; }
-.game-card-record { color: var(--text-dim); font-size: 12px; }
-.game-card-score { margin-left: auto; font-family: var(--font-display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.game-card-chance { margin-left: auto; color: var(--text-dim); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.game-card-logo { width: 32px; height: 32px; flex: 0 0 32px; object-fit: contain; }
+.game-card-abbrev { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
+.game-card-record, .gc-nickname { display: none; }
+.game-card-score { margin-left: auto; font-family: var(--font-display); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.game-card-chance { margin-left: auto; color: var(--text-dim); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scoreboard-game > .game-card-team-home :is(.game-card-score, .game-card-chance) { margin-left: 0; margin-right: auto; }
+@media (max-width: 479px) { .game-card-chance { display: none; } }
+@media (min-width: 800px) {
+  .game-card-tv { display: block; }
+  .game-card-record { display: inline; }
+}
+/* Desktop: the list takes about two thirds and stays in view; Beat the Pulse and the swing sit beside it. */
+@media (min-width: 800px) {
+  .gc-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 0 24px; align-items: start; }
+  .gc-split > .scoreboard-empty { grid-column: 1 / -1; }
+  .gc-split > .scoreboard-head, .gc-split > .scoreboard-games { grid-column: 1; }
+  .gc-split .scoreboard-games { position: sticky; top: 76px; max-height: calc(100vh - 96px); }
+  .gc-split .scores-side { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow-y: auto; }
+  .gc-split:has(.scoreboard-empty) .scores-side { grid-row-start: 2; }
+}
 .game-card-team.is-loser { color: var(--text-dim); }
 .game-card-team.is-loser .game-card-logo { opacity: 0.6; }
 .scoreboard-empty { margin: 0 0 12px; color: var(--text-dim); font-size: 13px; }
 
 /* Your team's game, pinned first on the scoreboard. */
-.game-card-mine { border-color: var(--accent-line); }
-.game-card-status .favorite-star { margin-left: auto; }
+.game-card-mine { box-shadow: inset 3px 0 var(--accent-line); }
+.game-card-status .favorite-star { margin-left: 0; }
 /* A final's top-right corner holds the Recap link, so the star sits beside "Final" instead. */
 .game-card-final .game-card-status .favorite-star { margin-left: 0; }
 .scoreboard + .my-team-card, .scoreboard + .my-team-prompt { margin-top: 16px; }
@@ -129,6 +180,12 @@
 .swing-text strong { font-size: 14px; line-height: 1.3; }
 .swing-detail { color: var(--text-dim); font-size: 12px; }
 .swing-card .share-button { flex: none; }
+.scores-side .swing-card { flex-wrap: wrap; }
+.scores-side .swing-main { flex-basis: 100%; flex-direction: column-reverse; align-items: stretch; }
+.scores-side .swing-spark { width: 100%; height: 64px; }
+@media (max-width: 799px) {
+  .scores-side .swing-card { margin-top: 14px; }
+}
 @media (max-width: 640px) {
   .swing-spark { width: 72px; }
   .swing-card .share-button { padding: 6px 10px; }

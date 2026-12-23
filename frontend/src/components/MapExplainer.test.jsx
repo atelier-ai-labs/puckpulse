@@ -100,13 +100,12 @@ it("shows no explanation and no map controls when the map is unavailable", async
   expect(screen.queryByText("What you're seeing")).not.toBeInTheDocument();
 });
 
-it("explains the selected final game on the desktop scoreboard, and nothing on a no-game day", async () => {
+it("shows no map explanation on the Scores list, and nothing on a no-game day", async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   globalThis.fetch.mockImplementation((url) => response(url.includes("/games/date/") ? { games: [replayGame] } : replayShotMap));
   const { unmount } = render(<MemoryRouter><Scoreboard /></MemoryRouter>);
-  await screen.findByText("Shot map");
-  expect(line()).toMatch(/^Over the game, NJD had more shots on goal/);
-  expect(screen.getByRole("button", { name: /Full game center/ })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: /at / })).toBeEnabled();
+  expect(screen.queryByText("Shot map")).not.toBeInTheDocument();
   unmount();
 
   globalThis.fetch.mockImplementation(() => response({ games: [] }));

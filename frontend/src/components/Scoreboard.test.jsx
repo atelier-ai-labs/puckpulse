@@ -213,9 +213,9 @@ describe("Scoreboard with a favorite team", () => {
 });
 
 describe("Scoreboard taps (PP-011)", () => {
-  // These are phone taps. In the desktop split view a click selects the game in place.
+  // Rows navigate directly at every width; run these at the desktop width.
   beforeEach(() => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -238,8 +238,8 @@ describe("Scoreboard taps (PP-011)", () => {
     return screen.getByTestId("where").textContent;
   }
 
-  it("opens a game that hasn't started in its section of Tonight", async () => {
-    expect(await tap(/UTA at BOS/)).toBe("/tonight#game-1");
+  it("opens a game that hasn't started straight in Game Center", async () => {
+    expect(await tap(/UTA at BOS/)).toBe("/games/1");
   });
 
   it("still opens a live game's box score", async () => {
@@ -248,5 +248,42 @@ describe("Scoreboard taps (PP-011)", () => {
 
   it("opens the game page for another day's games", async () => {
     expect(await tap(/UTA at BOS/, { date: "2026-10-08" })).toBe("/games/1");
+  });
+
+  it("keeps Live while a cached pregame slate refreshes after puck drop", async () => {
+    const onFilter = vi.fn();
+    const date = "2026-10-09";
+    rememberResponse(`${API_BASE}/games/date/${date}`, { games: [upcoming] });
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, live] }) });
+    render(<MemoryRouter><Scoreboard date={date} filter="live" onFilter={onFilter} /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: /^UTA at BOS/ })).toBeInTheDocument();
+    await screen.findByRole("button", { name: /^PIT at WSH/ });
+    expect(screen.queryByRole("button", { name: /^UTA at BOS/ })).toBeNull();
+    expect(onFilter).not.toHaveBeenCalled();
+  });
+
+  it("filters to live games and returns to All when the last live game ends", async () => {
+    const onFilter = vi.fn();
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, live, finalOT] }) });
+    const { rerender } = render(<MemoryRouter><Scoreboard filter="live" onFilter={onFilter} /></MemoryRouter>);
+    await screen.findByRole("button", { name: /^PIT at WSH/ });
+    expect(screen.queryByRole("button", { name: /^UTA at BOS/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Live (1)" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(onFilter).toHaveBeenCalledWith("all");
+    expect(onFilter).toHaveBeenCalledTimes(1);
+
+    // Every game is now final: the Live filter hands back to All and the whole slate is listed.
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, { ...live, gameState: "OFF" }, finalOT] }) });
+    rerender(<MemoryRouter><Scoreboard key="x" filter="live" onFilter={onFilter} date="2026-10-08" /></MemoryRouter>);
+    await waitFor(() => expect(onFilter).toHaveBeenCalledTimes(2));
+    expect(await screen.findAllByRole("button", { name: / at / })).toHaveLength(3);
+  });
+
+  it("offers no Live filter when nothing is live", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [finalOT] }) });
+    render(<MemoryRouter><Scoreboard onFilter={() => {}} /></MemoryRouter>);
+    await screen.findByRole("button", { name: /^NSH at TOR/ });
+    expect(screen.queryByRole("button", { name: /Live/ })).toBeNull();
   });
 });

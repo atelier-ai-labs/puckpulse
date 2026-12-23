@@ -334,7 +334,7 @@ docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-027 — League Scores and daily game selection
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Goal:** Find any game by date and follow it through the final.
 
