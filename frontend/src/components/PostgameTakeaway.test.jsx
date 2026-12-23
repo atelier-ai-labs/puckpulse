@@ -80,6 +80,30 @@ it("matches the numbers the shot map shows and opens the linked view and play", 
   expect(map().getByText(/Goal · OT · 00:36/)).toBeInTheDocument();
 });
 
+it("keeps the return path after following an evidence link", async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal("fetch", vi.fn((url) => {
+    if (url.includes("/shot-map")) return Promise.resolve({ ok: true, json: async () => closeShotMap });
+    if (url.includes("/win-probability")) return Promise.resolve({ ok: true, json: async () => closeWinProbability });
+    if (url.includes("/boxscore")) return Promise.resolve({ ok: true, json: async () => closeGame });
+    return Promise.resolve({ ok: false, json: async () => ({}) });
+  }));
+  render(
+    <MemoryRouter initialEntries={[{ pathname: `/games/${closeGame.id}`, state: { from: "/team/MIN" } }]}>
+      <Routes><Route path="/games/:gameId" element={<GamePage />} /></Routes>
+    </MemoryRouter>,
+  );
+  const card = await takeaway();
+  await screen.findByText("Danger map");
+  const back = () => screen.getAllByRole("link").find((a) => a.classList.contains("back-link"));
+  expect(back()).toHaveAttribute("href", "/team/MIN");
+  await user.click(card.getByText("See the evidence"));
+  const xgItem = within(card.getByRole("heading", { name: "Expected goals (xG)" }).closest("li"));
+  await user.click(xgItem.getByRole("link", { name: /See the danger map/ }));
+  expect(map().getByRole("button", { name: "Danger map" })).toHaveAttribute("aria-pressed", "true");
+  expect(back()).toHaveAttribute("href", "/team/MIN");
+});
+
 it("opens the requested view from a shared link", async () => {
   renderFinal(lopsidedGame, { shotMap: lopsidedShotMap, entry: `/games/${lopsidedGame.id}?view=danger&en=off#shot-map` });
   await takeaway();
