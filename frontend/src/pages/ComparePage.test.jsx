@@ -47,22 +47,28 @@ describe("ComparePage return and compatibility", () => {
       const id = String(url).match(/\/players\/(\d+)$/)?.[1];
       return { ok: Boolean(PLAYERS[id]), json: async () => PLAYERS[id] };
     });
+    // History: roster -> profile -> compare. Back must land on the profile, and one more back on the roster.
     render(
-      <MemoryRouter initialEntries={[{ pathname: "/compare", search: "?a=8478402",
-        state: { returnTo: { pathname: "/players/8478402", state: { from: "leaderboard" } }, backLabel: "Back to McDavid" } }]}>
+      <MemoryRouter initialEntries={["/teams/EDM", "/players/8478402",
+        { pathname: "/compare", search: "?a=8478402",
+          state: { returnTo: { pathname: "/players/8478402", state: { from: "roster" } }, backLabel: "Back to McDavid" } }]}
+                    initialIndex={2}>
         <Routes>
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/players/:id" element={<p>Profile page</p>} />
+          <Route path="/teams/:abbrev" element={<p>Roster page</p>} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("link", { name: /Back to McDavid/ })).toHaveAttribute("href", "/players/8478402");
+    expect(await screen.findByRole("button", { name: /Back to McDavid/ })).toBeInTheDocument();
     await userEvent.type(await screen.findByLabelText("Player 2"), "roy");
     // A goalie can't be compared with a skater: shown, but not selectable.
     expect(await screen.findByRole("button", { name: /Patrick Roy/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Wayne Gretzky/ })).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: /Wayne Gretzky/ }));
-    expect(await screen.findByRole("link", { name: /Back to McDavid/ })).toBeInTheDocument();
+    const back = await screen.findByRole("button", { name: /Back to McDavid/ });
+    await userEvent.click(back);
+    expect(await screen.findByText("Profile page")).toBeInTheDocument();
   });
 });
 

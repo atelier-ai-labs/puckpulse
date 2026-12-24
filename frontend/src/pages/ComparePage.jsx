@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import PlayerPicker from "../components/PlayerPicker.jsx";
@@ -45,6 +45,7 @@ function Side({ slot, player, status, onPick, onClear, group }) {
 export default function ComparePage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const ids = { a: validId(params.get("a")), b: validId(params.get("b")) };
   const a = useFetchWithStatus(ids.a ? `${API_BASE}/players/${ids.a}` : null);
   const b = useFetchWithStatus(ids.b ? `${API_BASE}/players/${ids.b}` : null);
@@ -87,7 +88,7 @@ export default function ComparePage() {
   return (
     <main className="page compare-page">
       {returnTo?.pathname && (
-        <Link className="back-link" replace to={returnTo.pathname} state={returnTo.state}>&larr; {location.state.backLabel || "Back"}</Link>
+        <button type="button" className="back-link" onClick={() => navigate(-1)}>&larr; {location.state.backLabel || "Back"}</button>
       )}
       <div className="page-header compare-header">
         <h1>Compare players</h1>
