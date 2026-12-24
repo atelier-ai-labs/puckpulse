@@ -10,9 +10,9 @@ const SKATER_LOG = [
   { key: "goals", label: "G" },
   { key: "assists", label: "A" },
   { key: "points", label: "PTS", highlight: true },
-  { key: "plus_minus", label: "+/-" },
-  { key: "shots", label: "SOG" },
-  { key: "toi", label: "TOI" },
+  { key: "plus_minus", label: "+/-", optional: true },
+  { key: "shots", label: "SOG", optional: true },
+  { key: "toi", label: "TOI", optional: true },
 ];
 const GOALIE_LOG = [
   { key: "shots_against", label: "SA" },
@@ -20,6 +20,8 @@ const GOALIE_LOG = [
   { key: "save_pctg", label: "SV%", highlight: true },
   { key: "toi", label: "TOI" },
 ];
+
+const cellClass = (c) => [c.highlight && "col-pts", c.optional && "col-optional"].filter(Boolean).join(" ") || undefined;
 
 function show(key, value) {
   if (value == null) return "—";
@@ -83,7 +85,7 @@ export default function PlayerGameLog({ player, seasonId }) {
             <tr>
               <th className="col-team">DATE</th>
               <th>OPP</th>
-              {columns.map((c) => <th key={c.key} className={c.highlight ? "col-pts" : undefined}>{c.label}</th>)}
+              {columns.map((c) => <th key={c.key} className={cellClass(c)}>{c.label}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -93,7 +95,7 @@ export default function PlayerGameLog({ player, seasonId }) {
                   {g.game_id ? <Link to={`/games/${g.game_id}`} aria-label={`Open game ${g.game_date}`}>{g.game_date}</Link> : g.game_date}
                 </td>
                 <td>{g.home ? "vs" : "@"} {g.opponent_abbrev}{g.team_abbrev && g.team_abbrev !== player.team_abbrev ? ` (${g.team_abbrev})` : ""}</td>
-                {columns.map((c) => <td key={c.key} className={c.highlight ? "col-pts" : undefined}>{show(c.key, g[c.key])}</td>)}
+                {columns.map((c) => <td key={c.key} className={cellClass(c)}>{show(c.key, g[c.key])}</td>)}
               </tr>
             ))}
           </tbody>

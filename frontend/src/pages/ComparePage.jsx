@@ -87,7 +87,7 @@ export default function ComparePage() {
   return (
     <main className="page compare-page">
       {returnTo?.pathname && (
-        <Link className="back-link" to={returnTo.pathname} state={returnTo.state}>&larr; {location.state.backLabel || "Back"}</Link>
+        <Link className="back-link" replace to={returnTo.pathname} state={returnTo.state}>&larr; {location.state.backLabel || "Back"}</Link>
       )}
       <div className="page-header compare-header">
         <h1>Compare players</h1>
