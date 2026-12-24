@@ -396,7 +396,7 @@ docs/design/STANDINGS_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-030 — Player search, profiles and comparison
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Goal:** Find a player and compare their season with a peer.
 

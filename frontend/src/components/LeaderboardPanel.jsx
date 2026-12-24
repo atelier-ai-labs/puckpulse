@@ -1,7 +1,7 @@
 import { teamLogo } from "../utils/teamLogo.js";
 import { formatSeasonLabel } from "../utils/formatSeasonLabel.js";
 import { useState, useMemo, useEffect } from "react";
-import StatAbbr from "./StatAbbr.jsx";
+import { glossaryEntry } from "../utils/statGlossary.js";
 import StatGlossary from "./StatGlossary.jsx";
 import AllPlayerSearch from "./AllPlayerSearch.jsx";
 import { formatSigned, formatToi } from "../utils/format.js";
@@ -190,8 +190,8 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, 
                   onClick={() => handleSort(col.key)}
                   aria-sort={col.key === sortKey ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
                 >
-                  <button type="button" className="sort-header-btn">
-                    <StatAbbr term={col.label} />{col.key === sortKey ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+                  <button type="button" className="sort-header-btn" title={glossaryEntry(col.label)?.name}>
+                    {col.label}{col.key === sortKey ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
                   </button>
                 </th>
               ))}
