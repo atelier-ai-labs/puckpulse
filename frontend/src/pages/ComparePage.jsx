@@ -83,7 +83,8 @@ export default function ComparePage() {
     ? (adjusted ? compareRows(eraAdjust(pa, era), eraAdjust(pb, era)) : compareRows(pa, pb))
     : [];
   const refLabel = era ? formatSeasonLabel(era.reference_season) : "";
-  const sections = [...new Set(rows.map((r) => r.section))];
+  const sections = [...new Set(rows.map((r) => r.section))].sort((a, b) =>
+    Number(b === "This season") - Number(a === "This season"));
 
   return (
     <main className="page compare-page">
@@ -133,7 +134,7 @@ export default function ComparePage() {
             return (
               <div key={r.label} className="compare-row">
                 <span className={win === "a" ? "compare-value compare-win" : "compare-value"}>{r.a == null ? "—" : r.show(r.a)}</span>
-                <span className="compare-label">{r.label}</span>
+                <span className="compare-label">{r.label}{r.better === "low" && " (lower is better)"}</span>
                 <span className={win === "b" ? "compare-value compare-win" : "compare-value"}>{r.b == null ? "—" : r.show(r.b)}</span>
               </div>
             );

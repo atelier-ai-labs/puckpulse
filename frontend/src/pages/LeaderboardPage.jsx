@@ -9,7 +9,7 @@ import LeaderboardPanel from "../components/LeaderboardPanel.jsx";
 let savedView = null;
 const rememberView = (view) => { savedView = view; };
 
-function LeaderboardPage() {
+function LeaderboardPage({ seasonId }) {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const location = useLocation();
@@ -35,7 +35,7 @@ function LeaderboardPage() {
         <div className="status-line status-error">Couldn't load player stats.</div>
       )}
       {leadersStatus === "ready" && (
-        <LeaderboardPanel players={leaders} onSelectPlayer={handleSelectPlayer} initialView={initialView} onViewChange={rememberView} />
+        <LeaderboardPanel seasonId={seasonId} players={leaders} onSelectPlayer={handleSelectPlayer} initialView={initialView} onViewChange={rememberView} />
       )}
     </>
   );

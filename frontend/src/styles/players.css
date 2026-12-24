@@ -148,3 +148,13 @@
 .player-hof { padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .player-former { margin: 10px 0 0; color: var(--text-dim); font-size: 13px; }
 .player-war .player-card-note { margin-top: 6px; }
+.players-heading { display: flex; align-items: center; justify-content: space-between; }
+.players-heading small { color: var(--text-dim); font-size: 13px; }
+.players-sort { display: none; }
+@media (max-width: 640px) {
+  .players-sort { display: flex; gap: 10px; align-items: center; margin: 8px var(--gutter); font-size: 13px; color: var(--text-dim); }
+  .players-sort select, .players-sort button { color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 8px; min-height: 40px; padding: 0 12px; font: inherit; }
+  .players-sort select { margin-left: 4px; }
+  .leaderboard-group-tabs .division-tab, .leaderboard-panel .leaderboard-search, .player-form .view-toggle-btn { min-height: 40px; }
+}
+.player-stats-table a { color: var(--accent); text-underline-offset: 3px; }

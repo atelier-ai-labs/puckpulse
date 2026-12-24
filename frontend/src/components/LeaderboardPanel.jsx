@@ -1,4 +1,5 @@
 import { teamLogo } from "../utils/teamLogo.js";
+import { formatSeasonLabel } from "../utils/formatSeasonLabel.js";
 import { useState, useMemo, useEffect } from "react";
 import StatAbbr from "./StatAbbr.jsx";
 import StatGlossary from "./StatGlossary.jsx";
@@ -57,7 +58,7 @@ function getVisiblePages(current, total) {
   return pages;
 }
 
-function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange }) {
+function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, seasonId }) {
   const [group, setGroup] = useState(initialView?.group ?? "skaters"); // skaters | goalies
   const [sortKey, setSortKey] = useState(initialView?.sortKey ?? "points");
   const [sortDir, setSortDir] = useState(initialView?.sortDir ?? "desc");
@@ -134,6 +135,10 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange }
 
   return (
     <div className="leaderboard-panel">
+      <div className="page-header page players-heading">
+        <h1>Players</h1>
+        <small>{seasonId && `${formatSeasonLabel(seasonId)} · `}Regular season</small>
+      </div>
       <div className="leaderboard-controls">
         <div className="leaderboard-group-tabs">
           <button
@@ -152,11 +157,18 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange }
         <input
           className="search-input leaderboard-search"
           placeholder="Find a player..."
+          aria-label="Find a player or team"
           value={search}
           onChange={(e) => handleSearchChange(e.target.value)}
         />
       </div>
 
+      <div className="players-sort">
+        <label>Sort by <select value={sortKey} onChange={(e) => handleSort(e.target.value)}>
+          {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+        </select></label>
+        <button type="button" onClick={() => handleSort(sortKey)}>{sortDir === "desc" ? "High to low" : "Low to high"}</button>
+      </div>
       <div className="status-line">
         {isSearching
           ? `${sorted.length} result${sorted.length === 1 ? "" : "s"} for "${search.trim()}"${totalPages > 1 ? ` — page ${effectivePage} of ${totalPages}` : ""}`
@@ -176,8 +188,11 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange }
                   key={col.key}
                   className={col.key === sortKey ? "sortable-col sortable-col-active" : "sortable-col"}
                   onClick={() => handleSort(col.key)}
+                  aria-sort={col.key === sortKey ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
                 >
-                  <StatAbbr term={col.label} />{col.key === sortKey ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+                  <button type="button" className="sort-header-btn">
+                    <StatAbbr term={col.label} />{col.key === sortKey ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+                  </button>
                 </th>
               ))}
             </tr>
@@ -194,7 +209,14 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange }
                 <td className="col-team">
                   {p.team_logo_url && <img className="leaderboard-team-logo" src={teamLogo(p.team_logo_url)} alt="" />}
                   <span className="team-abbrev">{p.team_abbrev}</span>
-                  <span className="team-name" title={`${p.first_name} ${p.last_name}`}>{p.first_name} {p.last_name}</span>
+                  <a className="team-name team-link" href={`/players/${p.player_id}`}
+                     onClick={(event) => {
+                       event.stopPropagation();
+                       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                       event.preventDefault();
+                       onSelectPlayer(p.player_id);
+                     }}
+                     title={`${p.first_name} ${p.last_name}`}>{p.first_name} {p.last_name}</a>
                 </td>
                 {columns.map((col) => (
                   <td key={col.key} className={col.key === sortKey ? "col-pts" : ""}>

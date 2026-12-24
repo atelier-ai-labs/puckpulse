@@ -62,9 +62,15 @@ export function compareRows(a, b) {
     add("Best season", "Points", (p) => bestOf(p)?.points, whole);
     add("Best season", "Goals", (p) => bestOf(p)?.goals, whole);
   }
-  if (now(a) || now(b)) {
+  if ((now(a) || now(b)) && (!now(a) || !now(b) || now(a).season_id === now(b).season_id)) {
     add("This season", "Games", (p) => now(p)?.games_played, whole, null);
     add("This season", goalie ? "Wins" : "Points", (p) => now(p)?.[goalie ? "wins" : "points"], whole);
+    if (goalie) {
+      add("This season", "Save %", (p) => now(p)?.save_pctg, savePct);
+      add("This season", "Goals against avg", (p) => now(p)?.goals_against_avg, fixed(2), "low");
+    } else {
+      add("This season", "Points per game", (p) => perGame(now(p)?.points, now(p)?.games_played), fixed(2));
+    }
     add("This season", "WAR", (p) => p.war?.war, (v) => (v == null ? "—" : formatSigned(v, 2)));
   }
   return rows;
