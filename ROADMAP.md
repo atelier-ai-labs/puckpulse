@@ -378,7 +378,7 @@ docs/design/SCORES_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-029 — Standings to team roster
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Goal:** Follow the playoff race into any team and roster.
 

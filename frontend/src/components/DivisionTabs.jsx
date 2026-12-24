@@ -1,25 +1,47 @@
-// Phones fit all five tabs (four divisions and NHL) in one row with this short label.
-const SHORT = { Metropolitan: "METRO" };
+import { LEAGUE_TAB, WILD_CARD_TAB, CONFERENCE_TABS } from "../config.js";
 
 function DivisionTabs({ divisions, active, onSelect, disabled }) {
+  const mode = active === LEAGUE_TAB ? "league"
+    : CONFERENCE_TABS.includes(active) ? "conference"
+    : active?.startsWith(WILD_CARD_TAB) ? "wildcard" : "division";
+  const scopes = mode === "division" ? divisions : mode === "conference" || mode === "wildcard" ? CONFERENCE_TABS : [];
+  const currentScope = mode === "wildcard" ? (active?.split(" — ")[1] || CONFERENCE_TABS[0]) : scopes.includes(active) ? active : scopes[0];
+  const conference = CONFERENCE_TABS.includes(currentScope) ? currentScope
+    : ["Central", "Pacific"].includes(active) ? "Western" : "Eastern";
+  const selectMode = (next) => {
+    if (next === mode) return;
+    if (next === "division") onSelect(divisions[0]);
+    if (next === "conference") onSelect(conference);
+    if (next === "wildcard") onSelect(`${WILD_CARD_TAB} — ${conference}`);
+    if (next === "league") onSelect(LEAGUE_TAB);
+  };
   return (
-    <div className={disabled ? "division-tabs division-tabs-disabled" : "division-tabs"}>
-      {divisions.map((div) => (
+    <div className={`${disabled ? "division-tabs division-tabs-disabled" : "division-tabs"} standings-mode-tabs`}>
+      {[ ["division", "Division"], ["wildcard", "Wild Card"], ["conference", "Conference"], ["league", "League"] ].map(([key, label]) => (
         <button
-          key={div}
-          className={div === active ? "division-tab division-tab-active" : "division-tab"}
-          onClick={() => onSelect(div)}
-          aria-label={SHORT[div] ? div.toUpperCase() : undefined}
+          key={key}
+          type="button"
+          className={key === mode ? "division-tab division-tab-active" : "division-tab"}
+          onClick={() => selectMode(key)}
+          aria-pressed={key === mode}
           disabled={disabled}
         >
-          {SHORT[div] ? (
-            <>
-              <span className="division-tab-long">{div.toUpperCase()}</span>
-              <span className="division-tab-short">{SHORT[div]}</span>
-            </>
-          ) : div.toUpperCase()}
+          {label}
         </button>
       ))}
+      {scopes.length > 0 && (
+        <label className="standings-scope-label">
+          <span>{mode === "division" ? "Division" : "Conference"}</span>
+          <select
+            aria-label={`Choose ${mode} scope`}
+            value={currentScope}
+            onChange={(e) => onSelect(mode === "wildcard" ? `${WILD_CARD_TAB} — ${e.target.value}` : e.target.value)}
+            disabled={disabled}
+          >
+            {scopes.map((scope) => <option key={scope} value={scope}>{scope}</option>)}
+          </select>
+        </label>
+      )}
     </div>
   );
 }
