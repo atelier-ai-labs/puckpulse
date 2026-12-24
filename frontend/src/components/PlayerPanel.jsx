@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { formatSeasonLabel } from "../utils/formatSeasonLabel.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import StatAbbr from "./StatAbbr.jsx";
+import PlayerGameLog from "./PlayerGameLog.jsx";
 import StatGlossary from "./StatGlossary.jsx";
 
 const POSITION_LABELS = { C: "Center", L: "Left Wing", R: "Right Wing", D: "Defense", G: "Goalie" };
@@ -225,7 +226,7 @@ function StatsTable({ rows, columns, firstColumn, label, showTeams = false }) {
   );
 }
 
-function PlayerPanel({ player, onBack, backLabel }) {
+function PlayerPanel({ player, onBack, backLabel, compareState }) {
   const [showAllSeasons, setShowAllSeasons] = useState(false);
   const [seasonHistoryTab, setSeasonHistoryTab] = useState("regular_season");
 
@@ -238,6 +239,8 @@ function PlayerPanel({ player, onBack, backLabel }) {
   const columns = isGoalie ? GOALIE_COLUMNS : SKATER_COLUMNS;
   const seasonColumns = isGoalie ? GOALIE_COLUMNS : [...SKATER_COLUMNS, SEASON_TOI];
   const seasonStats = player.season_stats?.[0];
+  // The game log follows the season the profile shows: this season's line, else a former player's last NHL season.
+  const logSeasonId = seasonStats?.season_id ?? (former ? player.last_season_id : undefined);
   const advancedStats = player.advanced_stats;
   const goalieAdvanced = player.goalie_advanced_stats;
 
@@ -278,7 +281,7 @@ function PlayerPanel({ player, onBack, backLabel }) {
         <button className="back-link" onClick={onBack}>&larr; {backLabel}</button>
         <span className="player-topbar-links">
           {!isGoalie && <Link className="player-compare-link" to={`/time-machine?player=${player.player_id}`}>Time machine</Link>}
-          <Link className="player-compare-link" to={`/compare?a=${player.player_id}`}>Compare</Link>
+          <Link className="player-compare-link" to={`/compare?a=${player.player_id}`} state={compareState}>Compare</Link>
         </span>
       </div>
 
@@ -360,6 +363,12 @@ function PlayerPanel({ player, onBack, backLabel }) {
               {advancedStats.games_played != null ? ` (${advancedStats.games_played} GP)` : ""}.
             </p>
           </div>
+        </Section>
+      )}
+
+      {(seasonStats || former) && (
+        <Section title={`Recent form and game log${logSeasonId ? ` · ${formatSeasonLabel(logSeasonId)}` : ""}`}>
+          <PlayerGameLog player={player} seasonId={logSeasonId} />
         </Section>
       )}
 

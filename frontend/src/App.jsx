@@ -273,7 +273,7 @@ export default function NHLDashboard() {
             path="/teams/:teamAbbrev"
             element={<RosterPage key={location.pathname} standings={standings} />}
           />
-          <Route path="/players" element={<LeaderboardPage />} />
+          <Route path="/players" element={<LeaderboardPage seasonId={standings[0]?.season_id} />} />
           <Route path="/players/:playerId" element={<PlayerPage key={location.pathname} />} />
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/post-kit" element={<PostKitPage />} />

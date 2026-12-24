@@ -32,6 +32,23 @@ function playerRows() {
   return screen.getAllByRole("row").slice(1); // drop the header row
 }
 
+it("opens a desktop player by stable ID with the keyboard", async () => {
+  const open = vi.fn();
+  render(<LeaderboardPanel players={[player({ player_id: 42 })]} onSelectPlayer={open} />);
+  const sort = screen.getByRole("columnheader", { name: /^PTS/ });
+  const control = within(sort).getByRole("button");
+  control.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(sort).toHaveAttribute("aria-sort", "ascending");
+  await userEvent.tab();
+  expect(sort).not.toContainElement(document.activeElement);
+  const link = screen.getByRole("link", { name: "First Last" });
+  expect(link).toHaveAttribute("href", "/players/42");
+  link.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(open).toHaveBeenCalledExactlyOnceWith(42);
+});
+
 // Desktop table and mobile cards both render (CSS picks which one shows),
 // so text assertions are scoped to one or the other.
 const table = () => within(screen.getByRole("table"));

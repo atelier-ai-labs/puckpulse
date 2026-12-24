@@ -2821,6 +2821,25 @@ def player_search(request: Request, q: str = Query(..., min_length=2, max_length
         raise HTTPException(status_code=503, detail="The NHL's player search is unavailable right now.") from exc
 
 
+@app.get("/players/{player_id}/game-log")
+def player_game_log(player_id: int, season: Optional[int] = Query(None, ge=19171918, le=21002101)):
+    """
+    One regular season of a player's games, newest first (the NHL's game log). `season` is a season id such as
+    20252026; omitted, the current one. A season with no games is an empty list, not a 404, so a profile can say
+    "no game log" without losing the rest of the page.
+    """
+    import nhl_players
+
+    def fetch():
+        return nhl_players.game_log(nhl_players.fetch_game_log(player_id, season))
+    try:
+        return daily_cache.get_or_compute(("player_game_log", player_id, season), fetch)
+    except nhl_players.PlayerNotFound:
+        return {"season_id": season, "games": []}
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=503, detail="The NHL's game log is unavailable right now.") from exc
+
+
 @app.get("/players/{player_id}", response_model=PlayerDetail)
 def player_detail(player_id: int):
     """
