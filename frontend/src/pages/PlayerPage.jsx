@@ -26,7 +26,7 @@ function PlayerPage() {
   const handleBack = () => {
     // A traded player's current club can differ from the roster we opened.
     if (rosterTeam) navigate(-1);
-    else if (cameFromLeaderboard) navigate("/players");
+    else if (cameFromLeaderboard) navigate("/players", { state: { restore: true } }); // keep the search and sort
     else navigate(team ? `/teams/${team}` : "/players");
   };
 
@@ -48,7 +48,8 @@ function PlayerPage() {
         <div className="status-line status-error">Couldn't load player details.</div>
       )}
       {playerStatus === "ready" && (
-        <PlayerPanel player={playerDetail} onBack={handleBack} backLabel={backLabel} />
+        <PlayerPanel player={playerDetail} onBack={handleBack} backLabel={backLabel}
+                     compareState={{ returnTo: { pathname: location.pathname, state: location.state ?? null }, backLabel: `Back to ${playerDetail.last_name}` }} />
       )}
     </>
   );

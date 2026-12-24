@@ -15,7 +15,7 @@ function LeaderboardPage() {
   const location = useLocation();
   // The in-app "← Players" link on a game page passes state.gameId (a PUSH).
   const [initialView] = useState(() =>
-    navigationType === "POP" || location.state?.gameId ? savedView : null
+    navigationType === "POP" || location.state?.gameId || location.state?.restore ? savedView : null
   );
 
   const { data: leaders, status: leadersStatus } = useFetchWithStatus(

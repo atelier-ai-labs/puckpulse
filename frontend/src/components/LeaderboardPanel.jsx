@@ -35,6 +35,9 @@ const GOALIE_COLUMNS = [
 const LOWER_IS_BETTER = new Set(["goals_against_avg", "losses", "ot_losses", "pim"]);
 const LEADERBOARD_PAGE_SIZE = 50;
 
+// Accent-insensitive, case-insensitive: "Stutzle" finds Stützle.
+const plain = (text) => (text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
 function formatStatValue(key, value) {
   if (value == null) return "—";
   if (key === "goals_against_avg") return Number(value).toFixed(2);
@@ -100,11 +103,9 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange }
 
   const filtered = useMemo(() => {
     if (!isSearching) return groupPlayers;
-    const q = search.trim().toLowerCase();
+    const q = plain(search.trim());
     return groupPlayers.filter(
-      (p) =>
-        `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
-        p.team_abbrev.toLowerCase().includes(q)
+      (p) => plain(`${p.first_name} ${p.last_name}`).includes(q) || plain(p.team_abbrev).includes(q)
     );
   }, [groupPlayers, search, isSearching]);
 

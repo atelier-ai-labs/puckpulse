@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import PlayerPicker from "../components/PlayerPicker.jsx";
@@ -11,13 +11,13 @@ const POSITIONS = { C: "Center", L: "Left Wing", R: "Right Wing", D: "Defense", 
 const validId = (v) => (/^\d{6,10}$/.test(v || "") ? v : null);
 
 // One side of the comparison: who he is, or a picker until he's chosen.
-function Side({ slot, player, status, onPick, onClear }) {
+function Side({ slot, player, status, onPick, onClear, group }) {
   const [changing, setChanging] = useState(false);
   if (!player || changing) {
     return (
       <div className="compare-side compare-side-empty">
         {status === "loading" && !changing ? <p className="muted">Loading…</p> : (
-          <PlayerPicker label={`Player ${slot === "a" ? "1" : "2"}`} autoFocus={changing || slot === "b"}
+          <PlayerPicker group={group} label={`Player ${slot === "a" ? "1" : "2"}`} autoFocus={changing || slot === "b"}
                         onPick={(id) => { setChanging(false); onPick(id); }} />
         )}
         {status === "error" && !changing && <p className="status-error">Couldn't load that player.</p>}
@@ -44,6 +44,7 @@ function Side({ slot, player, status, onPick, onClear }) {
 // season, and this season, with the better number in each row marked.
 export default function ComparePage() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const ids = { a: validId(params.get("a")), b: validId(params.get("b")) };
   const a = useFetchWithStatus(ids.a ? `${API_BASE}/players/${ids.a}` : null);
   const b = useFetchWithStatus(ids.b ? `${API_BASE}/players/${ids.b}` : null);
@@ -56,14 +57,14 @@ export default function ComparePage() {
     const next = new URLSearchParams(params);
     if (on) next.set("era", "1");
     else next.delete("era");
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: location.state });
   };
 
   const setSlot = (slot, id) => {
     const next = new URLSearchParams(params);
     if (id) next.set(slot, String(id));
     else next.delete(slot);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: location.state });
   };
 
   const names = [pa, pb].filter(Boolean).map((p) => p.last_name);
@@ -71,6 +72,9 @@ export default function ComparePage() {
     document.title = names.length === 2 ? `${names[0]} vs ${names[1]} | PuckPulse` : "Compare players | PuckPulse";
   }, [names[0], names[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const groupOf = (p) => (p ? (isGoalie(p) ? "goalie" : "skater") : null);
+  // Back to where Compare was opened (a profile, which itself returns to its search or roster).
+  const returnTo = location.state?.returnTo;
   const mismatch = pa && pb && isGoalie(pa) !== isGoalie(pb);
   const goalies = pa && pb && isGoalie(pa) && isGoalie(pb);
   const adjusted = eraOn && era && !goalies;
@@ -82,6 +86,9 @@ export default function ComparePage() {
 
   return (
     <main className="page compare-page">
+      {returnTo?.pathname && (
+        <Link className="back-link" to={returnTo.pathname} state={returnTo.state}>&larr; {location.state.backLabel || "Back"}</Link>
+      )}
       <div className="page-header compare-header">
         <h1>Compare players</h1>
         {pa && pb && !mismatch && (
@@ -92,9 +99,9 @@ export default function ComparePage() {
       </div>
       <p className="page-subtitle">Any two NHL players, today's or all-time. Pick two skaters or two goalies.</p>
       <div className="compare-sides">
-        <Side slot="a" player={pa} status={ids.a ? a.status : "idle"} onPick={(id) => setSlot("a", id)} onClear={() => setSlot("a", null)} />
+        <Side slot="a" group={groupOf(pb)} player={pa} status={ids.a ? a.status : "idle"} onPick={(id) => setSlot("a", id)} onClear={() => setSlot("a", null)} />
         <span className="compare-vs" aria-hidden="true">vs</span>
-        <Side slot="b" player={pb} status={ids.b ? b.status : "idle"} onPick={(id) => setSlot("b", id)} onClear={() => setSlot("b", null)} />
+        <Side slot="b" group={groupOf(pa)} player={pb} status={ids.b ? b.status : "idle"} onPick={(id) => setSlot("b", id)} onClear={() => setSlot("b", null)} />
       </div>
       {mismatch && <p className="compare-note">Pick two skaters or two goalies: their numbers don't compare.</p>}
       {pa && pb && !mismatch && !goalies && era && (
