@@ -413,12 +413,8 @@ docs/design/STANDINGS_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 **Depends on:** PP-029
 
-**References:**
-- docs/design/README.md
-- docs/design/NAVIGATION.md
-- docs/design/DESIGN_SYSTEM.md
-- docs/design/PLAYERS_SPEC.md
-- docs/design/prototypes/puckpulse-2.0.html
+**References:** docs/design/README.md, docs/design/NAVIGATION.md, docs/design/DESIGN_SYSTEM.md,
+docs/design/PLAYERS_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-031 — Player DNA context and share card
 
