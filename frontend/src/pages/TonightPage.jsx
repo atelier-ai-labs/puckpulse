@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import { todayISO } from "../utils/dates.js";
+import GameLink from "../components/GameLink.jsx";
 import GameLineups from "../components/GameLineups.jsx";
 import PregameWinBar from "../components/PregameWinBar.jsx";
 import WhatToWatch from "../components/WhatToWatch.jsx";
@@ -65,7 +66,7 @@ function DetailsUnavailable({ game, loading, children }) {
     <div className="tonight-body">
       <p className="tonight-muted">{loading ? "Loading tonight's facts…" : "Pregame details aren't available for this game yet."}</p>
       {children}
-      <Link className="accent-link tonight-more" to={`/games/${game.id}`}>Game preview ›</Link>
+      <GameLink className="accent-link tonight-more" gameId={game.id}>Game preview ›</GameLink>
     </div>
   );
 }
@@ -104,7 +105,7 @@ function GameFacts({ game, board, children }) {
         )}
       </dl>
       {children}
-      <Link className="accent-link tonight-more" to={`/games/${game.id}`}>Full preview and lineups ›</Link>
+      <GameLink className="accent-link tonight-more" gameId={game.id}>Full preview and lineups ›</GameLink>
     </div>
   );
 }

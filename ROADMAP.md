@@ -352,7 +352,7 @@ docs/design/SCORES_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-028 — Unify Game Center entry and responsive states
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Goal:** Open one consistent game from any board or team page.
 
