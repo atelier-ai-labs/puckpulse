@@ -369,12 +369,8 @@ docs/design/SCORES_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 **Depends on:** PP-020, PP-022, PP-027
 
-**References:**
-- docs/design/README.md
-- docs/design/NAVIGATION.md
-- docs/design/DESIGN_SYSTEM.md
-- docs/design/GAMECENTER_SPEC.md
-- docs/design/prototypes/puckpulse-2.0.html
+**References:** docs/design/README.md, docs/design/NAVIGATION.md, docs/design/DESIGN_SYSTEM.md,
+docs/design/GAMECENTER_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-029 — Standings to team roster
 
@@ -395,12 +391,8 @@ docs/design/SCORES_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 **Depends on:** PP-026
 
-**References:**
-- docs/design/README.md
-- docs/design/NAVIGATION.md
-- docs/design/DESIGN_SYSTEM.md
-- docs/design/STANDINGS_SPEC.md
-- docs/design/prototypes/puckpulse-2.0.html
+**References:** docs/design/README.md, docs/design/NAVIGATION.md, docs/design/DESIGN_SYSTEM.md,
+docs/design/STANDINGS_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-030 — Player search, profiles and comparison
 
