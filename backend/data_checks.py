@@ -3,7 +3,9 @@ The morning data check: did last night's 2 AM run (run_daily_ingest.py)
 produce everything the site needs? Plain code, no AI: a check has to be
 right every time.
 
-- Freshness: each nightly table was updated today.
+- Freshness: each nightly table was updated today. The morning digest only
+  counts when there's something to write about: daily_digest.py skips a day
+  with no games last night or today.
 - Last night's games: every finished game has its xG, WAR v2 stints,
   5-on-5 shift data, recorded result, and graded prediction.
 - Today's games: each has a pregame prediction.
@@ -56,13 +58,15 @@ CREATE TABLE IF NOT EXISTS data_checks (
 ALTER TABLE data_checks ADD COLUMN IF NOT EXISTS explanation TEXT
 """
 
+DIGEST = "Morning digest"
+
 # (label, table, date column): each should have today's date after the 2 AM run.
 FRESH = [
     ("Standings", "standings_snapshots", "snapshot_date"),
     ("Playoff odds", "playoff_odds", "as_of_date"),
     ("WAR", "player_war", "as_of_date"),
     ("Season sim inputs", "season_sim_inputs", "as_of_date"),
-    ("Morning digest", "daily_digest", "digest_date"),
+    (DIGEST, "daily_digest", "digest_date"),
     ("Player stats", "player_season_stats", "updated_at"),
     ("Advanced stats", "player_advanced_stats", "updated_at"),
 ]
@@ -87,9 +91,11 @@ def _label(game: dict) -> str:
     return f"{game['away']} @ {game['home']} ({game['id']})"
 
 
-def check_fresh(cur, today: date) -> list[Result]:
+def check_fresh(cur, today: date, digest_due: bool = True) -> list[Result]:
     out = []
     for label, table, column in FRESH:
+        if label == DIGEST and not digest_due:
+            continue
         cur.execute(f'SELECT MAX("{column}")::date AS latest FROM "{table}"')  # names are ours, not input
         latest = cur.fetchone()["latest"]
         out.append(Result(f"{label} updated", latest == today, "" if latest == today else f"last updated {latest}"))
@@ -161,7 +167,7 @@ def run_checks(cur, today: date, get=requests.get) -> list[Result]:
     yesterday = today - timedelta(days=1)
     finals = [g for g in games_on(yesterday, get) if g["state"] in nlg.FINAL_STATES]
     todays = games_on(today, get)
-    return (check_fresh(cur, today) + check_last_night(cur, finals) + check_today(cur, todays)
+    return (check_fresh(cur, today, digest_due=bool(finals or todays)) + check_last_night(cur, finals) + check_today(cur, todays)
             + check_swing(cur, yesterday, finals) + check_sanity(cur, finals))
 
 
