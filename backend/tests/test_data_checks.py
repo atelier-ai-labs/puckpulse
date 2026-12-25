@@ -3,6 +3,7 @@
 import json
 from datetime import date
 
+import pytest
 import requests
 
 import data_checks as dc
@@ -73,6 +74,38 @@ def test_a_clean_night_passes_everything():
 def test_a_table_the_run_didnt_update_is_flagged():
     cur = healthy(**{"MAX(": [{"latest": date(2026, 10, 28)}]})
     assert failures(dc.check_fresh(cur, TODAY))["WAR updated"] == "last updated 2026-10-28"
+
+
+def _league(last_night, today):
+    """The score feed with those games on 10-28 and 10-29."""
+    def feed(url, timeout):
+        class Response:
+            def raise_for_status(self):
+                pass
+
+            def json(self):
+                games = last_night if url.endswith("2026-10-28") else today
+                return {"games": [{"id": g["id"], "gameType": 2, "gameState": g["state"], "awayTeam": {"abbrev": g["away"]},
+                                   "homeTeam": {"abbrev": g["home"]}} for g in games]}
+        return Response()
+    return feed
+
+
+@pytest.mark.parametrize("last_night, today, due", [
+    ([], [], False),                                        # 12-24 and 12-25: the Christmas break was reported as a failure
+    ([{**FINALS[0], "state": "PPD"}], [], False),           # nothing was played, so there's nothing to write about
+    (FINALS, [], True), ([], [{**FINALS[0], "state": "FUT"}], True),
+])
+def test_the_digest_is_only_due_when_there_are_games(last_night, today, due):
+    cur = healthy(**{'FROM "daily_digest"': [{"latest": date(2026, 10, 27)}],
+                     "FROM game_predictions WHERE game_id = ANY(%s)": [{"game_id": 1}]})
+    found = failures(dc.run_checks(cur, TODAY, _league(last_night, today)))
+    assert found == ({"Morning digest updated": "last updated 2026-10-27"} if due else {})
+
+
+def test_everything_else_is_still_checked_on_a_day_without_games():
+    found = failures(dc.run_checks(healthy(**{"MAX(": [{"latest": date(2026, 10, 28)}]}), TODAY, _league([], [])))
+    assert set(found) == {f"{label} updated" for label, _, _ in dc.FRESH if label != dc.DIGEST}
 
 
 def test_a_game_missing_its_nightly_data_is_named():

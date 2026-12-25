@@ -233,6 +233,28 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
 
 ---
 
+## 2026-12-25 — The alert that didn't know about Christmas
+
+**What happened:** The morning data check said the digest failed two days in a
+row. The digest was fine: the NHL was on its Christmas break, so there was
+nothing to write about and it skipped itself on purpose. The check expected a
+new digest every single day.
+
+**Fix:** The check only expects a digest when games finished last night or are
+on today's schedule. A digest that's really missing still raises the alert, and
+the other nightly tables are still checked every day.
+
+**What I learned:**
+- A monitor has to share the job's idea of "nothing to do". Otherwise a correct
+  skip looks exactly like a failure.
+- False alarms cost more than noise: they teach you to ignore the real ones.
+- "The alert fired" and "the job failed" are two claims. Check the job's own log
+  before fixing the job.
+
+**Interview angle:** "Tell me about a false positive in your monitoring."
+
+---
+
 ## 2026-12-08 — Why Google called every player page a copy
 
 **What happened.** The Nov 15 canonical fix worked: Search Console now lists 427 copies
