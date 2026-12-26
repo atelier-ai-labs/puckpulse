@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import PickemCard from "./PickemCard.jsx";
 import GamePick from "./GamePick.jsx";
+import { resetPulseStores } from "../hooks/usePulse.js";
 import { clearResponseCache } from "../utils/responseCache.js";
 import { todayISO } from "../utils/dates.js";
 
@@ -19,13 +20,15 @@ const FINAL = { ...OPEN, id: 4, gameState: "OFF" };
 
 // Only games that haven't started count (2 upcoming + live + final = "of 2").
 function mockApi({ games = [OPEN, OPEN2, LIVE, FINAL], posts = [] } = {}) {
+  const picks = { ...ME.picks }; // what the server has saved
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (url, opts) => {
     const reply = (json) => ({ ok: true, status: 200, json: async () => json });
-    if (opts?.body) posts.push([url, JSON.parse(opts.body)]);
+    const body = opts?.body ? JSON.parse(opts.body) : null;
+    if (body) posts.push([url, body]);
     if (url.includes("/games/date/")) return reply({ games });
     if (url.endsWith("/pickem/leaderboard")) return reply(BOARD);
-    if (url.endsWith("/pickem/me")) return reply(ME);
-    if (url.endsWith("/pickem/pick")) return reply({ ok: true });
+    if (url.endsWith("/pickem/me")) return reply({ ...ME, picks: { ...picks } });
+    if (url.endsWith("/pickem/pick")) { picks[body.game_id] = body.team; return reply({ game_id: body.game_id, pick: body.team }); }
     throw new Error(`unexpected ${url}`);
   });
 }
@@ -33,7 +36,7 @@ function mockApi({ games = [OPEN, OPEN2, LIVE, FINAL], posts = [] } = {}) {
 const renderIt = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe("PickemCard", () => {
-  beforeEach(() => { localStorage.clear(); clearResponseCache(); });
+  beforeEach(() => { localStorage.clear(); clearResponseCache(); resetPulseStores(); });
   afterEach(() => vi.restoreAllMocks());
 
   it("invites you in with PuckPulse's record and the top three", async () => {
@@ -56,6 +59,21 @@ describe("PickemCard", () => {
     expect(screen.getByText("Finish picks ›")).toBeInTheDocument();
   });
 
+  it("shows the last settled night against the Pulse, with truthful copy for a loss", async () => {
+    localStorage.setItem("puckpulse:pickem-key", "pp_saved");
+    const paired = { games: 9, you: 5, puckpulse: 6, streak: { current: 0, best: 2 }, nights: { won: 2, lost: 2, tied: 0 },
+      last_night: { date: "2026-12-25", games: 3, you: 1, puckpulse: 2, outcome: "lost", streak: 0 } };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const reply = (json) => ({ ok: true, status: 200, json: async () => json });
+      if (url.includes("/games/date/")) return reply({ games: [OPEN, OPEN2] });
+      if (url.endsWith("/pickem/leaderboard")) return reply(BOARD);
+      return reply({ ...ME, paired });
+    });
+    renderIt(<PickemCard />);
+    expect(await screen.findByText(/Dec 25: you lost 1–2 vs the Pulse/)).toBeInTheDocument();
+    expect(screen.queryByText(/streak/)).not.toBeInTheDocument();
+  });
+
   it("stays hidden on a day without games", async () => {
     const fetchMock = mockApi({ games: [] });
     const { container } = renderIt(<PickemCard />);
@@ -65,7 +83,7 @@ describe("PickemCard", () => {
 });
 
 describe("GamePick", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => { localStorage.clear(); resetPulseStores(); });
   afterEach(() => vi.restoreAllMocks());
 
   it("links to join before you have a pick'em name", () => {
@@ -83,8 +101,10 @@ describe("GamePick", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "PHI" }));
 
-    expect(screen.getByRole("button", { name: "PHI", pressed: true })).toBeInTheDocument();
-    expect(posts.at(-1)).toEqual([expect.stringContaining("/pickem/pick"), { key: "pp_saved", game_id: 1, team: "PHI" }]);
+    // Shown as picked once the server confirms it.
+    expect(await screen.findByRole("button", { name: "PHI", pressed: true })).toBeInTheDocument();
+    expect(posts.filter(([url]) => url.endsWith("/pickem/pick"))).toEqual([[expect.stringContaining("/pickem/pick"), { key: "pp_saved", game_id: 1, team: "PHI" }]]);
+    expect(posts.at(-1)[0]).toMatch(/\/pickem\/me$/); // then the saved state (and model reveal) is re-read
   });
 
   it("is gone once the game starts", () => {

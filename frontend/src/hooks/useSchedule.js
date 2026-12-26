@@ -41,9 +41,13 @@ function createStore(date) {
         return response.json();
       })
       .then((data) => {
+        // A 200 without a games array is not proof of an empty day: treat it as a failed fetch
+        // (never cached), so the last verified games stay ("stale") or the day shows "error".
+        const games = gamesIn(data);
+        if (!games) throw new Error("malformed schedule");
         rememberResponse(url, data);
         store.loadedAt = Date.now();
-        store.set({ games: gamesIn(data) ?? [], status: "ready", updatedAt: store.loadedAt });
+        store.set({ games, status: "ready", updatedAt: store.loadedAt });
       })
       .catch(() => {
         const { games, updatedAt } = store.snapshot;

@@ -25,7 +25,7 @@ def _fake_runner(exit_codes):
 class TestRunAll:
     def test_runs_standings_first_since_the_others_depend_on_it(self):
         runner, calls = _fake_runner(
-            {"ingest_standings.py": 0, "ingest_advanced_stats.py": 0, "war.py": 0, "ingest_xg.py": 0, "simulate_playoff_odds.py": 0, "game_predictions.py": 0, "goalie_starts.py": 0, "market_odds.py": 0, "daily_digest.py": 0, "ingest_player_stats.py": 0, "team_lines.py": 0, "moneypuck_odds.py": 0}
+            {"ingest_standings.py": 0, "ingest_advanced_stats.py": 0, "war.py": 0, "ingest_xg.py": 0, "simulate_playoff_odds.py": 0, "game_predictions.py": 0, "goalie_starts.py": 0, "market_odds.py": 0, "daily_digest.py": 0, "ingest_player_stats.py": 0, "team_lines.py": 0, "moneypuck_odds.py": 0, "ingest_player_dna.py": 0}
         )
 
         assert run_all(runner=runner) == []
@@ -42,16 +42,17 @@ class TestRunAll:
             "ingest_player_stats.py",
             "team_lines.py",  # after rosters
             "moneypuck_odds.py",
+            "ingest_player_dna.py",  # after war.py, whose stints it reads
         ]
         assert all(cmd[0] == sys.executable for cmd in calls)
 
     def test_a_failed_script_does_not_stop_the_next_one(self):
         runner, calls = _fake_runner(
-            {"ingest_standings.py": 0, "ingest_advanced_stats.py": 1, "war.py": 0, "ingest_xg.py": 0, "simulate_playoff_odds.py": 0, "game_predictions.py": 0, "goalie_starts.py": 0, "market_odds.py": 0, "daily_digest.py": 0, "ingest_player_stats.py": 0, "team_lines.py": 0, "moneypuck_odds.py": 0}
+            {"ingest_standings.py": 0, "ingest_advanced_stats.py": 1, "war.py": 0, "ingest_xg.py": 0, "simulate_playoff_odds.py": 0, "game_predictions.py": 0, "goalie_starts.py": 0, "market_odds.py": 0, "daily_digest.py": 0, "ingest_player_stats.py": 0, "team_lines.py": 0, "moneypuck_odds.py": 0, "ingest_player_dna.py": 0}
         )
 
         assert run_all(runner=runner, sleep=lambda s: None) == ["ingest_advanced_stats.py"]
-        assert len(calls) == 13  # 12 scripts + the failed one's quick retry
+        assert len(calls) == 14  # 13 scripts + the failed one's quick retry
 
 
 def _flaky_runner(fail_times):

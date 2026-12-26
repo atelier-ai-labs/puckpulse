@@ -135,6 +135,7 @@ upserts, nothing duplicates.
 | `ingest_player_stats.py` | Current roster + season-to-date stats, all 32 teams | Weekly in-season (season totals don't need daily polling) |
 | `ingest_advanced_stats.py` | 5-on-5 Corsi/Fenwick/xG%/PDO (team and skater) and goalie GSAx, from `ingest_xg.py`'s per-game rows and the NHL stats API | Daily, after `ingest_xg.py` |
 | `simulate_playoff_odds.py` | Monte Carlo playoff-odds simulation (`--as-of` for backtesting a past date) | Daily |
+| `ingest_player_dna.py` | Player DNA: matched linemate splits from the stints `war.py` stored, and 5-on-5 shot locations from NHL play-by-play (up to 100 missing games a run; `--shot-games 0` for all) | Daily, last |
 | `daily_digest.py` | The morning digest: facts gathered here, written by NHL Intelligence (`/digest/write`), stored in `daily_digest`; set up once with `scripts/setup_daily_digest.py` | Daily (after playoff odds) |
 | `notify_live_games.py` | Goal and final-score push notifications for followed teams (the `puckpulse-live-notifier` Azure Function in `notifier_function/`, every minute during game hours; set up once with `scripts/setup_push_notifications.py`, then `scripts/setup_notifier_function.py`) | Every minute |
 | `backfill_playoff_odds.py` | Weekly odds for a past season, using xG as of each date (MoneyPuck game-by-game file), for the race chart | One-off |
@@ -163,6 +164,7 @@ the top-level README for why.
 | `GET /playoff-odds/history?season_id=` | Every odds snapshot for a season (default: latest), for the playoff race chart |
 | `GET /teams/{team}/roster` | Current roster + season stats for one team |
 | `GET /players/leaders` | Every rostered player + season stats (league leaderboard) |
+| `GET /players/{id}/dna?season=` | One skater's matched 5-on-5 linemate splits and his own 5-on-5 shot locations (rules in `player_dna.py`); each part says why when it's unavailable |
 | `GET /players/{id}` | Bio + season-by-season stats + career totals + this season's advanced stats (skaters only; `null` for goalies and for any player without 5-on-5 stats yet) for one player |
 
 ## Schema

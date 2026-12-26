@@ -5,9 +5,9 @@
 //
 // PP-018 (from the PP-017 audit): Scores leads as the game-day entry, betting
 // research leaves primary navigation, and Bets, My bets, Report card and
-// Pick'em are reached through Explore instead. Every visible destination
-// carries a one-sentence purpose (shown on Explore and in
-// docs/PP-018-navigation-and-visual-system.md).
+// Pick'em are reached through Explore instead. Every
+// section carries a one-sentence purpose (see
+// docs/PP-018-navigation-and-visual-system.md); Explore rows a short hint.
 //
 // PP-026 (docs/design/NAVIGATION.md): five destinations in one order on both
 // layouts: My Team, Scores, Standings, Players, Explore. Playoffs and News are
@@ -20,33 +20,29 @@ export const SECTIONS = [
   { key: "explore", label: "Explore", to: "/explore", purpose: "Find the extra tools: news, playoff odds, Pick'em, model trust pages and optional betting research." },
 ];
 
-// What Explore lists, in groups. `betting: true` groups carry the
-// responsible-gambling note wherever they are shown.
+// What Explore lists, in groups (PP-032, docs/design/EXPLORE_SPEC.md). Each
+// row is one link with a short action hint and an icon key (ExplorePage).
+// `betting: true` groups carry the responsible-gambling note wherever they
+// are shown. The Pick'em route keeps its URL and is branded Beat the Pulse.
 export const EXPLORE_GROUPS = [
   {
-    key: "follow",
-    title: "Follow the league",
+    key: "player-tools",
+    title: "Player tools",
     items: [
-      { to: "/news", label: "News", purpose: "Catch up on headlines, injuries, fantasy notes and transactions." },
-      { to: "/playoffs", label: "Playoffs", purpose: "Follow each team's playoff odds and why they moved." },
+      { to: "/explore/player-impact", label: "Player DNA", icon: "dna", hint: "Find any skater's 5-on-5 impact" },
+      { to: "/compare", label: "Compare players", icon: "compare", hint: "Skaters or goalies, side by side" },
+      { to: "/time-machine", label: "Time machine", icon: "history", hint: "How would a player score in another era?" },
     ],
   },
   {
-    key: "play",
-    title: "Play and compare",
+    key: "around",
+    title: "Around the NHL",
     items: [
-      { to: "/pickem", label: "Pick'em", purpose: "Pick tonight's winners and see how you stack up against PuckPulse." },
-      { to: "/explore/player-impact", label: "Player impact", purpose: "See whether a skater's team wins the chances with him on the ice, against league and team peers." },
-      { to: "/compare", label: "Compare players", purpose: "Put any two skaters or two goalies, today's or all-time, side by side." },
-      { to: "/time-machine", label: "Time machine", purpose: "Replay a player's season in another era, from today back to 1917." },
-    ],
-  },
-  {
-    key: "trust",
-    title: "How the model is doing",
-    items: [
-      { to: "/track-record", label: "Track record", purpose: "Check how PuckPulse's game predictions have done this season." },
-      { to: "/draft-lottery", label: "Draft lottery", purpose: "See each team's chance at the first overall pick in the next NHL Draft." },
+      { to: "/playoffs", label: "Playoff race", icon: "trophy", hint: "All 32 teams by playoff odds" },
+      { to: "/news", label: "News", icon: "news", hint: "Headlines from around the league" },
+      { to: "/pickem", label: "Beat the Pulse", icon: "pick", hint: "Pick'em · You vs. the model" },
+      { to: "/draft-lottery", label: "Draft lottery", icon: "lottery", hint: "Odds of landing the first pick" },
+      { to: "/track-record", label: "Track record", icon: "target", hint: "How accurate are our predictions?" },
     ],
   },
   {
@@ -54,9 +50,9 @@ export const EXPLORE_GROUPS = [
     title: "Betting research",
     betting: true,
     items: [
-      { to: "/bets", label: "Bets", purpose: "Compare tonight's sportsbook lines with PuckPulse's fair odds." },
-      { to: "/my-bets", label: "My bets", purpose: "Track the prices you tapped on Bets and see how they graded." },
-      { to: "/report-card", label: "Report card", purpose: "See how PuckPulse's odds did against the sportsbooks." },
+      { to: "/bets", label: "Bets", icon: "odds", hint: "Compare sportsbook prices with fair odds" },
+      { to: "/my-bets", label: "My Bets", icon: "ticket", hint: "Your saved prices and results" },
+      { to: "/report-card", label: "Report Card", icon: "grade", hint: "Our odds against the closing lines" },
     ],
   },
 ];

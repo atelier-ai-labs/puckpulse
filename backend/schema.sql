@@ -658,3 +658,36 @@ CREATE TABLE IF NOT EXISTS swing_of_the_night (
     payload                 JSONB NOT NULL,            -- GET /swing-of-the-night's response
     computed_at             TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Player DNA (GET /players/{id}/dna): each skater's matched 5-on-5 linemate
+-- splits, and his own unblocked 5-on-5 attempts with locations, turned so he
+-- always attacks x = +89. Created and granted by the daily job itself; see
+-- ingest_player_dna.py (storage) and player_dna.py (rules).
+CREATE TABLE IF NOT EXISTS player_linemates (
+    season_id               INTEGER NOT NULL,
+    player_id               INTEGER NOT NULL,
+    payload                 JSONB NOT NULL,
+    computed_at             TIMESTAMPTZ DEFAULT NOW(),
+    PRIMARY KEY (season_id, player_id)
+);
+CREATE TABLE IF NOT EXISTS player_shots_5v5 (
+    game_id                 BIGINT NOT NULL,
+    shot_number             SMALLINT NOT NULL,
+    season_id               INTEGER NOT NULL,
+    game_date               DATE NOT NULL,
+    player_id               INTEGER NOT NULL,
+    team_abbrev             VARCHAR(3) NOT NULL,
+    opponent                VARCHAR(3) NOT NULL,
+    period                  SMALLINT NOT NULL,
+    time_in_period          VARCHAR(5),
+    event                   VARCHAR(16) NOT NULL,
+    shot_type               VARCHAR(24),
+    x                       NUMERIC(5,2),              -- NULL without a usable location
+    y                       NUMERIC(5,2),
+    xg                      NUMERIC(6,5),
+    model_version           SMALLINT NOT NULL,
+    PRIMARY KEY (game_id, shot_number)
+);
+CREATE INDEX IF NOT EXISTS idx_player_shots_5v5_player ON player_shots_5v5 (player_id, season_id);
+GRANT SELECT ON player_linemates TO nhl_api_readonly;
+GRANT SELECT ON player_shots_5v5 TO nhl_api_readonly;

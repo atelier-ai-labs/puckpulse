@@ -100,7 +100,8 @@ function orderGames(games, pinTeams) {
 // keeps showing last night's games until late morning, which put
 // yesterday's finals under today's date.
 // pinTeams: the followed teams, main first; their games lead the list.
-export default function Scoreboard({ date = null, pinTeams = [], filter = "all", onFilter = null, aside = null }) {
+// empty: what to show once the day has answered with no games (PP-021's off day).
+export default function Scoreboard({ date = null, pinTeams = [], filter = "all", onFilter = null, aside = null, empty = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   // The game we came back from stays marked, by ID, through clock updates and re-sorting.
@@ -147,7 +148,7 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
           <button type="button" className="link-button" onClick={retry}>Retry</button>
         </p>
       )}
-      {status === "ready" && games.length === 0 && (
+      {status === "ready" && games.length === 0 && !empty && (
         <p className="scoreboard-empty">{date ? "No games on this day." : "No games scheduled today."}</p>
       )}
       <div className="scoreboard-head">
@@ -169,6 +170,7 @@ export default function Scoreboard({ date = null, pinTeams = [], filter = "all",
             onOpen={() => openGame(game)} />
         ))}
       </div>
+      {status === "ready" && games.length === 0 && empty}
       {/* Beside the list on desktop (Beat the Pulse, then the swing); under it on a phone. */}
       {split ? <div className="scores-side">{aside}</div> : aside}
     </section>

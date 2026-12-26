@@ -1,39 +1,31 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
+import { usePulse } from "../hooks/usePulse.js";
 import { useSchedule } from "../hooks/useSchedule.js";
-import { todayISO } from "../utils/dates.js";
+import { shortDateLabel } from "../utils/dates.js";
 import { ordinal } from "../utils/ordinal.js";
-import { fetchMe, pickable, pickOpen, record, savedKey } from "../utils/pickem.js";
+import { outcomeText, record, slate } from "../utils/pickem.js";
 
-// The Scores page's way into "Beat PuckPulse": where you stand tonight (or
-// PuckPulse's record, before you join) and the top of the leaderboard. Sits
-// below the scoreboard; hidden on days without games.
+// The Scores page's way into Beat the Pulse: tonight's progress (or
+// PuckPulse's record, before you join), your head-to-head streak and the top
+// of the leaderboard. Reads the same saved picks as My Team, Explore and the
+// Pick'em page (usePulse). Sits below the date bar; hidden on days without games.
 export default function PickemCard() {
-  const key = savedKey();
-  const today = todayISO();
   // The shared schedule subscription: no extra request for today's games.
   const { games: scheduleGames } = useSchedule(null);
   const { data: board } = useFetchWithStatus(`${API_BASE}/pickem/leaderboard`);
-  const [me, setMe] = useState(null);
+  const pulse = usePulse();
+  const me = pulse.me;
 
-  useEffect(() => {
-    if (!key) return undefined;
-    let cancelled = false;
-    fetchMe(key, today).then((m) => !cancelled && setMe(m)).catch(() => {});
-    return () => { cancelled = true; };
-  }, [key, today]);
-
-  // Only games that haven't started count: live and final games can't be picked any more.
-  const eligible = scheduleGames.filter(pickable);
-  const games = eligible.filter((g) => pickOpen(g));
+  const { eligible, open: games, picked } = slate(scheduleGames, me);
   if (eligible.length === 0 || (!me && games.length === 0)) return null;
   const open = games;
-  const picked = me ? games.filter((g) => me.picks?.[String(g.id)]).length : 0;
   const players = board?.players || [];
   const rank = me ? players.findIndex((p) => p.name === me.name) : -1;
   const pp = board?.puckpulse;
+  const paired = me?.paired;
+  const last = paired?.last_night;
 
   const rankText = rank >= 0 ? `${ordinal(rank + 1)} of ${players.length}` : null;
   let headline, detail, cta;
@@ -51,6 +43,12 @@ export default function PickemCard() {
     cta = "Leaderboard";
   }
   const leaders = players.slice(0, 3);
+  const pulseLine = last ? (
+    <span className="pickem-promo-pulse pp-num">
+      {shortDateLabel(last.date)}: you {outcomeText(last.outcome)} {last.you}–{last.puckpulse} vs the Pulse
+      {paired.streak.current > 0 ? ` · ${paired.streak.current}-night streak` : ""}
+    </span>
+  ) : null;
 
   return (
     <Link className="pickem-promo pickem-promo-compact" to="/pickem">
@@ -61,6 +59,7 @@ export default function PickemCard() {
         <span className="pickem-promo-eyebrow">Pick&apos;em</span>
         <strong className="pickem-promo-headline">{headline}</strong>
         <span className="pickem-promo-detail">{detail}</span>
+        {pulseLine}
         {me && open.length > 0 && (
           <span className="pickem-promo-progress" role="progressbar" aria-label="Tonight's picks"
                 aria-valuemin={0} aria-valuemax={games.length} aria-valuenow={picked}>
