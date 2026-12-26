@@ -95,8 +95,12 @@ export function drawCard(canvas, model) {
   ctx.fillStyle = "#c9d6e2";
   ctx.fillText(`${model.club} · ${model.asOf}`, pad, y);
   y += 56;
-  ctx.fillText(model.sample, pad, y);
-  y += 70;
+  font(36, 600);
+  for (const l of wrap(ctx, model.sample, inner)) {
+    ctx.fillText(l, pad, y);
+    y += 46;
+  }
+  y += 24;
   for (const s of model.stats) {
     ctx.fillStyle = "#13293f";
     ctx.fillRect(pad, y, inner, 210);
@@ -114,14 +118,25 @@ export function drawCard(canvas, model) {
   }
   y += 20;
   ctx.fillStyle = "#ffffff";
-  font(42, 600);
-  for (const l of wrap(ctx, model.takeaway, inner).slice(0, 5)) {
+  // Shrink the takeaway until every line fits above the footer, never overlapping it.
+  const footerTop = CARD_HEIGHT - 230;
+  let size = 42;
+  let lines;
+  for (;;) {
+    font(size, 600);
+    lines = wrap(ctx, model.takeaway, inner);
+    if (size <= 26 || y + lines.length * Math.round(size * 1.38) <= footerTop) break;
+    size -= 2;
+  }
+  const step = Math.round(size * 1.38);
+  for (const l of lines) {
     ctx.fillText(l, pad, y);
-    y += 58;
+    y += step;
   }
   ctx.fillStyle = "#9db0c2";
   font(28, 500);
-  ctx.fillText(model.note, pad, CARD_HEIGHT - 150);
+  const noteLines = wrap(ctx, model.note, inner);
+  noteLines.forEach((l, i) => ctx.fillText(l, pad, CARD_HEIGHT - 150 - (noteLines.length - 1 - i) * 36));
   ctx.fillStyle = "#7fd3ff";
   font(46, 800);
   ctx.fillText(model.brand, pad, CARD_HEIGHT - 80);

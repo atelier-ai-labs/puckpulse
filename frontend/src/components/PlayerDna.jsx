@@ -50,7 +50,7 @@ export function ShareCard({ row, data }) {
       a.href = href;
       a.download = model.filename;
       a.click();
-      URL.revokeObjectURL(href);
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
       setState("done");
     } catch {
       setState("error");
