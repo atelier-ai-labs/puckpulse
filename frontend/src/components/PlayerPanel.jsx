@@ -85,8 +85,7 @@ function StatStrip({ stats, columns, label }) {
 }
 
 // The 5-on-5 numbers as plain-language bars: what each means, his number,
-// and where it ranks among his position this season ("better than 94% of
-// forwards"), instead of raw totals like xGF-xGA that mean little alone.
+// and where it ranks among his position this season, with half credit for ties.
 const ADVANCED_ROWS = [
   { key: "corsi", label: "Controls play", hint: "Shot attempts for vs. against with him on the ice",
     value: (s) => formatPct(s.corsi_for_pct), term: "CORSI%", short: "Corsi %" },
@@ -119,10 +118,10 @@ function AdvancedRanks({ stats, ranks }) {
               </div>
               {pct != null && (
                 <>
-                  <div className="adv-rank-bar" role="img" aria-label={`Better than ${pct}% of ${ranks.group}`}>
+                  <div className="adv-rank-bar" role="img" aria-label={`${ordinal(pct)} percentile among ${ranks.group}`}>
                     <span style={{ width: `${Math.max(pct, 2)}%` }} className={pct >= 67 ? "adv-high" : pct <= 33 ? "adv-low" : undefined} />
                   </div>
-                  <span className="adv-rank-hint">Better than <strong>{pct}%</strong> of {ranks.group} · {row.hint}</span>
+                  <span className="adv-rank-hint"><strong>{ordinal(pct)} percentile</strong> among {ranks.group} · {row.hint}</span>
                 </>
               )}
               {pct == null && <span className="adv-rank-hint">{row.hint}</span>}
@@ -362,6 +361,9 @@ function PlayerPanel({ player, onBack, backLabel, compareState }) {
               At 5-on-5. PuckPulse xG and NHL stats, {formatSeasonLabel(advancedStats.season_id)} season
               {advancedStats.games_played != null ? ` (${advancedStats.games_played} GP)` : ""}.
             </p>
+            <Link className="player-compare-link" to={`/explore/player-impact?player=${player.player_id}${advancedStats.season_id ? "&season=" + advancedStats.season_id : ""}`}>
+              Compare with league and team peers
+            </Link>
           </div>
         </Section>
       )}

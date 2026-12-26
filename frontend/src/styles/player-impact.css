@@ -1,0 +1,114 @@
+/* PP-023 player impact (/explore/player-impact): the short answer, then the evidence.
+   Uses the PP-018 --pp-* tokens and the player page's .adv-rank bars. */
+.impact-page .back-link { display: inline-block; margin-bottom: var(--pp-space-2); }
+
+.impact-status { max-width: 640px; }
+
+.impact-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--pp-space-3);
+}
+.impact-field { display: grid; gap: var(--pp-space-1); min-width: 0; font-size: var(--pp-text-sm); color: var(--pp-dim); }
+.impact-field-wide { flex: 1 1 240px; }
+.impact-field select {
+  min-height: var(--pp-tap);
+  max-width: 100%;
+  padding: 0 var(--pp-space-3);
+  border: 1px solid var(--pp-rule);
+  border-radius: 10px;
+  background: var(--pp-surface);
+  color: var(--pp-ink);
+  font: inherit;
+  font-size: var(--pp-text-md);
+}
+.impact-field select:focus-visible,
+.impact-check input:focus-visible,
+.impact-action:focus-visible,
+.impact-table .link-button:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
+.impact-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pp-space-2);
+  min-height: var(--pp-tap);
+  font-size: var(--pp-text-sm);
+}
+.impact-check input { width: 20px; height: 20px; accent-color: var(--pp-ice); }
+.impact-page .view-toggle-btn { min-height: var(--pp-tap); }
+
+.impact-card { gap: var(--pp-space-3); max-width: 760px; }
+.impact-identity { display: grid; gap: 2px; }
+.impact-identity a { color: var(--pp-ink); text-decoration: none; }
+.impact-identity a:hover, .impact-identity a:focus-visible { color: var(--pp-ice); text-decoration: underline; }
+.impact-answer { margin: 0; font-size: 17px; line-height: 1.45; font-weight: 600; }
+.impact-peers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--pp-space-1) var(--pp-space-3);
+  margin: 0;
+  color: var(--pp-dim);
+  font-size: var(--pp-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.impact-peers strong { color: var(--pp-ink); }
+.impact-note, .impact-warning { margin: 0; color: var(--pp-dim); font-size: var(--pp-text-sm); }
+.impact-warning { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pp-space-2); }
+.impact-action {
+  justify-self: start;
+  min-height: var(--pp-tap);
+  padding: 0 var(--pp-space-4);
+  border: 1px solid var(--pp-ice);
+  border-radius: var(--pp-radius-pill);
+  background: transparent;
+  color: var(--pp-ice);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.impact-action:hover { background: var(--pp-rail); }
+
+.impact-defs { display: grid; gap: var(--pp-space-2); margin: 0 0 var(--pp-space-3); }
+.impact-defs dt { font-weight: 700; }
+.impact-defs dd { margin: 0 0 var(--pp-space-2); color: var(--pp-dim); font-size: var(--pp-text-sm); line-height: 1.5; }
+
+.impact-table-wrap { border: 1px solid var(--pp-rule); border-radius: var(--pp-radius); background: var(--pp-surface); }
+.impact-table { width: 100%; border-collapse: collapse; font-size: var(--pp-text-sm); font-variant-numeric: tabular-nums; }
+.impact-table th, .impact-table td { padding: 8px 10px; border-bottom: 1px solid var(--pp-rule); text-align: left; white-space: nowrap; }
+.impact-table thead th { color: var(--pp-dim); font-size: var(--pp-text-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.impact-table .num { text-align: right; }
+.impact-table tbody tr:last-child > * { border-bottom: 0; }
+.impact-table tbody th { font-weight: 600; }
+.impact-table .link-button { min-height: 32px; text-align: left; }
+.impact-table tr.is-selected { background: var(--pp-rail); box-shadow: inset 3px 0 0 var(--pp-ice); }
+.impact-table tr:focus { outline: 2px solid var(--pp-ice); outline-offset: -2px; }
+.impact-flag { color: var(--pp-gold); font-size: var(--pp-text-xs); font-weight: 600; }
+.impact-empty { padding: var(--pp-space-3) 0; }
+
+/* Phones and narrow tablets: each row becomes a labelled block; no horizontal scrolling. */
+@media (max-width: 1100px) {
+  .impact-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .impact-table, .impact-table tbody, .impact-table tr { display: block; }
+  .impact-table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+    gap: 2px var(--pp-space-3);
+    padding: var(--pp-space-3);
+    border-bottom: 1px solid var(--pp-rule);
+  }
+  .impact-table tbody tr:last-child { border-bottom: 0; }
+  .impact-table th, .impact-table td { display: flex; justify-content: space-between; gap: var(--pp-space-2); padding: 2px 0; border: 0; white-space: normal; }
+  .impact-table tbody th[scope="row"] { grid-column: 1 / -1; display: block; font-size: var(--pp-text-md); }
+  .impact-table td::before { content: attr(data-label); color: var(--pp-dim); }
+  .impact-table .num { text-align: right; }
+  .impact-table .link-button { min-height: var(--pp-tap); }
+}
+
+@media (max-width: 640px) {
+  /* Keep both comparisons in reach. Full definitions remain in the disclosure. */
+  .impact-page .page-subtitle, .impact-card .adv-rank-hint { display: none; }
+  .impact-card .impact-answer { font-size: 15px; line-height: 1.35; }
+  .impact-card .impact-peers { font-size: 12px; gap: 3px 6px; }
+  .impact-card .adv-ranks { gap: 12px; }
+}

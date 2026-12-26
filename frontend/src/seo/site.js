@@ -32,6 +32,7 @@ export const PAGES = [
   { path: "/tonight", title: "Tonight's games", index: false }, // the audience test's landing page (PP-011)
   { path: "/my-bets", title: "My Bets", index: false },
   { path: "/explore", title: "Explore", index: false }, // a hub of links (including betting research), not content to rank
+  { path: "/explore/player-impact", title: "Player impact", index: false }, // PP-023; a data view that changes daily
 ];
 
 export const SITEMAP_PATHS = [...PAGES.filter((p) => p.index !== false).map((p) => p.path), ...Object.keys(TEAMS).map((t) => `/teams/${t}`)];
