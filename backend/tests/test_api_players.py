@@ -115,10 +115,23 @@ class TestPlayerDetail:
         assert body["season_stats"] == [player_season_stat_row]
         assert body["advanced_stats"]["corsi_for_pct"] == 0.574
         assert body["advanced_stats"]["pdo"] == 101.4
-        # Best of the four forwards on every measure (ties count half: his own row is one of the four).
+        # Four is enough for legacy Corsi, but not for either player impact rank.
         pct = body["advanced_percentiles"]
         assert pct["group"] == "forwards" and pct["peers"] == 4
-        assert pct["corsi"] == pct["xg"] == pct["ixg60"] == 88
+        assert pct["corsi"] == 88
+        assert pct["xg"] is None and pct["ixg60"] is None
+
+    def test_profile_uses_raw_share_and_same_metric_minimum_as_impact(self, monkeypatch):
+        import api
+
+        pool = [{"corsi": None, "xg": 50.001, "ixg60": 1.0} for _ in range(20)]
+        pool[0]["ixg60"] = None
+        monkeypatch.setattr(api, "_peer_stats", lambda _: {"F": pool, "floor_seconds": 600})
+        stats = dict(season_id=20262027, icetime_seconds=3600, individual_xgoals=2,
+                     xgoals_for_pct=0.5, xgoals_for=50.002, xgoals_against=49.998)
+        result = api._advanced_percentiles(stats, "C")
+        assert result["xg"] == 100
+        assert result["ixg60"] is None
 
     def test_player_with_no_season_or_advanced_stats_returns_empty_nested_lists(
         self, client, db_router, player_bio_row

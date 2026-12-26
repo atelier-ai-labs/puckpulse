@@ -254,7 +254,7 @@ docs/design/MY_TEAM_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-023 — Analytics exploration for curious fans
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** M · **Area:** analytics
 - **Goal:** Create one focused exploration that lets a fan move from a plain-language insight to the underlying team or player evidence.
