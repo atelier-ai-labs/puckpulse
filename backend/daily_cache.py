@@ -3,7 +3,13 @@ Small in-process TTL cache for read endpoints whose data changes once a day
 (the daily ingest runs at 06:00 UTC). Each API replica keeps its own copy.
 
 - Entries expire after DAILY_CACHE_TTL_SECONDS (default 600 = 10 minutes).
-- At most DAILY_CACHE_MAX_ENTRIES (default 256) entries, least recently used
+- What only the nightly ingest writes (@nightly_cached) keeps longer: until the
+  next ingest, at most NIGHTLY_CACHE_MAX_SECONDS (default 21600 = 6 hours).
+  Every miss wakes Neon for 5 minutes, which counts against the free plan's
+  compute hours. While the ingest may be running it's the usual 10 minutes:
+  it writes the standings first and the odds many minutes later, so a longer
+  entry made in between would show yesterday's odds all morning.
+- At most DAILY_CACHE_MAX_ENTRIES (default 512) entries, least recently used
   evicted first, so cycling query strings can't grow memory without bound.
 - Thread safe: FastAPI runs sync endpoints in a thread pool, so all access
   goes through one lock. A miss computes outside the lock (two concurrent
@@ -18,6 +24,7 @@ import os
 import threading
 import time
 from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -36,7 +43,8 @@ class TTLCache:
         self._data: OrderedDict = OrderedDict()  # key -> (expires_at, value)
         self._lock = threading.Lock()
 
-    def get_or_compute(self, key, compute):
+    def get_or_compute(self, key, compute, ttl=None):
+        """`ttl`: a function giving this entry's seconds, called once it's computed (default: ttl_seconds)."""
         if not self.enabled:
             return compute()
         now = self._clock()
@@ -49,7 +57,7 @@ class TTLCache:
                 del self._data[key]
         value = compute()
         with self._lock:
-            self._data[key] = (self._clock() + self.ttl_seconds, value)
+            self._data[key] = (self._clock() + (self.ttl_seconds if ttl is None else ttl()), value)
             self._data.move_to_end(key)
             while len(self._data) > self.max_entries:
                 self._data.popitem(last=False)
@@ -66,12 +74,28 @@ class TTLCache:
 
 cache = TTLCache(
     ttl_seconds=float(os.environ.get("DAILY_CACHE_TTL_SECONDS") or "600"),
-    max_entries=int(os.environ.get("DAILY_CACHE_MAX_ENTRIES") or "256"),
+    max_entries=int(os.environ.get("DAILY_CACHE_MAX_ENTRIES") or "512"),
     enabled=not _env_disabled(),
 )
 
 
-def daily_cached(func):
+INGEST_HOUR_UTC = 6
+INGEST_DONE_UTC = 8  # the job gets 30 minutes, and one retry
+NIGHTLY_MAX_SECONDS = float(os.environ.get("NIGHTLY_CACHE_MAX_SECONDS") or "21600")
+
+
+def nightly_ttl(now=None):
+    """Seconds to keep something only the nightly ingest changes: until it next runs, or briefly while it may be running."""
+    now = now or datetime.now(timezone.utc)
+    if INGEST_HOUR_UTC <= now.hour < INGEST_DONE_UTC:
+        return cache.ttl_seconds
+    ingest = now.replace(hour=INGEST_HOUR_UTC, minute=0, second=0, microsecond=0)
+    if ingest <= now:
+        ingest += timedelta(days=1)
+    return min(NIGHTLY_MAX_SECONDS, (ingest - now).total_seconds())
+
+
+def daily_cached(func, ttl=None):
     """
     Cache an endpoint's result in `cache`, keyed by the endpoint and its
     arguments (a query parameter like ?view=table or ?sort_by=... gets its own
@@ -86,10 +110,16 @@ def daily_cached(func):
 
     @functools.wraps(func)  # keeps the signature FastAPI reads for parameters
     def wrapper(*args, **kwargs):
-        key = (func.__name__,) + tuple(sorted((k, v) for k, v in kwargs.items() if not isinstance(v, Request)))
-        value = store.get_or_compute(key, lambda: _storable(func(*args, **kwargs)))
+        # args: api.py's own calls, like player_detail(a) next to player_detail(b)
+        key = (func.__name__, *(a for a in args if not isinstance(a, Request))) + tuple(sorted((k, v) for k, v in kwargs.items() if not isinstance(v, Request)))
+        value = store.get_or_compute(key, lambda: _storable(func(*args, **kwargs)), ttl)
         return _servable(value)
     return wrapper
+
+
+def nightly_cached(func):
+    """daily_cached, kept until the next ingest. Only for data nothing but the nightly ingest writes."""
+    return daily_cached(func, nightly_ttl)
 
 
 class _StoredResponse:

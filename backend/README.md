@@ -236,10 +236,13 @@ password.
 
 ## Server-side response cache
 
-`daily_cache.py` keeps an in-memory TTL cache (per replica) for read endpoints whose data only changes with the daily ingest. An endpoint opts in with `@daily_cached`, placed directly above the function and under `@app.get`/`@limiter.limit` so rate limits still apply. Entries are keyed by the endpoint and its arguments (`?view=table`, `?sort_by=` and path params each get their own entry). Errors are never cached.
+`daily_cache.py` keeps an in-memory TTL cache (per replica) for read endpoints whose data only changes with the daily ingest. An endpoint opts in with `@daily_cached` (10 minutes: anything that can change during the day, like market odds) or `@nightly_cached` (until the next ingest: only what nothing but the ingest writes), placed directly above the function and under `@app.get`/`@limiter.limit` so rate limits still apply. Entries are keyed by the endpoint and its arguments (`?view=table`, `?sort_by=` and path params each get their own entry). Errors are never cached.
 
-Cached: `/teams`, `/teams/{abbrev}/roster`, `/players/leaders`, `/playoff-odds`, `/playoff-odds/history`, `/playoff-odds/why`, `/season-sim`, `/standings/latest`, `/standings/{abbrev}`, `/standings/{abbrev}/seasons`, `/digest/latest`, `/predictions/track-record`. Not cached: live endpoints (games, schedules, news, scenarios, `/players/{id}`), `/health`, and push.
+Cached: `/teams`, `/teams/{abbrev}/roster`, `/players/leaders`, `/playoff-odds`, `/playoff-odds/history`, `/playoff-odds/why`, `/season-sim`, `/standings/latest`, `/standings/{abbrev}`, `/standings/{abbrev}/seasons`, `/digest/latest`, `/predictions/track-record`, `/players/{id}`, `/pickem/leaderboard`. Not cached: live endpoints (games, schedules, news, scenarios), `/health`, and push.
 
-- `DAILY_CACHE_TTL_SECONDS` (default 600), `DAILY_CACHE_MAX_ENTRIES` (default 256, LRU).
+- `DAILY_CACHE_TTL_SECONDS` (default 600), `DAILY_CACHE_MAX_ENTRIES` (default 512, LRU).
+- `NIGHTLY_CACHE_MAX_SECONDS` (default 21600): the longest `@nightly_cached` data is kept. It covers what only the
+  nightly ingest writes, and expires when the ingest starts. After re-running one ingest script by hand during the
+  day, restart the API to show it at once.
 - `DAILY_CACHE_DISABLED=1` turns it off without a deploy.
 - The hourly ingestion freshness loop clears it when `MAX(created_at)` on `standings_snapshots` changes, so new data usually shows within the hour and never later than the TTL after a clear.
