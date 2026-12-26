@@ -29,7 +29,7 @@ function LeaderboardPage({ seasonId }) {
   };
 
   return (
-    <>
+    <main>
       {leadersStatus === "loading" && <div className="status-line">Loading players…</div>}
       {leadersStatus === "error" && (
         <div className="status-line status-error">Couldn't load player stats.</div>
@@ -37,7 +37,7 @@ function LeaderboardPage({ seasonId }) {
       {leadersStatus === "ready" && (
         <LeaderboardPanel seasonId={seasonId} players={leaders} onSelectPlayer={handleSelectPlayer} initialView={initialView} onViewChange={rememberView} />
       )}
-    </>
+    </main>
   );
 }
 

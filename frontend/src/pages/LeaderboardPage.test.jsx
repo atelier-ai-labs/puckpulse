@@ -14,4 +14,14 @@ describe("LeaderboardPage", () => {
     expect(useFetchWithStatus).toHaveBeenCalledWith(`${API_BASE}/players/leaders?view=table`, expect.any(Object));
     expect(screen.queryByText(/couldn't load/i)).not.toBeInTheDocument();
   });
+
+  it.each(["loading", "ready", "error"])("renders exactly one main landmark while %s", (status) => {
+    useFetchWithStatus.mockReturnValue({ data: [], status });
+    try {
+      render(<MemoryRouter><LeaderboardPage /></MemoryRouter>);
+      expect(screen.getAllByRole("main")).toHaveLength(1);
+    } finally {
+      useFetchWithStatus.mockReturnValue({ data: [], status: "ready" });
+    }
+  });
 });
