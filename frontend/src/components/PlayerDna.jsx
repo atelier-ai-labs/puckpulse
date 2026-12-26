@@ -87,8 +87,8 @@ export function ShareCard({ row, data }) {
       <Disclosure summary="Shot locations, career and data limits">
         <p className="pp-muted">
           Shot locations and a season-by-season xG career aren&apos;t shown for players yet: PuckPulse stores event
-          coordinates per game (Game Center shot map) and career box-score totals, but no validated per-player season
-          xG or shot-location feed. Nothing here is estimated from other sources.
+          coordinates per game (Game Center shot map) and per-season box-score history on each player page, but no
+          validated per-player season xG or shot-location feed in this exploration. Nothing here is estimated from other sources.
         </p>
       </Disclosure>
     </section>

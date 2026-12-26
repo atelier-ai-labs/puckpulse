@@ -41,6 +41,21 @@ describe("playerDna (PP-031)", () => {
     expect(calls.some((c) => c[0] === "fillText" && c[1] === "PuckPulse")).toBe(true);
   });
 
+  it("wraps a long name and keeps the takeaway above the footer note", () => {
+    const calls = [];
+    const ctx = new Proxy({ measureText: (t) => ({ width: t.length * 20 }) }, {
+      get: (t, k) => t[k] ?? ((...a) => calls.push([k, ...a])),
+      set: (t, k, v) => { t[k] = v; return true; },
+    });
+    const m = { ...cardModel(small, IMPACT), name: "Alexandrovich Montgomery-Featherstonehaugh", takeaway: "word ".repeat(120) };
+    drawCard({ getContext: () => ctx }, m);
+    const texts = calls.filter((c) => c[0] === "fillText");
+    const takeaway = texts.filter((c) => c[1].startsWith("word"));
+    expect(takeaway.length).toBeGreaterThan(0);
+    expect(Math.max(...takeaway.map((c) => c[3]))).toBeLessThanOrEqual(CARD_HEIGHT - 230);
+    expect(texts.some((c) => c[1].includes("Featherstonehaugh"))).toBe(true);
+  });
+
   describe("linemate splits", () => {
     it("keeps a split that names the teammate, exposure and exclusions", () => {
       expect(validSplits({ linemate_splits: [split] })).toHaveLength(1);

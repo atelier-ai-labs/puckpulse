@@ -129,6 +129,11 @@ export function drawCard(canvas, model) {
     size -= 2;
   }
   const step = Math.round(size * 1.38);
+  const room = Math.max(1, Math.floor((footerTop - y) / step));
+  if (lines.length > room) {
+    lines = lines.slice(0, room);
+    lines[room - 1] = `${lines[room - 1].replace(/[\s.,;:]+$/, "")}…`;
+  }
   for (const l of lines) {
     ctx.fillText(l, pad, y);
     y += step;

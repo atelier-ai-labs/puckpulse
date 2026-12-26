@@ -138,8 +138,8 @@
 .dna-card-stat { display: grid; gap: 1cqw; padding: 3cqw; border-radius: 4px; background: #13293f; }
 .dna-card-stat span { color: #c9d6e2; font-size: 3.1cqw; font-weight: 600; }
 .dna-card-stat strong { font-size: 9.3cqw; font-weight: 800; }
-.dna-card-stat small { color: #c9d6e2; font-size: 2.8cqw; }
+.dna-card-stat small { color: #c9d6e2; font-size: 3.4cqw; }
 .dna-card-take { font-size: 3.9cqw; font-weight: 600; line-height: 1.35; }
-.dna-card-foot { margin-top: auto !important; display: flex; justify-content: space-between; align-items: flex-end; gap: 3cqw; color: #9db0c2; font-size: 2.6cqw; }
+.dna-card-foot { margin-top: auto !important; display: flex; justify-content: space-between; align-items: flex-end; gap: 3cqw; color: #9db0c2; font-size: 3.2cqw; }
 .dna-card-foot b { color: #7fd3ff; font-size: 4.3cqw; }
 .impact-action:disabled { opacity: 0.6; cursor: progress; }
