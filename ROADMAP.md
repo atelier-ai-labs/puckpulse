@@ -414,7 +414,7 @@ docs/design/PLAYERS_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-031 — Player DNA context and share card
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Goal:** Explain the gap between individual production and team results.
 
@@ -431,12 +431,8 @@ docs/design/PLAYERS_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 **Depends on:** PP-023
 
-**References:**
-- docs/design/README.md
-- docs/design/NAVIGATION.md
-- docs/design/DESIGN_SYSTEM.md
-- docs/design/PLAYER_DNA_SPEC.md
-- docs/design/prototypes/puckpulse-2.0.html
+**References:** docs/design/README.md, docs/design/NAVIGATION.md, docs/design/DESIGN_SYSTEM.md,
+docs/design/PLAYER_DNA_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-032 — Explore discovery and research links
 
