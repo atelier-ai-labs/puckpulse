@@ -1,6 +1,6 @@
 """pickem + the /pickem routes: names, locking, keys, records."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -126,3 +126,149 @@ def test_split_words_is_fast_on_long_repetitive_input():
     pickem._split_words("0" * 200000 + "!")
     pickem._split_words("A" * 200000 + "!")
     assert time.perf_counter() - start < 2
+
+
+# --- Beat the Pulse (PP-033): paired fan-vs-model records -------------------
+
+TODAY = date(2026, 12, 26)
+
+
+def row(gid, day, pick, home_won, prob, home="DET", away="PHI", **model):
+    """A PAIRED_SQL row: the fan's pick, the result (None = none yet) and the stored pregame prediction."""
+    stored = prob is not None
+    return {"game_id": gid, "game_date": date.fromisoformat(day), "home_abbrev": home, "away_abbrev": away,
+            "pick": pick, "home_won": home_won, "home_win_prob": prob,
+            "model_date": model.get("model_date", date.fromisoformat(day) if stored else None),
+            "model_home": model.get("model_home", home if stored else None),
+            "model_away": model.get("model_away", away if stored else None)}
+
+
+def test_paired_record_counts_only_games_with_both_picks():
+    rows = [
+        row(1, "2026-12-20", "DET", True, 0.40),   # fan right, model (PHI) wrong
+        row(2, "2026-12-20", "PHI", True, None),   # no stored prediction: unpaired, never reconstructed
+        row(3, "2026-12-20", "PHI", False, 0.5),   # a 50/50 call is no model pick (as in the track record)
+    ]
+    s = pickem.paired_summary(rows, TODAY)
+    assert (s["games"], s["you"], s["puckpulse"], s["unpaired"]) == (1, 1, 0, 2)
+    assert s["nights"] == {"won": 1, "lost": 0, "tied": 0, "incomplete": 0}
+    assert s["scope"] == "all-time"
+
+
+def test_a_prediction_for_another_matchup_or_date_is_not_paired():
+    rows = [
+        row(1, "2026-12-20", "DET", True, 0.7, model_home="BOS"),
+        row(2, "2026-12-21", "DET", True, 0.7, model_date=date(2026, 12, 10)),  # logged before a postponement
+    ]
+    s = pickem.paired_summary(rows, TODAY)
+    assert s["games"] == 0 and s["unpaired"] == 2 and s["history"] == []
+
+
+def test_nights_streak_ties_and_idle_nights():
+    rows = [
+        row(1, "2026-12-18", "DET", True, 0.40),                      # won (1-0 v 0-1)
+        row(2, "2026-12-19", "DET", True, 0.60),                      # tied (both right): streak unchanged
+        row(3, "2026-12-20", "PHI", True, None),                      # idle (unpaired only): not a night
+        row(4, "2026-12-21", "PHI", False, 0.40), row(5, "2026-12-21", "DET", True, 0.45),  # won 2-1
+        row(6, "2026-12-22", "PHI", True, 0.60),                      # lost: streak resets
+        row(7, "2026-12-23", "DET", True, 0.30),                      # won
+    ]
+    s = pickem.paired_summary(rows, TODAY)
+    assert s["nights"] == {"won": 3, "lost": 1, "tied": 1, "incomplete": 0}
+    assert s["streak"] == {"current": 1, "best": 2}
+    assert [n["outcome"] for n in s["history"]] == ["won", "lost", "won", "tied", "won"]  # newest first
+    assert s["last_night"]["date"] == "2026-12-23" and s["last_night"]["streak"] == 1
+    assert (s["games"], s["you"], s["puckpulse"]) == (6, 5, 3)
+
+
+def test_an_unfinished_night_is_open_and_never_won():
+    rows = [
+        row(1, "2026-12-24", "DET", True, 0.40),                      # won
+        row(2, "2026-12-25", "DET", True, 0.40), row(3, "2026-12-25", "DET", None, 0.40),  # one still to finish
+    ]
+    s = pickem.paired_summary(rows, TODAY)
+    open_night = s["history"][0]
+    assert open_night["outcome"] == "open" and open_night["pending"] == 1 and open_night["streak"] is None
+    assert s["nights"] == {"won": 1, "lost": 0, "tied": 0, "incomplete": 1} and s["streak"]["current"] == 1
+    assert s["last_night"]["date"] == "2026-12-24"
+    assert s["games"] == 2 and s["pending"] == 1  # a graded game on an open night still counts as a game
+
+
+def test_an_older_ungraded_game_keeps_a_graded_win_night_undecided():
+    # Regression (PP-033 review): a missing result is not proof of a cancellation,
+    # so a night with an old ungraded game and a graded win is never called won.
+    rows = [
+        row(1, "2026-12-08", "DET", True, 0.40),                                          # won: streak 1
+        row(2, "2026-12-10", "DET", None, 0.40), row(3, "2026-12-10", "DET", True, 0.40),  # unresolved + graded win
+        row(4, "2026-12-12", "DET", True, 0.40),                                          # won: streak 2
+    ]
+    s = pickem.paired_summary(rows, TODAY)
+    night = next(n for n in s["history"] if n["date"] == "2026-12-10")
+    assert night["outcome"] == "unresolved" and night["streak"] is None
+    assert (night["unresolved"], night["pending"], night["games"]) == (1, 0, 1)
+    assert s["nights"] == {"won": 2, "lost": 0, "tied": 0, "incomplete": 1}
+    assert s["streak"]["current"] == 2  # unchanged across the undecided night, not advanced by it
+    assert s["last_night"]["date"] == "2026-12-12"
+    assert (s["unresolved"], s["pending"]) == (1, 0)
+
+
+def test_an_unresolved_latest_night_never_becomes_the_result_card():
+    rows = [row(1, "2026-12-08", "DET", True, 0.60), row(2, "2026-12-10", "DET", None, 0.40),
+            row(3, "2026-12-10", "DET", True, 0.40)]
+    s = pickem.paired_summary(rows, TODAY)
+    assert s["last_night"]["date"] == "2026-12-08" and s["last_night"]["outcome"] == "tied"
+    # Once the missing result is graded, the night is decided like any correction.
+    rows[1] = row(2, "2026-12-10", "DET", False, 0.40)
+    s = pickem.paired_summary(rows, TODAY)
+    assert s["last_night"]["date"] == "2026-12-10" and s["last_night"]["outcome"] == "tied"
+    assert s["nights"]["incomplete"] == 0
+
+
+def test_a_corrected_result_rescores_the_night():
+    before = pickem.paired_summary([row(1, "2026-12-20", "DET", True, 0.40)], TODAY)
+    after = pickem.paired_summary([row(1, "2026-12-20", "DET", False, 0.40)], TODAY)
+    assert before["last_night"]["outcome"] == "won" and before["streak"]["current"] == 1
+    assert after["last_night"]["outcome"] == "lost" and after["streak"]["current"] == 0
+    assert (after["you"], after["puckpulse"]) == (0, 1)
+
+
+def test_a_settled_night_after_an_open_one_does_not_extend_the_streak():
+    rows = [row(1, "2026-12-24", "DET", None, 0.40), row(2, "2026-12-25", "DET", True, 0.40)]
+    s = pickem.paired_summary(rows, TODAY)
+    assert s["streak"]["current"] == 0 and s["last_night"] is None
+    assert s["nights"]["won"] == 1
+
+
+class TestBeatThePulseRoute:
+    def test_me_reveals_the_stored_model_pick_only_for_saved_picks(self, client, db_router, monkeypatch):
+        import daily_digest
+        monkeypatch.setattr(daily_digest, "today_eastern", lambda: TODAY)
+        db_router.when("from pickem_players where key_hash", {"player_id": "p1", "display_name": "Nate"})
+        db_router.when("count(r.home_won) as graded",
+                       {"correct": 3, "graded": 4, "pending": 1, "model_games": 2, "model_correct": 1})
+        db_router.when("select game_id, pick from pickem_picks", [{"game_id": 11, "pick": "DET"}, {"game_id": 12, "pick": "PHI"}])
+        db_router.when("gp.game_date as model_date", [
+            row(9, "2026-12-25", "DET", True, 0.40),
+            row(11, "2026-12-26", "DET", None, 0.6132),
+            row(12, "2026-12-26", "PHI", None, None, home="BOS", away="PHI"),
+        ])
+        body = client.post("/pickem/me", json={"key": "pp_x", "date": "2026-12-26"}).json()
+        assert body["picks"] == {"11": "DET", "12": "PHI"}
+        assert body["puckpulse_picks"] == {"11": {"pick": "DET", "home_win_prob": 0.6132}, "12": None}
+        assert body["vs_puckpulse"] == {"you": 3, "puckpulse": 1, "games": 2}  # unchanged for older clients
+        assert body["paired"]["games"] == 1 and body["paired"]["last_night"]["outcome"] == "won"
+        assert body["paired"]["pending"] == 1 and body["paired"]["unpaired"] == 1
+        sql = next(q for q, _ in db_router.calls if "model_date" in q).lower()
+        assert "update" not in sql and "insert" not in sql
+
+    def test_a_model_pick_on_an_unpicked_game_is_never_revealed(self, client, db_router, monkeypatch):
+        import daily_digest
+        monkeypatch.setattr(daily_digest, "today_eastern", lambda: TODAY)
+        db_router.when("from pickem_players where key_hash", {"player_id": "p1", "display_name": "Nate"})
+        db_router.when("count(r.home_won) as graded",
+                       {"correct": 0, "graded": 0, "pending": 0, "model_games": 0, "model_correct": 0})
+        db_router.when("select game_id, pick from pickem_picks", [])
+        db_router.when("gp.game_date as model_date", [])
+        body = client.post("/pickem/me", json={"key": "pp_x"}).json()
+        assert body["picks"] == {} and body["puckpulse_picks"] == {}
+        assert body["paired"]["last_night"] is None and body["paired"]["streak"] == {"current": 0, "best": 0}

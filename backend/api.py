@@ -1874,11 +1874,21 @@ def pickem_rename(request: Request, body: PickemRenameIn):
 @app.post("/pickem/me")
 @limiter.limit(PICKEM_RATE_LIMIT)
 def pickem_me(request: Request, body: PickemMeIn):
-    """A player's name, record (and PuckPulse's on the same games), and picks for a day."""
+    """
+    A player's name, record (and PuckPulse's on the same games), and picks for a day.
+
+    Beat the Pulse (PP-033) adds, read-only and alongside the original fields:
+    "puckpulse_picks", the model's stored pregame pick for each game the player
+    has a saved pick on that day (null when there's no valid stored pick; games
+    without a saved pick are never revealed), and "paired", the head-to-head on
+    games with both picks (pickem.paired_summary). "vs_puckpulse" stays as it
+    was for older clients: its "you" counts every graded pick, paired or not.
+    """
     import pickem
     from daily_digest import today_eastern
 
-    day = body.day or today_eastern()
+    today = today_eastern()
+    day = body.day or today
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -1887,12 +1897,15 @@ def pickem_me(request: Request, body: PickemMeIn):
             cur.execute("SELECT game_id, pick FROM pickem_picks WHERE player_id = %s AND game_date = %s",
                         (player["player_id"], day))
             picks = {str(r["game_id"]): r["pick"] for r in cur.fetchall()}
+            paired, reveals = pickem.paired_record(cur, player["player_id"], today, day)
         return {
             "name": player["display_name"],
             "record": {"correct": record["correct"], "graded": record["graded"], "pending": record["pending"]},
             "vs_puckpulse": {"you": record["correct"], "puckpulse": record["model_correct"], "games": record["model_games"]},
             "date": str(day),
             "picks": picks,
+            "puckpulse_picks": {gid: reveals.get(gid) for gid in picks},
+            "paired": paired,
         }
     except psycopg2.Error as exc:
         conn.rollback()

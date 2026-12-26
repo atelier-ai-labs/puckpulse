@@ -7,6 +7,7 @@ import GameLink from "../components/GameLink.jsx";
 import { phase } from "../components/gameStatus.js";
 import { useSchedule } from "../hooks/useSchedule.js";
 import HeadlineList from "../components/HeadlineList.jsx";
+import MyTeamPulse from "../components/MyTeamPulse.jsx";
 import { PlayoffLine, RecentResults, TeamPicker } from "../components/MyTeamCard.jsx";
 import { playoffPace, usePlayoffLine, useTeamSchedule } from "../hooks/useMyTeamData.js";
 import { StateLabel } from "../components/ui/system.jsx";
@@ -174,6 +175,7 @@ function TeamHome({ team, isMain, followed, odds, teams, onSelect, onFollow, onM
               : next ? <NextGame game={next} /> : <NoGame />}
             {data.recent?.[0] && <LatestResult game={data.recent[0]} />}
           </section>
+          {(data.live || (data.plays_today && next)) && <MyTeamPulse gameId={(data.live || next).id} />}
         </>
       )}
 

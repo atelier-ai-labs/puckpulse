@@ -4,6 +4,9 @@ import { API_BASE } from "../config.js";
 import { EXPLORE_GROUPS } from "../components/navSections.js";
 import { ResponsibleGamblingNote } from "../components/ui/system.jsx";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
+import { usePulse } from "../hooks/usePulse.js";
+import { useSchedule } from "../hooks/useSchedule.js";
+import { slate } from "../utils/pickem.js";
 import { FEATURED_PAIR, featuredComparison, seasonLabel } from "../utils/featuredComparison.js";
 
 const SCROLL_KEY = "pp-explore-scroll";
@@ -60,6 +63,26 @@ const ICONS = {
   grade: <path d="M4 4h16v16H4zM8 15l2.5-6 2.5 6M9 13h3M16 9v4M14 11h4" />,
 };
 
+// Beat the Pulse progress on its Explore row, from the same saved picks as
+// Scores and My Team. Nothing (and no request) before the fan has joined.
+function PulseRowStatus() {
+  const pulse = usePulse();
+  if (!pulse.key) return null;
+  return <PulseRowProgress pulse={pulse} />;
+}
+
+function PulseRowProgress({ pulse }) {
+  const { games } = useSchedule(null);
+  const { open, picked } = slate(games, pulse.me);
+  const streak = pulse.me?.paired?.streak?.current || 0;
+  const parts = [
+    pulse.me && open.length > 0 ? `${picked} of ${open.length} picked tonight` : null,
+    streak > 0 ? `${streak}-night streak` : null,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <span className="explore-row-status pp-num">{parts.join(" · ")}</span>;
+}
+
 // Restores the list position after Back. Saved on every exit (a row, the
 // feature, a tab); restored once the feature has settled, so its arrival
 // can't push the list away from where the fan left it.
@@ -106,6 +129,7 @@ export default function ExplorePage() {
                   <span className="explore-row-text">
                     <span className="explore-row-label">{item.label}</span>
                     <span className="explore-row-hint" id={`explore-hint-${item.icon}`} aria-hidden="true">{item.hint}</span>
+                    {item.to === "/pickem" && <PulseRowStatus />}
                   </span>
                   <span className="explore-row-arrow" aria-hidden="true">›</span>
                 </Link>
