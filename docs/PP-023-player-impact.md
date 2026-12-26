@@ -114,7 +114,7 @@ See [browser checks and captures](design/qa/PP-023/README.md). The tests use syn
 
 ## Usability review (agent heuristic walkthrough, 2026-12-24)
 
-This is not a test with fans. It's one walkthrough of the code, the CSS breakpoints and the rendered test DOM against the [`DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md) review checklist. No browser rendering was possible in the agent run (see above).
+The initial review used the design checklist and component tests. A follow-up Chrome walkthrough checked the production build at both target sizes with synthetic data. No fan interviews were conducted.
 
 | Check | Result |
 | --- | --- |

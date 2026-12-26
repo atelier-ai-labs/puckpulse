@@ -159,7 +159,7 @@ describe("PlayerPanel advanced stats", () => {
       advanced_percentiles: { group: "forwards", peers: 398, corsi: 43, xg: 41, ixg60: 89, ixg60_value: 1.11 } }));
     expect(screen.getByText("Controls play")).toBeInTheDocument();
     expect(screen.getByText("Creates his own chances")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Better than 89% of forwards" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "89th percentile among forwards" })).toBeInTheDocument();
     expect(screen.getByText(/running hot/)).toBeInTheDocument();          // PDO 104.2
     expect(screen.queryByText(/xGF–xGA/)).not.toBeInTheDocument();         // the raw totals are gone
   });
@@ -204,6 +204,6 @@ describe("PlayerPanel advanced stats", () => {
   it("says when there aren't enough minutes to rank yet", () => {
     renderPanel(skater({ advanced_stats: advanced, advanced_percentiles: { too_few_minutes: true } }));
     expect(screen.getByText(/Not enough 5-on-5 minutes yet/)).toBeInTheDocument();
-    expect(screen.queryByRole("img", { name: /Better than/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /percentile among/ })).not.toBeInTheDocument();
   });
 });

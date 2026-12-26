@@ -24,6 +24,7 @@ MIN_LEAGUE_PEERS = 20  # fewer qualifying skaters in the position group: no leag
 MIN_TEAM_PEERS = 3  # fewer qualifying teammates in the position group: no team rank
 METRICS = ("xg_share", "ixg60")
 GROUP_LABELS = {"F": "forwards", "D": "defensemen"}
+SKATER_POSITIONS = {"C", "L", "R", "D", "F", "LW", "RW"}
 
 
 def _num(value):
@@ -66,6 +67,12 @@ def percentile(value, values):
     return 100 * (below + 0.5 * ties) / len(values)
 
 
+def league_percentile(value, values):
+    """Only rank metrics with a sufficiently large, measured peer group."""
+    pool = [v for v in values if v is not None]
+    return percentile(value, pool) if len(pool) >= MIN_LEAGUE_PEERS else None
+
+
 def rank(value, values):
     """(rank, tied) best-first, ties sharing the better rank (1, 2, 2, 4). None without a value."""
     values = [v for v in values if v is not None]
@@ -98,7 +105,7 @@ def build(rows, season_id):
         if r.get("position_code") == "G":
             excluded["goalies"] += 1
             continue
-        if r.get("position_code") not in {"C", "L", "R", "D", "F", "LW", "RW"}:
+        if r.get("position_code") not in SKATER_POSITIONS:
             excluded["unknown_position"] += 1
             continue
         seconds = r.get("icetime_seconds") or 0
@@ -143,12 +150,11 @@ def build(rows, season_id):
             league = pools[(p["group"], m)]
             team = team_pools.get((p["team_abbrev"], p["group"], m), [])
             ranked = p["qualified"] and value is not None
-            league_ok = ranked and len(league) >= MIN_LEAGUE_PEERS
             team_ok = ranked and len(team) >= MIN_TEAM_PEERS
             team_rank, tied = rank(value, team) if team_ok else (None, False)
             metrics[m] = {
                 "value": value,
-                "league_percentile": percentile(value, league) if league_ok else None,
+                "league_percentile": league_percentile(value, league) if ranked else None,
                 "league_peers": len(league),
                 "team_rank": team_rank,
                 "team_tied": tied,
