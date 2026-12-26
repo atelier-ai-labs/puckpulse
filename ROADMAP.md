@@ -275,12 +275,8 @@ docs/design/MY_TEAM_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 **Depends on:** PP-030
 
-**References:**
-- docs/design/README.md
-- docs/design/NAVIGATION.md
-- docs/design/DESIGN_SYSTEM.md
-- docs/design/PLAYER_DNA_SPEC.md
-- docs/design/prototypes/puckpulse-2.0.html
+**References:** docs/design/README.md, docs/design/NAVIGATION.md, docs/design/DESIGN_SYSTEM.md,
+docs/design/PLAYER_DNA_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-024 — Share a game insight and learn from fans
 
