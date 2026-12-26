@@ -112,3 +112,34 @@
   .impact-card .impact-peers { font-size: 12px; gap: 3px 6px; }
   .impact-card .adv-ranks { gap: 12px; }
 }
+
+/* PP-031 Player DNA: linemate splits and the share card preview (4:5). */
+.dna-panel { gap: var(--pp-space-3); max-width: 760px; margin-top: var(--pp-space-3); }
+.dna-splits { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--pp-space-3); }
+.dna-splits p { margin: 0 0 var(--pp-space-1); }
+.dna-card {
+  margin: 0;
+  width: min(100%, 420px);
+  aspect-ratio: 4 / 5;
+  box-sizing: border-box;
+  padding: 7.4%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2%;
+  border-radius: 10px;
+  background: #0b1b2b;
+  color: #fff;
+  container-type: inline-size;
+}
+.dna-card p, .dna-card h4 { margin: 0; }
+.dna-card-eyebrow { color: #7fd3ff; font-size: 3.4cqw; font-weight: 700; text-transform: uppercase; }
+.dna-card-name { font-size: 7.8cqw; font-weight: 800; line-height: 1.1; }
+.dna-card-meta { color: #c9d6e2; font-size: 3.7cqw; font-weight: 600; }
+.dna-card-stat { display: grid; gap: 1cqw; padding: 3cqw; border-radius: 4px; background: #13293f; }
+.dna-card-stat span { color: #c9d6e2; font-size: 3.1cqw; font-weight: 600; }
+.dna-card-stat strong { font-size: 9.3cqw; font-weight: 800; }
+.dna-card-stat small { color: #c9d6e2; font-size: 2.8cqw; }
+.dna-card-take { font-size: 3.9cqw; font-weight: 600; line-height: 1.35; }
+.dna-card-foot { margin-top: auto !important; display: flex; justify-content: space-between; align-items: flex-end; gap: 3cqw; color: #9db0c2; font-size: 2.6cqw; }
+.dna-card-foot b { color: #7fd3ff; font-size: 4.3cqw; }
+.impact-action:disabled { opacity: 0.6; cursor: progress; }

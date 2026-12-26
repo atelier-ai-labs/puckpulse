@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import { Disclosure, StateLabel } from "../components/ui/system.jsx";
+import { LinemateSplits, ShareCard } from "../components/PlayerDna.jsx";
 import { TEAMS } from "../seo/site.js";
 import { formatSeasonLabel } from "../utils/formatSeasonLabel.js";
 import {
@@ -336,7 +337,11 @@ export default function PlayerImpactPage() {
             </label>
           </div>
           {selected ? (
-            <InsightCard row={selected} rules={data.rules} seasonId={data.season_id} onShowEvidence={showEvidence} />
+            <>
+              <InsightCard row={selected} rules={data.rules} seasonId={data.season_id} onShowEvidence={showEvidence} />
+              <LinemateSplits row={selected} />
+              <ShareCard key={selected.player_id} row={selected} data={data} />
+            </>
           ) : !playerId && (
             <p className="pp-muted impact-empty">No players match these filters.</p>
           )}
