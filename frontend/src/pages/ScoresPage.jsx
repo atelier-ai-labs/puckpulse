@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import GameCalendar from "../components/GameCalendar.jsx";
 import Scoreboard from "../components/Scoreboard.jsx";
 import MyTeamCard, { TeamPicker } from "../components/MyTeamCard.jsx";
+import OffDay from "../components/OffDay.jsx";
 import PickemCard from "../components/PickemCard.jsx";
 import SwingOfTheNight from "../components/SwingOfTheNight.jsx";
 import TopHeadlines from "../components/TopHeadlines.jsx";
@@ -97,7 +98,9 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
         <p className="page-subtitle scores-date">{longDateLabel(date)}{countLabel} · times in {timeZoneName()}</p>
       </div>
       <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} filter={filter} onFilter={setFilter}
-        aside={isToday ? <div className="scores-aside"><SwingOfTheNight /></div> : null} />
+        aside={isToday ? <div className="scores-aside"><SwingOfTheNight /></div> : null}
+        empty={<OffDay date={date} boardDate={isToday ? null : date} today={today} following={following}
+          teams={standings} />} />
       {myTeams.length > 0 ? (
         <MyTeamCard followed={myTeams} oddsByTeam={playoffOddsByTeam} teams={standings}
                     onUnfollow={(team, before) => setUndo({ team, before })} />

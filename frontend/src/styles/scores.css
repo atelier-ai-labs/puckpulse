@@ -190,3 +190,24 @@
   .swing-spark { width: 72px; }
   .swing-card .share-button { padding: 6px 10px; }
 }
+
+/* PP-021: a day without games. One calm panel: next puck drop, latest final, then between-games paths. */
+.off-day { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.off-day > .pp-state + .off-day-detail { margin-top: 8px; }
+.off-day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.off-day-title { margin: 0; font-size: 16px; }
+.off-day-sub { flex-basis: 100%; }
+.off-day-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; }
+.off-day-item { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.off-day-item + .off-day-item { padding-top: 12px; border-top: 1px solid var(--border); }
+@media (min-width: 800px) {
+  .off-day-item + .off-day-item { padding-top: 0; padding-left: 24px; border-top: 0; border-left: 1px solid var(--border); }
+}
+.off-day-eyebrow { margin: 0; color: var(--text-dim); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.off-day-value { font-family: var(--font-display); font-size: 22px; line-height: 1.15; }
+.off-day-detail { margin: 0; color: var(--text-dim); font-size: 13px; }
+.off-day-links { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.off-day-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none; }
+.off-day-link:hover { text-decoration: underline; }
+.off-day .team-picker select { min-height: 44px; max-width: 100%; }
+.off-day .team-picker { flex-wrap: wrap; }
