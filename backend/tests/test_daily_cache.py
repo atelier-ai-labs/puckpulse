@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import pytest
 
 import api
-from daily_cache import TTLCache
+from daily_cache import TTLCache, nightly_ttl
 
 
 class FakeClock:
@@ -188,3 +188,73 @@ class TestDecoratorSpecifics:
         codes = [client.get("/season-sim").status_code for _ in range(limit + 1)]
 
         assert codes[:limit] == [200] * limit and codes[-1] == 429
+
+
+class TestNightlyCache:
+    """Data only the nightly ingest writes is kept until it next runs, so visits don't keep waking the database."""
+
+    def test_kept_until_the_next_ingest_but_never_through_one(self):
+        at = lambda h, m=0: datetime(2026, 12, 26, h, m, tzinfo=timezone.utc)
+        assert nightly_ttl(at(12)) == nightly_ttl(at(23)) == 6 * 3600
+        assert nightly_ttl(at(8)) == 6 * 3600
+        assert nightly_ttl(at(3)) == 3 * 3600             # gone when the ingest starts
+        assert nightly_ttl(at(5, 59)) == 60
+        for h, m in ((6, 0), (6, 20), (7, 59)):           # it may be half done: standings new, odds still old
+            assert nightly_ttl(at(h, m)) == 600
+
+    def _ages(self, monkeypatch, client, path, after):
+        """How many times `path` reads the database when it's asked again `after` seconds later."""
+        import daily_cache
+        clock = FakeClock()
+        monkeypatch.setattr(api.daily_cache, "_clock", clock)
+        real = daily_cache.datetime
+
+        class Noon(real):
+            @classmethod
+            def now(cls, tz=None):
+                return real(2026, 12, 26, 12, tzinfo=tz)
+        monkeypatch.setattr(daily_cache, "datetime", Noon)
+        assert client.get(path).status_code == 200
+        clock.now += after
+        assert client.get(path).status_code == 200
+
+    def test_nightly_data_outlives_ten_minutes(self, client, db_router, monkeypatch):
+        db_router.when("FROM teams ORDER BY", [TEAM])
+        self._ages(monkeypatch, client, "/teams", 5 * 3600)
+        assert len(_team_queries(db_router)) == 1
+
+    def test_but_not_six_hours(self, client, db_router, monkeypatch):
+        db_router.when("FROM teams ORDER BY", [TEAM])
+        self._ages(monkeypatch, client, "/teams", 6 * 3600 + 1)
+        assert len(_team_queries(db_router)) == 2
+
+    def test_odds_that_move_during_the_day_still_expire_in_ten_minutes(self, client, db_router, monkeypatch):
+        db_router.when("FROM market_odds", [])
+        self._ages(monkeypatch, client, "/market-odds?date=2026-12-26", 601)
+        assert len([c for c in db_router.calls if "market_odds" in c[0].lower()]) == 2
+
+    def test_player_pages_are_kept_apart(self, client, db_router, monkeypatch):
+        db_router.when("FROM players p", None)
+        asked = []
+        monkeypatch.setattr(api, "_nhl_player", lambda pid: asked.append(pid) or {
+            "player_id": pid, "first_name": "A", "last_name": str(pid), "position_code": "C", "season_stats": [],
+            "season_history": [], "career_totals": {}})
+        for pid in (1, 2, 1, 2):
+            assert client.get(f"/players/{pid}").json()["player_id"] == pid
+        assert asked == [1, 2]
+        # compare_players and the time machine call it directly, by position: never one player for another
+        assert api.player_detail(3)["player_id"] == 3 and api.player_detail(4)["player_id"] == 4
+        assert api.player_detail(3)["player_id"] == 3 and asked == [1, 2, 3, 4]
+
+    def test_a_swing_is_kept_only_once_the_night_is_settled(self, monkeypatch):
+        clock, calls = FakeClock(), []
+        monkeypatch.setattr(api.daily_cache, "_clock", clock)
+        monkeypatch.setattr(api, "nightly_ttl", lambda: 6 * 3600)
+        for settled, expected in ((False, 2), (True, 1)):
+            api.daily_cache.clear()
+            calls.clear()
+            monkeypatch.setattr(api, "_swing", lambda day: calls.append(day) or ({"available": True}, settled))
+            for _ in range(2):
+                assert api._cached_swing(datetime(2026, 12, 25).date()) == {"available": True}
+                clock.now += 601
+            assert len(calls) == expected

@@ -66,7 +66,7 @@ import report_card
 import og_image
 import projected_lineups
 import push
-from daily_cache import cache as daily_cache, daily_cached
+from daily_cache import cache as daily_cache, daily_cached, nightly_cached, nightly_ttl
 import goal_model
 import season_scenarios
 import tonight
@@ -744,7 +744,7 @@ def _win_curve(game_id):
     pbp = game_play_by_play(game_id)
     if pbp.get("gameState") in ("FUT", "PRE") or not pbp.get("plays"):
         return {"available": False}
-    pregame = daily_cache.get_or_compute(("pregame_goals", game_id), lambda: _pregame_goals(game_id))
+    pregame = daily_cache.get_or_compute(("pregame_goals", game_id), lambda: _pregame_goals(game_id), nightly_ttl)
     if not pregame:
         return {"available": False}
 
@@ -837,16 +837,26 @@ def _store_swing(day, swing):
 
 
 def _swing(day):
+    """(the swing, whether it's settled: it won't change again)."""
     swing = _stored_swing(day)
-    if swing is None:
-        swing = _swing_of_the_night(day)
-        if swing.pop("settled"):
-            _store_swing(day, swing)
-    return swing
+    if swing is not None:
+        return swing, True
+    swing = _swing_of_the_night(day)
+    settled = swing.pop("settled")
+    if settled:
+        _store_swing(day, swing)
+    return swing, settled
 
 
 def _cached_swing(day):
-    return daily_cache.get_or_compute(("swing", day.isoformat()), lambda: _swing(day))
+    settled = False
+
+    def compute():
+        nonlocal settled
+        swing, settled = _swing(day)
+        return swing
+    return daily_cache.get_or_compute(("swing", day.isoformat()), compute,
+                                      lambda: nightly_ttl() if settled else daily_cache.ttl_seconds)
 
 
 @app.get("/swing-of-the-night")
@@ -1049,7 +1059,7 @@ def team_schedule_summary(team_abbrev: str = Path(..., pattern=r"^[A-Za-z]{3}$")
 
 
 @app.get("/teams", response_model=List[Team])
-@daily_cached
+@nightly_cached
 def list_teams():
     """List all teams we have data for."""
     conn = get_connection()
@@ -1066,7 +1076,7 @@ def list_teams():
 
 @app.get("/playoff-odds", response_model=List[PlayoffOdds])
 @limiter.limit(EXPENSIVE_RATE_LIMIT)
-@daily_cached
+@nightly_cached
 def playoff_odds(request: Request):
     """
     Monte Carlo playoff-odds simulation results for every team, as of the
@@ -1095,7 +1105,7 @@ def playoff_odds(request: Request):
 
 @app.get("/playoff-odds/history", response_model=PlayoffOddsHistory)
 @limiter.limit(EXPENSIVE_RATE_LIMIT)
-@daily_cached
+@nightly_cached
 def playoff_odds_history(request: Request, season_id: Optional[int] = Query(None, ge=19171918, le=99999999)):
     """
     Every odds snapshot for one season (default: the latest season with
@@ -1131,7 +1141,7 @@ def playoff_odds_history(request: Request, season_id: Optional[int] = Query(None
 
 @app.get("/season-sim")
 @limiter.limit(EXPENSIVE_RATE_LIMIT)
-@daily_cached
+@nightly_cached
 def season_sim_inputs(request: Request):
     """
     Inputs for the in-browser season simulator, for the latest season: the
@@ -1155,7 +1165,7 @@ def season_sim_inputs(request: Request):
 
 
 @app.get("/playoff-odds/why")
-@daily_cached
+@nightly_cached
 def playoff_odds_why():
     """
     "Why these odds?": each team's rating split into this season's goals,
@@ -1244,7 +1254,7 @@ def playoff_line():
 
 
 @app.get("/digest/latest")
-@daily_cached
+@nightly_cached
 def latest_digest():
     """
     The most recent morning digest: AI-written text (or null if the AI was
@@ -1266,7 +1276,7 @@ def latest_digest():
 
 
 @app.get("/predictions/track-record")
-@daily_cached
+@nightly_cached
 def prediction_track_record():
     """
     How the model's game predictions have done this season: how often its
@@ -1510,7 +1520,7 @@ def news_transactions(team: Optional[str] = TEAM_FILTER, limit: int = Query(25, 
     return result
 
 
-@daily_cached
+@nightly_cached
 def _roster_players():
     """
     {news.player_key(name): (team, position code)} for players on a roster
@@ -1948,6 +1958,7 @@ def pickem_pick(request: Request, body: PickemPickIn):
 
 
 @app.get("/pickem/leaderboard")
+@daily_cached
 def pickem_leaderboard():
     """Players by correct picks, and PuckPulse's record on every graded game as the benchmark."""
     import pickem
@@ -2276,7 +2287,7 @@ def _mock_draft(projected, today, standings):
 
 
 @app.get("/draft-lottery")
-@daily_cached
+@nightly_cached
 def draft_lottery():
     """
     Draft lottery odds (lottery.py): "projected" from the daily season
@@ -2379,7 +2390,7 @@ def _wing_center_wing(line, positions):
 
 
 @app.get("/teams/{team_abbrev}/lines")
-@daily_cached
+@nightly_cached
 def team_lines_today(team_abbrev: str = Path(..., pattern=r"^[A-Za-z]{3}$")):
     """
     The team's forward lines and defense pairs from its last completed game
@@ -2426,7 +2437,7 @@ def team_lines_today(team_abbrev: str = Path(..., pattern=r"^[A-Za-z]{3}$")):
 
 
 @app.get("/teams/{team_abbrev}/roster", response_model=List[RosterPlayer])
-@daily_cached
+@nightly_cached
 def team_roster(team_abbrev: str = Path(..., max_length=3)):
     """
     Current roster for one team, with each player's latest season stats.
@@ -2480,7 +2491,7 @@ _LEADER_TABLE_ADAPTER = TypeAdapter(List[PlayerLeaderTableRow])
 
 @app.get("/players/leaders", response_model=List[PlayerLeader])
 @limiter.limit(EXPENSIVE_RATE_LIMIT)
-@daily_cached
+@nightly_cached
 def player_leaders(request: Request, view: Literal["full", "table"] = Query("full")):
     """
     Every rostered player with their latest season stats, for the league
@@ -2567,7 +2578,7 @@ def _war(cur, player_id):
 
 
 @app.get("/players/war")
-@daily_cached
+@nightly_cached
 def war_leaders(position: Optional[Literal["F", "D", "G"]] = None, limit: int = Query(25, ge=1, le=100)):
     """
     This season's wins above replacement (war.py), best first, optionally
@@ -2630,7 +2641,7 @@ def _goalie_advanced(cur, player_id):
 
 
 @app.get("/goalies/advanced")
-@daily_cached
+@nightly_cached
 def goalies_advanced():
     """
     This season's goalies by goals saved above expected (GSAx = xG against
@@ -2678,7 +2689,7 @@ def _nhl_player(player_id):
     def fetch():
         return nhl_players.player_detail(nhl_players.fetch_landing(player_id), nhl_players.team_codes())
     try:
-        return daily_cache.get_or_compute(("nhl_player", player_id), fetch)
+        return daily_cache.get_or_compute(("nhl_player", player_id), fetch, nightly_ttl)
     except nhl_players.PlayerNotFound:
         raise HTTPException(status_code=404, detail=f"No player found with id '{player_id}'")
     except requests.RequestException as exc:
@@ -2822,6 +2833,7 @@ def player_search(request: Request, q: str = Query(..., min_length=2, max_length
 
 
 @app.get("/players/{player_id}", response_model=PlayerDetail)
+@nightly_cached
 def player_detail(player_id: int):
     """
     Bio plus season-by-season stats for one player. A player who isn't on
@@ -2939,7 +2951,7 @@ def _peer_stats(season_id):
                 groups["D" if r["position_code"] == "D" else "F"].append(
                     {"corsi": r["corsi_for_pct"], "xg": r["xgoals_for_pct"], "ixg60": _ixg60(r)})
         return {"floor_seconds": floor, **groups}
-    return daily_cache.get_or_compute(("peer_stats", season_id), load)
+    return daily_cache.get_or_compute(("peer_stats", season_id), load, nightly_ttl)
 
 
 def _percentile(value, values):
@@ -2999,7 +3011,7 @@ STANDINGS_SORT_FIELDS = {
 
 
 @app.get("/standings/latest", response_model=List[StandingsLatestRow])
-@daily_cached
+@nightly_cached
 def latest_standings(sort_by: Optional[str] = None, sort_dir: str = "desc"):
     """
     Most recent day's standings for every team, joined with this season's
@@ -3055,7 +3067,7 @@ def latest_standings(sort_by: Optional[str] = None, sort_dir: str = "desc"):
 
 
 @app.get("/standings/{team_abbrev}/seasons", response_model=List[SeasonFinalStanding])
-@daily_cached
+@nightly_cached
 def team_season_history(team_abbrev: str = Path(..., max_length=3)):
     """
     Final standings for one team across past completed seasons, e.g.
@@ -3090,7 +3102,7 @@ def team_season_history(team_abbrev: str = Path(..., max_length=3)):
 
 
 @app.get("/standings/{team_abbrev}", response_model=List[StandingsHistoryRow])
-@daily_cached
+@nightly_cached
 def team_history(
     team_abbrev: str = Path(..., max_length=3), start: Optional[date] = None, end: Optional[date] = None
 ):

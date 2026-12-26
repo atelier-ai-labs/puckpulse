@@ -1,7 +1,7 @@
-import { API_BASE, INTELLIGENCE_BASE } from "../config.js";
+import { INTELLIGENCE_BASE } from "../config.js";
 
 // The AI service scales to zero when idle, and waking it takes ~15-25s.
-// Pages ping it (and the API, for the database) once a person shows up —
+// Pages ping it once a person shows up —
 // their first tap, scroll, key press or mouse move — and again when the Ask
 // button is hovered, pressed, or opened, so it's awake by the time a
 // question is asked. At most once per WARM_EVERY_MS: it stays up for a few
@@ -10,6 +10,10 @@ import { API_BASE, INTELLIGENCE_BASE } from "../config.js";
 // 2026-12-20: pinging on every page load meant crawlers walking the player
 // pages (bursts of 40-130 loads every ~2 hours) woke it ~200 times in 3 days.
 // Bots don't scroll or tap, and the ones that say they're bots are skipped.
+//
+// 2026-12-26: only the AI service. Pinging the API's /health too woke the
+// database for 5 minutes each time (Neon's free plan counts them), for people
+// who mostly never ask. The API itself is always on.
 const WARM_EVERY_MS = 4 * 60 * 1000;
 const BOT_AGENT = /bot|crawl|spider|slurp|headless|lighthouse|inspectiontool|preview|facebookexternalhit|embedly|python-requests|curl|wget/i;
 const PERSON_EVENTS = ["pointerdown", "pointermove", "keydown", "scroll", "touchstart", "wheel"];
@@ -24,10 +28,7 @@ export function warmUpChat(now = Date.now(), fetchImpl = globalThis.fetch, nav =
   if (isBot(nav)) return false;
   if (now - lastWarm < WARM_EVERY_MS) return false;
   lastWarm = now;
-  // /health on the API touches the database too, which the first answer needs.
-  for (const url of [`${INTELLIGENCE_BASE}/health`, `${API_BASE}/health`]) {
-    fetchImpl(url, { cache: "no-store" }).catch(() => {});
-  }
+  fetchImpl(`${INTELLIGENCE_BASE}/health`, { cache: "no-store" }).catch(() => {});
   return true;
 }
 
