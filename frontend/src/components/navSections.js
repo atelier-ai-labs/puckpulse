@@ -36,6 +36,7 @@ export const EXPLORE_GROUPS = [
     title: "Play and compare",
     items: [
       { to: "/pickem", label: "Pick'em", purpose: "Pick tonight's winners and see how you stack up against PuckPulse." },
+      { to: "/explore/player-impact", label: "Player impact", purpose: "See whether a skater's team wins the chances with him on the ice, against league and team peers." },
       { to: "/compare", label: "Compare players", purpose: "Put any two skaters or two goalies, today's or all-time, side by side." },
       { to: "/time-machine", label: "Time machine", purpose: "Replay a player's season in another era, from today back to 1917." },
     ],
@@ -77,6 +78,7 @@ export const ROUTE_MAP = {
   "/playoffs": { kind: "explore", from: "explore" },
   "/news": { kind: "explore", from: "explore" },
   "/pickem": { kind: "explore", from: "explore" },
+  "/explore/player-impact": { kind: "explore", from: "explore" },
   "/compare": { kind: "explore", from: "explore" },
   "/time-machine": { kind: "explore", from: "explore" },
   "/track-record": { kind: "explore", from: "explore" },

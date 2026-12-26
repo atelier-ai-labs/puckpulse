@@ -64,6 +64,7 @@ import draft_board
 import lottery
 import report_card
 import og_image
+import player_impact
 import projected_lineups
 import push
 from daily_cache import cache as daily_cache, daily_cached
@@ -2598,6 +2599,54 @@ def war_leaders(position: Optional[Literal["F", "D", "G"]] = None, limit: int = 
     return {"players": [{**r, "gar": float(r["gar"]), "war": float(r["war"])} for r in rows]}
 
 
+@app.get("/players/impact")
+@daily_cached
+def players_impact(season: Optional[int] = Query(None, ge=19171918, le=99999999)):
+    """
+    PP-023: every skater's 5-on-5 on-ice xG share and individual xG per 60,
+    with his percentile among NHL forwards or defensemen and his rank among
+    teammates, worked out once in player_impact.build. Defaults to the
+    season the player pages show (the latest standings season). Rows from
+    any other season are never mixed in. An empty `players` list means no
+    5-on-5 numbers are stored for that season yet; a database failure is a
+    503 so the page can say the numbers are unavailable.
+    Registered before /players/{player_id} so the literal path wins.
+    """
+    unavailable = HTTPException(status_code=503, detail="Player impact numbers are unavailable right now.")
+    try:
+        conn = get_connection()
+    except psycopg2.Error as exc:
+        logger.error("Failed to connect for player impact", exc_info=True)
+        raise unavailable from exc
+    try:
+        with conn.cursor() as cur:
+            if season is None:
+                cur.execute("SELECT MAX(season_id) AS season_id FROM standings_snapshots")
+                season = (cur.fetchone() or {}).get("season_id")
+            if season is None:
+                return player_impact.build([], None)
+            try:
+                cur.execute(
+                    """
+                    SELECT a.player_id, a.season_id, a.games_played, a.icetime_seconds, a.xgoals_for,
+                           a.xgoals_against, a.individual_xgoals, a.updated_at,
+                           p.first_name, p.last_name, p.team_abbrev, p.position_code
+                    FROM player_advanced_stats a JOIN players p ON p.player_id = a.player_id
+                    WHERE a.season_id = %s
+                    """,
+                    (season,),
+                )
+                rows = cur.fetchall()
+            except psycopg2.errors.UndefinedTable:
+                rows = []
+    except psycopg2.Error as exc:
+        logger.error("Failed to load player impact", exc_info=True)
+        raise unavailable from exc
+    finally:
+        conn.close()
+    return player_impact.build(rows, season)
+
+
 def _goalie_advanced(cur, player_id):
     """
     This season's goalie_advanced_stats row with GSAx worked out, or None.
@@ -2924,9 +2973,8 @@ def player_detail(player_id: int):
 
 
 def _ixg60(row):
-    """Individual expected goals per 60 minutes at 5-on-5."""
-    seconds = row.get("icetime_seconds") or 0
-    return float(row["individual_xgoals"]) * 3600 / seconds if seconds and row.get("individual_xgoals") is not None else None
+    """Individual expected goals per 60 minutes at 5-on-5 (player_impact.ixg_per_60)."""
+    return player_impact.ixg_per_60(row.get("individual_xgoals"), row.get("icetime_seconds"))
 
 
 def _peer_stats(season_id):
@@ -2950,8 +2998,7 @@ def _peer_stats(season_id):
                 rows = cur.fetchall()
         finally:
             conn.close()
-        times = sorted(r["icetime_seconds"] for r in rows)
-        floor = times[len(times) // 2] / 3 if times else 0
+        floor = player_impact.qualification_floor(r["icetime_seconds"] for r in rows)
         groups = {"F": [], "D": []}
         for r in rows:
             if r["icetime_seconds"] >= floor:
@@ -2962,13 +3009,9 @@ def _peer_stats(season_id):
 
 
 def _percentile(value, values):
-    """Share of values below this one (ties count half), 0-100."""
-    values = [v for v in values if v is not None]
-    if value is None or not values:
-        return None
-    below = sum(v < value for v in values)
-    ties = sum(v == value for v in values)
-    return round(100 * (below + 0.5 * ties) / len(values))
+    """Share of values below this one (ties count half), 0-100, rounded (player_impact.percentile)."""
+    pct = player_impact.percentile(value, values)
+    return round(pct) if pct is not None else None
 
 
 def _advanced_percentiles(stats, position_code):

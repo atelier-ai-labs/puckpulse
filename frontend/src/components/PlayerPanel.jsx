@@ -362,6 +362,9 @@ function PlayerPanel({ player, onBack, backLabel, compareState }) {
               At 5-on-5. PuckPulse xG and NHL stats, {formatSeasonLabel(advancedStats.season_id)} season
               {advancedStats.games_played != null ? ` (${advancedStats.games_played} GP)` : ""}.
             </p>
+            <Link className="player-compare-link" to={`/explore/player-impact?player=${player.player_id}${advancedStats.season_id ? "&season=" + advancedStats.season_id : ""}`}>
+              Compare with league and team peers
+            </Link>
           </div>
         </Section>
       )}
