@@ -1,4 +1,4 @@
-import { CARD_HEIGHT, CARD_WIDTH, cardModel, drawCard, exclusionText, validSplits } from "./playerDna.js";
+import { CARD_HEIGHT, CARD_WIDTH, cardModel, dnaFor, drawCard, exclusionText, shotPoint, validSplits } from "./playerDna.js";
 import { IMPACT } from "../test/playerImpactFixture.js";
 
 const [lind, , , , small] = IMPACT.players;
@@ -39,6 +39,7 @@ describe("playerDna (PP-031)", () => {
     expect(CARD_WIDTH / CARD_HEIGHT).toBe(0.8);
     expect(calls.some((c) => c[0] === "fillText" && c[1] === "Avery Lind")).toBe(true);
     expect(calls.some((c) => c[0] === "fillText" && c[1] === "PuckPulse")).toBe(true);
+    expect(calls.some((c) => c[0] === "drawImage")).toBe(false); // no portrait or logo in the export
   });
 
   it("wraps a long name and keeps the takeaway above the footer note", () => {
@@ -56,9 +57,26 @@ describe("playerDna (PP-031)", () => {
     expect(texts.some((c) => c[1].includes("Featherstonehaugh"))).toBe(true);
   });
 
+  it("shrinks a slightly long name onto one line so the takeaway isn't cut", () => {
+    const texts = [];
+    const ctx = {
+      font: "", fillRect: () => {}, fillText: (t, x, y) => texts.push([t, y, ctx.font]),
+      measureText: (t) => ({ width: t.length * 0.55 * Number(ctx.font.match(/ (\d+)px/)[1]) }), // a rough bold average
+    };
+    const m = { ...cardModel(lind, IMPACT), name: "Oliver Longname-Larsson" };
+    drawCard({ getContext: () => ctx }, m);
+    expect(texts.find(([t]) => t === m.name)[2]).toMatch(/^800 (6|7)\dpx/);
+    const drawn = texts.map(([t]) => t).join(" ");
+    expect(drawn).toContain(m.takeaway);
+    expect(drawn).not.toContain("…");
+    texts.length = 0;
+    drawCard({ getContext: () => ctx }, { ...m, name: "Maximilian Richardson-Montgomery" });
+    expect(texts.map(([t]) => t).join(" ")).toContain(m.takeaway);
+  });
+
   describe("linemate splits", () => {
     it("keeps a split that names the teammate, exposure and exclusions", () => {
-      expect(validSplits({ linemate_splits: [split] })).toHaveLength(1);
+      expect(validSplits({ splits: [split] })).toHaveLength(1);
     });
     it("drops splits missing a teammate, either half's exposure, or exclusions", () => {
       const bad = [
@@ -68,12 +86,27 @@ describe("playerDna (PP-031)", () => {
         { ...split, apart: { ...half, xg_share: null } },
         { ...split, exclusions: undefined },
       ];
-      expect(validSplits({ linemate_splits: bad })).toEqual([]);
+      expect(validSplits({ splits: bad })).toEqual([]);
       expect(validSplits({})).toEqual([]);
+      expect(validSplits(undefined)).toEqual([]);
     });
     it("lists exclusions in words", () => {
-      expect(exclusionText({ missing_shifts: 2, traded: 1, manpower: 0 })).toBe("2 games: missing shift charts; 1 game: games for another club");
+      expect(exclusionText({ missing_shifts: 2, other_club: 1, player_out: 0 })).toBe("2 games: no shift chart; 1 game: the teammate played for another club");
       expect(exclusionText({ missing_shifts: 0 })).toBe("none");
     });
+  });
+
+  it("only accepts a response for the same player and season", () => {
+    const data = { player_id: lind.player_id, season_id: IMPACT.season_id };
+    expect(dnaFor(data, lind, IMPACT.season_id)).toBe(data);
+    expect(dnaFor({ ...data, player_id: 99 }, lind, IMPACT.season_id)).toBeNull();
+    expect(dnaFor({ ...data, season_id: 20252026 }, lind, IMPACT.season_id)).toBeNull();
+    expect(dnaFor(null, lind, IMPACT.season_id)).toBeNull();
+  });
+
+  it("puts the attacked net at the top with his left on the left", () => {
+    expect(shotPoint({ x: 89, y: 0 })).toEqual([180, 52]); // the goal line, center of the net
+    expect(shotPoint({ x: 69, y: 22 })).toEqual([92, 132]); // the left faceoff dot: +y is left when attacking +x
+    expect(shotPoint({ x: 0, y: -42.5 })).toEqual([350, 408]); // center ice at the right boards
   });
 });

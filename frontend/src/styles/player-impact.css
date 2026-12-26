@@ -37,11 +37,6 @@
 .impact-check input { width: 20px; height: 20px; accent-color: var(--pp-ice); }
 .impact-page .view-toggle-btn { min-height: var(--pp-tap); }
 
-.impact-card { gap: var(--pp-space-3); max-width: 760px; }
-.impact-identity { display: grid; gap: 2px; }
-.impact-identity a { color: var(--pp-ink); text-decoration: none; }
-.impact-identity a:hover, .impact-identity a:focus-visible { color: var(--pp-ice); text-decoration: underline; }
-.impact-answer { margin: 0; font-size: 17px; line-height: 1.45; font-weight: 600; }
 .impact-peers {
   display: flex;
   flex-wrap: wrap;
@@ -107,39 +102,192 @@
 
 @media (max-width: 640px) {
   /* Keep both comparisons in reach. Full definitions remain in the disclosure. */
-  .impact-page .page-subtitle, .impact-card .adv-rank-hint { display: none; }
-  .impact-card .impact-answer { font-size: 15px; line-height: 1.35; }
-  .impact-card .impact-peers { font-size: 12px; gap: 3px 6px; }
-  .impact-card .adv-ranks { gap: 12px; }
+  .impact-page .page-subtitle { display: none; }
+  .dna-hero-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dna-hero .impact-peers { font-size: 12px; gap: 3px 6px; }
 }
 
-/* PP-031 Player DNA: linemate splits and the share card preview (4:5). */
+/* PP-031 Player DNA: linemate splits, shot map, career and the share card preview (4:5). */
 .dna-panel { gap: var(--pp-space-3); max-width: 760px; margin-top: var(--pp-space-3); }
+.dna-view { display: grid; gap: var(--pp-space-3); min-width: 0; }
+.dna-view > p { margin: 0; }
 .dna-splits { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--pp-space-3); }
+.dna-splits li { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--pp-space-3); padding-bottom: var(--pp-space-3); border-bottom: 1px solid var(--pp-rule); }
+.dna-splits h4, .dna-splits .pp-muted { grid-column: 1 / -1; }
+.dna-splits .pp-num { color: var(--pp-dim); font-size: 12px; line-height: 1.35; }
+.dna-splits .pp-num strong { display: block; color: var(--pp-ink); font: 700 24px/1.15 var(--pp-font-display); }
+.dna-splits h4 { margin: 0 0 var(--pp-space-1); font-size: var(--pp-text-md); }
 .dna-splits p { margin: 0 0 var(--pp-space-1); }
+.dna-rink { display: block; width: min(100%, 420px); height: auto; }
+.dna-view .war-parts { margin: 0; }
+.dna-table { width: 100%; border-collapse: collapse; font-size: var(--pp-text-sm); font-variant-numeric: tabular-nums; }
+.dna-table th, .dna-table td { padding: 8px 6px; border-bottom: 1px solid var(--pp-rule); text-align: left; }
+.dna-table thead th { color: var(--pp-dim); font-size: var(--pp-text-xs); }
+.dna-table .num { text-align: right; }
 .dna-card {
   margin: 0;
   width: min(100%, 420px);
   aspect-ratio: 4 / 5;
   box-sizing: border-box;
-  padding: 7.4%;
+  padding: min(5%, 22px);
   display: flex;
   flex-direction: column;
   gap: 1.2%;
   border-radius: 10px;
-  background: #0b1b2b;
+  background: linear-gradient(var(--card-accent, #7fd3ff) 0 1.35%, #0b1b2b 1.35%);
   color: #fff;
   container-type: inline-size;
 }
 .dna-card p, .dna-card h4 { margin: 0; }
-.dna-card-eyebrow { color: #7fd3ff; font-size: 3.4cqw; font-weight: 700; text-transform: uppercase; }
+.dna-card-eyebrow { color: var(--card-accent, #7fd3ff); font-size: max(12px, 3.4cqw); font-weight: 700; text-transform: uppercase; }
 .dna-card-name { font-size: 7.8cqw; font-weight: 800; line-height: 1.1; }
-.dna-card-meta { color: #c9d6e2; font-size: 3.7cqw; font-weight: 600; }
+.dna-card-meta { color: #c9d6e2; font-size: max(11px, 3.7cqw); font-weight: 600; }
 .dna-card-stat { display: grid; gap: 1cqw; padding: 3cqw; border-radius: 4px; background: #13293f; }
-.dna-card-stat span { color: #c9d6e2; font-size: 3.1cqw; font-weight: 600; }
+.dna-card-stat span { color: #c9d6e2; font-size: max(12px, 3.1cqw); font-weight: 600; }
 .dna-card-stat strong { font-size: 9.3cqw; font-weight: 800; }
-.dna-card-stat small { color: #c9d6e2; font-size: 3.4cqw; }
-.dna-card-take { font-size: 3.9cqw; font-weight: 600; line-height: 1.35; }
-.dna-card-foot { margin-top: auto !important; display: flex; justify-content: space-between; align-items: flex-end; gap: 3cqw; color: #9db0c2; font-size: 3.2cqw; }
-.dna-card-foot b { color: #7fd3ff; font-size: 4.3cqw; }
+.dna-card-stat small { color: #c9d6e2; font-size: max(12px, 3.4cqw); }
+.dna-card-take { font-size: max(11px, 3.9cqw); font-weight: 600; line-height: 1.35; }
+.dna-card-foot { margin-top: auto !important; display: flex; justify-content: space-between; align-items: flex-end; gap: 3cqw; color: #9db0c2; font-size: max(12px, 3.2cqw); }
+.dna-card-foot b { white-space: nowrap; flex-shrink: 0; color: #7fd3ff; font-size: max(11px, 4.3cqw); }
 .impact-action:disabled { opacity: 0.6; cursor: progress; }
+
+/* PP-031 hero, after the prototype's player card: dark navy in both themes, the club's color only as an accent.
+   --u is 1/100 of the card's width on phones and 1/200 on wide screens. */
+.dna-skater { gap: 0; }
+.dna-hero {
+  --pp-ink: #f5f8fc;
+  --pp-dim: #b5c5d9;
+  --pp-rule: #314154;
+  --pp-ice: #7fd3ff;
+  --neutral-soft: #1a293b;
+  --neutral-mid: #4a5d75;
+  max-width: 760px;
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: var(--pp-radius) var(--pp-radius) 0 0;
+  background: #09131f;
+  color: var(--pp-ink);
+  color-scheme: dark;
+}
+.dna-hero p, .dna-hero h2, .dna-hero h3 { margin: 0; }
+.dna-hero-body { --u: 1cqw; --panel: 46; --slant: 20; display: grid; }
+.dna-hero-id { display: flex; flex-direction: column; min-width: 0; }
+.dna-hero-banner {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(42 * var(--u));
+  box-sizing: border-box;
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  overflow: hidden;
+  background: repeating-linear-gradient(118deg, #ffffff06 0 1px, transparent 1px 6px), linear-gradient(110deg, #101d2c 30%, #233041 70%, #09131f);
+}
+/* The angled block: a solid club-color panel with one thin stripe beside it. */
+.dna-hero-panel { position: absolute; inset: 0 0 0 auto; z-index: -2; width: calc(var(--panel) * var(--u)); overflow: hidden; background: var(--team-panel); clip-path: polygon(calc(var(--slant) * var(--u)) 0, 100% 0, 100% 100%, 0 100%); }
+.dna-hero-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -3;
+  width: calc((var(--panel) + 3.5) * var(--u));
+  background: var(--team-edge);
+  clip-path: polygon(calc(var(--slant) * var(--u)) 0, calc((var(--slant) + 1.4) * var(--u)) 0, calc(1.4 * var(--u)) 100%, 0 100%);
+}
+.dna-hero-number {
+  position: absolute;
+  right: calc(1 * var(--u));
+  top: calc(-6 * var(--u));
+  color: var(--team-on-panel);
+  opacity: 0.16;
+  font: italic 800 calc(48 * var(--u)) / 1 var(--pp-font-display);
+}
+.dna-hero-photo { position: absolute; right: calc(-3 * var(--u)); bottom: 0; z-index: -1; width: calc(46 * var(--u)); height: auto; }
+.dna-hero-initials {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  z-index: -1;
+  width: calc(33 * var(--u));
+  transform: translateY(-50%);
+  color: var(--team-on-panel);
+  text-align: center;
+  font: italic 800 calc(24 * var(--u)) / 1 var(--pp-font-display);
+}
+.dna-hero-team { display: flex; align-items: center; gap: 6px; max-width: calc(54 * var(--u)); color: var(--team-accent); font-size: 11px; font-weight: 800; letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; }
+.dna-hero-team img { width: 30px; height: 20px; object-fit: contain; }
+.dna-hero-name { margin: calc(1.2 * var(--u)) 0 calc(1.8 * var(--u)) !important; font-family: var(--pp-font-display); font-weight: 700; line-height: 0.98; text-transform: uppercase; }
+.dna-hero-name a { display: inline-block; min-height: 44px; color: #fff; text-decoration: none; transform: skewX(-6deg); transform-origin: bottom left; }
+.dna-hero-name a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.dna-hero-name a:focus-visible, .dna-hero-more:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
+.dna-hero-name span, .dna-hero-name b { display: block; white-space: nowrap; font-size: calc(var(--fit) * var(--u)); }
+.dna-hero-name b { font-weight: 800; }
+.dna-hero-role { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.dna-hero-role i { margin: 0 2px; color: var(--team-accent); }
+.dna-hero-strip { padding: 7px calc(4 * var(--u)) 8px; border-block: 1px solid var(--pp-rule); background: #1a293b; color: #c1cede; font-size: 11px; font-weight: 700; }
+.dna-hero-strip p { font-weight: 600; }
+.dna-hero-strip ul { display: flex; justify-content: space-between; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
+.dna-hero-strip li { white-space: nowrap; }
+.dna-hero-strip b { color: #fff; font: 700 21px/1.1 var(--pp-font-display); font-variant-numeric: tabular-nums; }
+.dna-hero-evidence { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 12px calc(4 * var(--u)) 6px; }
+.dna-hero-scope { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 10px; color: var(--pp-dim); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.dna-hero-scope b { color: var(--team-accent); font-size: 13px; }
+.dna-hero-measures { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.dna-hero-measures li { position: relative; display: grid; gap: 4px; min-width: 0; }
+.dna-hero-measure { display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 700; }
+.dna-hero-measure small { order: 1; color: var(--pp-dim); font-size: 12px; font-weight: 500; }
+.dna-hero-measure strong { order: 2; margin-left: auto; font: 700 23px/1 var(--pp-font-display); font-variant-numeric: tabular-nums; }
+.dna-hero-hint { color: var(--pp-dim); font-size: 12px; }
+.dna-hero-bar { position: relative; height: 7px; overflow: hidden; border-radius: 4px; background: #2a394b; }
+.dna-hero-bar span { display: block; height: 100%; border-radius: inherit; background: #66d4ff; }
+.dna-hero-bar .is-low { background: #ffc949; }
+.dna-hero-bar::after { content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 100%; background: #09131f; }
+.dna-hero-take { padding: 9px 12px; border-left: 3px solid var(--team-accent); border-radius: 0 6px 6px 0; background: #142336; }
+.dna-hero-take h3 { font: 700 18px/1.1 var(--pp-font-display); }
+.dna-hero-take p { margin-top: 3px; color: #e4ebf5; font-size: 13px; line-height: 1.4; }
+.dna-hero-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; color: var(--pp-dim); font-size: 11px; font-weight: 600; }
+.dna-hero-more { min-height: var(--pp-tap); padding: 0; border: 0; background: none; color: var(--pp-ice); font: 700 13px var(--pp-font-text); cursor: pointer; }
+.dna-hero-more:hover { text-decoration: underline; }
+/* Wide: the same stack, with a shallow full-width banner (about 205px at 760) and the measures side by side. */
+@container (min-width: 620px) {
+  .dna-hero-body { --u: 0.5cqw; --panel: 80; --slant: 30; }
+  .dna-hero-banner { min-height: calc(54 * var(--u)); }
+  .dna-hero-team { max-width: calc(110 * var(--u)); }
+  .dna-hero-name span, .dna-hero-name b { font-size: calc(var(--fit) * 1.35 * var(--u)); }
+  .dna-hero-photo { right: calc(4 * var(--u)); width: calc(52 * var(--u)); }
+  .dna-hero-number { right: calc(22 * var(--u)); }
+  .dna-hero-initials { width: calc(64 * var(--u)); font-size: calc(32 * var(--u)); }
+  .dna-hero-strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 24px; }
+  .dna-hero-strip ul { gap: 28px; margin: 0; }
+  .dna-hero-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .dna-hero-measures li { align-content: start; }
+  .dna-hero-hint { order: 1; } /* below the bars, so a wrapped hint can't push them out of line */
+}
+/* Very narrow phones: drop the plain synonym from view, not from screen readers. */
+@container (max-width: 340px) {
+  .dna-hero-measure small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* The picker, then the views, joined to the hero as one card. */
+.dna-picker { max-width: 760px; box-sizing: border-box; padding: 0 var(--pp-space-4); border: 1px solid var(--pp-rule); background: var(--pp-rail); }
+.dna-picker[open] { padding-bottom: var(--pp-space-2); }
+.dna-views { margin-top: 0; border-top: 0; border-radius: 0 0 var(--pp-radius) var(--pp-radius); padding-top: 0; }
+.dna-views > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dna-views { position: relative; }
+.dna-tabs { display: flex; margin: 0 calc(-1 * var(--pp-space-4)); padding: 0 var(--pp-space-2); border: 0; border-bottom: 1px solid var(--pp-rule); border-radius: 0; background: none; }
+.dna-tabs .view-toggle-btn { flex: 1; min-width: 44px; padding: 0 4px; border-radius: 0; font-size: 13px; }
+@media (max-width: 360px) { .dna-tabs .view-toggle-btn { flex: 1 1 auto; white-space: nowrap; } }
+.dna-tabs .view-toggle-btn-active { background: none; box-shadow: inset 0 -3px var(--pp-ice); }
+.dna-tabs .view-toggle-btn:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: -2px; }
+
+/* The 4:5 preview must not stretch its column. With the hero on top, it steps aside on wide screens. */
+.dna-share { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) {
+  .dna-share { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: start; column-gap: var(--pp-space-5); }
+  .dna-share > .pp-eyebrow { grid-column: 1 / -1; }
+  .dna-share > .dna-card { grid-row: 2 / span 2; }
+  .dna-share > .impact-action { align-self: end; }
+}

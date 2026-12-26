@@ -64,6 +64,7 @@ import draft_board
 import lottery
 import report_card
 import og_image
+import player_dna
 import player_impact
 import projected_lineups
 import push
@@ -2887,6 +2888,64 @@ def player_game_log(player_id: int, season: Optional[int] = Query(None, ge=19171
         return {"season_id": season, "games": []}
     except requests.RequestException as exc:
         raise HTTPException(status_code=503, detail="The NHL's game log is unavailable right now.") from exc
+
+
+def _rows_or_none(cur, sql, params):
+    """fetchall(), or None when the table isn't there yet (the daily job creates it)."""
+    try:
+        cur.execute(sql, params)
+        return cur.fetchall()
+    except psycopg2.errors.UndefinedTable:
+        connection = getattr(cur, "connection", None)
+        if connection is not None:
+            connection.rollback()
+        return None
+
+
+@app.get("/players/{player_id}/dna")
+@daily_cached
+def player_dna_detail(player_id: int = Path(..., gt=0), season: Optional[int] = Query(None, ge=19171918, le=99999999)):
+    """
+    PP-031: one skater's matched linemate splits and his own 5-on-5 shot
+    locations for one regular season (default: the latest standings season,
+    as /players/impact). ingest_player_dna.py stores both nightly; the rules
+    are in player_dna.py. Each part has `available` and, when it's false, a
+    `reason`: a missing input is said, never filled in.
+    """
+    unavailable = HTTPException(status_code=503, detail="Player DNA is unavailable right now.")
+    try:
+        conn = get_connection()
+    except psycopg2.Error as exc:
+        logger.error("Failed to connect for player DNA", exc_info=True)
+        raise unavailable from exc
+    try:
+        with conn.cursor() as cur:
+            if season is None:
+                cur.execute("SELECT MAX(season_id) AS season_id FROM standings_snapshots")
+                season = (cur.fetchone() or {}).get("season_id")
+            linemates = _rows_or_none(
+                cur, "SELECT payload FROM player_linemates WHERE season_id = %s AND player_id = %s", (season, player_id))
+            shots = _rows_or_none(
+                cur,
+                """
+                SELECT game_id, shot_number, game_date, team_abbrev, opponent, period, time_in_period, event, shot_type, x, y, xg
+                FROM player_shots_5v5 WHERE season_id = %s AND player_id = %s
+                ORDER BY game_date DESC, game_id DESC, shot_number DESC
+                """,
+                (season, player_id))
+            credited = _rows_or_none(
+                cur, "SELECT COUNT(*) AS games FROM player_game_5v5 WHERE season_id = %s AND player_id = %s AND game_type = 2 AND ixg > 0",
+                (season, player_id))
+    except psycopg2.Error as exc:
+        logger.error("Failed to load player DNA", exc_info=True)
+        raise unavailable from exc
+    finally:
+        conn.close()
+    return {
+        "player_id": player_id, "season_id": season,
+        "linemates": player_dna.serve_linemates(linemates[0]["payload"] if linemates else None),
+        "shots": player_dna.serve_shots(shots or [], credited[0]["games"] if credited else 0),
+    }
 
 
 @app.get("/players/{player_id}", response_model=PlayerDetail)

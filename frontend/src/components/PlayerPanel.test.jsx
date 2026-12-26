@@ -201,6 +201,14 @@ describe("PlayerPanel advanced stats", () => {
     expect(screen.getByText(/1st of 459 forwards/)).toBeInTheDocument();
   });
 
+  it("links to the same player and season in Player DNA, for skaters only", () => {
+    const { unmount } = renderPanel(skater({ advanced_stats: advanced }));
+    expect(screen.getByRole("link", { name: /Open Player DNA/ })).toHaveAttribute("href", "/explore/player-impact?player=8471675&season=20262027");
+    unmount();
+    renderPanel(skater({ position_code: "G", advanced_stats: null }));
+    expect(screen.queryByRole("link", { name: /Player DNA/ })).not.toBeInTheDocument();
+  });
+
   it("says when there aren't enough minutes to rank yet", () => {
     renderPanel(skater({ advanced_stats: advanced, advanced_percentiles: { too_few_minutes: true } }));
     expect(screen.getByText(/Not enough 5-on-5 minutes yet/)).toBeInTheDocument();

@@ -1,28 +1,24 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import { Disclosure, StateLabel } from "../components/ui/system.jsx";
-import { LinemateSplits, ShareCard } from "../components/PlayerDna.jsx";
+import { PlayerDna, ShareCard } from "../components/PlayerDna.jsx";
+import { PlayerHero } from "../components/PlayerHero.jsx";
 import { TEAMS } from "../seo/site.js";
 import { formatSeasonLabel } from "../utils/formatSeasonLabel.js";
+import { DNA_VIEWS } from "../utils/playerDna.js";
 import {
   GROUPS,
-  METRICS,
   SORTS,
-  band,
   filterRows,
   formatMinutes,
   formatPercentile,
   formatTeamRank,
   formatTotal,
   formatValue,
-  insight,
-  rankNote,
   sortRows,
 } from "../utils/playerImpact.js";
-
-const POSITIONS = { C: "Center", L: "Left wing", R: "Right wing", D: "Defense" };
 
 function seasonText(seasonId) {
   return seasonId ? `${formatSeasonLabel(seasonId)} season` : "this season";
@@ -43,73 +39,6 @@ function StatusPanel({ state, label, title, children }) {
       <h2 className="pp-heading">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function Meter({ metric, row, rules, groupLabel }) {
-  const pct = metric.league_percentile;
-  const level = band(pct);
-  const note = rankNote(row, metric, rules);
-  return (
-    <>
-      {pct != null && (
-        <div className="adv-rank-bar" role="img" aria-label={`${formatPercentile(pct)} percentile among qualifying NHL ${groupLabel}`}>
-          <span style={{ width: `${Math.max(pct, 2)}%` }} className={level === "high" ? "adv-high" : level === "low" ? "adv-low" : undefined} />
-        </div>
-      )}
-      <p className="impact-peers">
-        {pct != null && (
-          <span><strong>{formatPercentile(pct)} percentile</strong> among {metric.league_peers} NHL {groupLabel}</span>
-        )}
-        {metric.team_rank != null && (
-          <span><strong>{formatTeamRank(metric)}</strong> {row.team_abbrev} {groupLabel}</span>
-        )}
-      </p>
-      {note && <p className="impact-note">{note}</p>}
-    </>
-  );
-}
-
-// The casual path: one plain answer, then the two numbers it rests on with their peer context.
-function InsightCard({ row, rules, seasonId, onShowEvidence }) {
-  const groupLabel = GROUPS[row.group];
-  return (
-    <article className="pp-card impact-card" aria-labelledby="impact-player-name">
-      <p className="pp-eyebrow">{seasonText(seasonId)} · 5-on-5 · vs. NHL {groupLabel}</p>
-      <div className="impact-identity">
-        <h3 id="impact-player-name" className="pp-heading">
-          <Link to={`/players/${row.player_id}`}>{row.name}</Link>
-        </h3>
-        <p className="pp-muted pp-num">
-          {row.team_abbrev} · {POSITIONS[row.position_code] ?? row.position_code} · {formatMinutes(row.toi_seconds)} min ·{" "}
-          {row.games_played ?? "—"} GP
-        </p>
-      </div>
-      <p className="impact-answer">{insight(row)}</p>
-      {row.sample !== "ok" && (
-        <p className="impact-warning">
-          <StateLabel state="unavailable">Small sample</StateLabel>{" "}
-          {row.sample === "no_minutes"
-            ? "He hasn't played 5-on-5 minutes this season."
-            : `Fewer than ${formatMinutes(rules.floor_seconds)} 5-on-5 minutes: his numbers are shown but not ranked.`}
-        </p>
-      )}
-      <ul className="adv-ranks">
-        {METRICS.map((m) => (
-          <li key={m.key} className="adv-rank">
-            <div className="adv-rank-head">
-              <span className="adv-rank-label">{m.plain}</span>
-              <span className="adv-rank-value">{m.label} <strong>{formatValue(m.key, row.metrics[m.key].value)}</strong></span>
-            </div>
-            <span className="adv-rank-hint">{m.hint}.</span>
-            <Meter metric={row.metrics[m.key]} row={row} rules={rules} groupLabel={groupLabel} />
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="impact-action" onClick={onShowEvidence}>
-        See the exact numbers
-      </button>
-    </article>
   );
 }
 
@@ -240,8 +169,14 @@ export default function PlayerImpactPage() {
   const team = teamOptions.includes(params.get("team")) ? params.get("team") : "";
   const qualifiedOnly = params.get("all") !== "1";
   const sort = SORTS[params.get("sort")] ? params.get("sort") : "xg_share";
+  const view = DNA_VIEWS.some(([key]) => key === params.get("view")) ? params.get("view") : "linemates";
   const rows = useMemo(() => sortRows(filterRows(players, { group, team, qualifiedOnly }), sort), [players, group, team, qualifiedOnly, sort]);
   const selected = playerId ? requested : rows[0] ?? null;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // One request for his portrait, season totals, WAR and career; the hero and the views below share it.
+  const seasonOk = Boolean(data?.rules) && (!season || String(data.season_id) === season);
+  const playerFetch = useFetchWithStatus(selected && seasonOk ? `${API_BASE}/players/${selected.player_id}` : null);
+  const player = selected && playerFetch.data?.player_id === selected.player_id ? playerFetch.data : null;
   const selectedHidden = selected && !rows.includes(selected);
 
   const update = (changes) => {
@@ -303,48 +238,56 @@ export default function PlayerImpactPage() {
   } else {
     body = (
       <>
-        <section className="pp-section" aria-labelledby="impact-insight">
-          <h2 id="impact-insight" className="pp-eyebrow">The short answer</h2>
-          <div className="impact-controls" role="group" aria-label="Choose a player">
-            <div className="view-toggle" role="group" aria-label="Position">
-              {Object.entries({ F: "Forwards", D: "Defense" }).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={group === key ? "view-toggle-btn view-toggle-btn-active" : "view-toggle-btn"}
-                  aria-pressed={group === key}
-                  onClick={() => update({ group: key, player: null })}
-                >
-                  {label}
-                </button>
-              ))}
+        <section className="pp-section dna-skater" aria-label="Selected skater">
+          {selected && (
+            <PlayerHero key={`hero-${selected.player_id}`} row={selected} data={data} player={player} playerStatus={playerFetch.status} onShowEvidence={showEvidence} />
+          )}
+          {/* Secondary while a skater is showing, open when there's nobody to show. Always the same element, so a
+              select keeps focus when its choice empties or refills the page. */}
+          <details className="pp-disclosure dna-picker" open={pickerOpen || !selected} onToggle={(e) => setPickerOpen(e.currentTarget.open)}>
+            <summary>Change player, team or position</summary>
+            <div className="pp-disclosure-body">
+              <div className="impact-controls" role="group" aria-label="Choose a player">
+                <div className="view-toggle" role="group" aria-label="Position">
+                  {Object.entries({ F: "Forwards", D: "Defense" }).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={group === key ? "view-toggle-btn view-toggle-btn-active" : "view-toggle-btn"}
+                      aria-pressed={group === key}
+                      onClick={() => update({ group: key, player: null })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <label className="impact-field">
+                  <span>Team</span>
+                  <select value={team} onChange={(e) => update({ team: e.target.value, player: null })}>
+                    <option value="">All teams</option>
+                    {teamOptions.map((t) => <option key={t} value={t}>{TEAMS[t] ?? t}</option>)}
+                  </select>
+                </label>
+                <label className="impact-field impact-field-wide">
+                  <span>Player</span>
+                  <select value={selected?.player_id ?? ""} onChange={(e) => update({ player: e.target.value })}>
+                    {!selected && <option value="">Choose a player</option>}
+                    {pickerRows.map((p) => (
+                      <option key={p.player_id} value={p.player_id}>{p.name} · {p.team_abbrev}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
-            <label className="impact-field">
-              <span>Team</span>
-              <select value={team} onChange={(e) => update({ team: e.target.value, player: null })}>
-                <option value="">All teams</option>
-                {teamOptions.map((t) => <option key={t} value={t}>{TEAMS[t] ?? t}</option>)}
-              </select>
-            </label>
-            <label className="impact-field impact-field-wide">
-              <span>Player</span>
-              <select value={selected?.player_id ?? ""} onChange={(e) => update({ player: e.target.value })}>
-                {!selected && <option value="">Choose a player</option>}
-                {pickerRows.map((p) => (
-                  <option key={p.player_id} value={p.player_id}>{p.name} · {p.team_abbrev}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {selected ? (
+          </details>
+          {selected && (
             <>
-              <InsightCard row={selected} rules={data.rules} seasonId={data.season_id} onShowEvidence={showEvidence} />
-              <LinemateSplits row={selected} />
+              <PlayerDna key={`dna-${selected.player_id}`} row={selected} seasonId={data.season_id} view={view} player={player} playerStatus={playerFetch.status}
+                onView={(v) => update({ view: v, player: selected.player_id })} />
               <ShareCard key={selected.player_id} row={selected} data={data} />
             </>
-          ) : !playerId && (
-            <p className="pp-muted impact-empty">No players match these filters.</p>
           )}
+          {!selected && !playerId && <p className="pp-muted impact-empty">No players match these filters.</p>}
           {playerId && !requested && (
             <p className="impact-note">
               That player has no 5-on-5 numbers for the {seasonText(data.season_id)}. Goalies aren&apos;t included: these are
@@ -382,9 +325,9 @@ export default function PlayerImpactPage() {
   return (
     <main className="page impact-page">
       <Link className="back-link" to="/explore">&larr; Explore</Link>
-      <div className="page-header"><h1>Player impact</h1></div>
+      <div className="page-header"><h1>Player DNA</h1></div>
       <p className="page-subtitle">
-        Compare a skater with teammates and NHL peers at 5-on-5.
+        What happens with a skater on the ice at 5-on-5, and what he creates himself.
       </p>
       {body}
     </main>

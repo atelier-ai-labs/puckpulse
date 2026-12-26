@@ -36,7 +36,7 @@ export const EXPLORE_GROUPS = [
     title: "Play and compare",
     items: [
       { to: "/pickem", label: "Pick'em", purpose: "Pick tonight's winners and see how you stack up against PuckPulse." },
-      { to: "/explore/player-impact", label: "Player impact", purpose: "See whether a skater's team wins the chances with him on the ice, against league and team peers." },
+      { to: "/explore/player-impact", label: "Player DNA", purpose: "See how a skater's team does with him on the ice, how his linemates do without him, and where he shoots." },
       { to: "/compare", label: "Compare players", purpose: "Put any two skaters or two goalies, today's or all-time, side by side." },
       { to: "/time-machine", label: "Time machine", purpose: "Replay a player's season in another era, from today back to 1917." },
     ],

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatSeasonLabel } from "../utils/formatSeasonLabel.js";
 import { teamLogo } from "../utils/teamLogo.js";
+import { WAR_PARTS } from "../utils/warParts.js";
 import StatAbbr from "./StatAbbr.jsx";
 import PlayerGameLog from "./PlayerGameLog.jsx";
 import StatGlossary from "./StatGlossary.jsx";
@@ -134,15 +135,6 @@ function AdvancedRanks({ stats, ranks }) {
     </>
   );
 }
-
-const WAR_PARTS = [
-  ["ev_offense", "5-on-5 offense"],
-  ["ev_defense", "5-on-5 defense"],
-  ["finishing", "Finishing"],
-  ["power_play", "Power play"],
-  ["penalty_kill", "Penalty kill"],
-  ["penalties", "Penalties drawn vs. taken"],
-];
 
 // "WAR +0.77 · 1st of 459 forwards": this season's wins above replacement, ranked within the position.
 // Skaters can open "What makes it up": the goals each part added (WAR v2's breakdown), hidden by default.
@@ -362,7 +354,7 @@ function PlayerPanel({ player, onBack, backLabel, compareState }) {
               {advancedStats.games_played != null ? ` (${advancedStats.games_played} GP)` : ""}.
             </p>
             <Link className="player-compare-link" to={`/explore/player-impact?player=${player.player_id}${advancedStats.season_id ? "&season=" + advancedStats.season_id : ""}`}>
-              Compare with league and team peers
+              Open Player DNA: linemates, shot map and share card
             </Link>
           </div>
         </Section>

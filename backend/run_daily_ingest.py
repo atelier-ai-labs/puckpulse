@@ -28,6 +28,9 @@ Runs each ingestion script in its own process, in order:
                                  shift charts), after rosters
   10. moneypuck_odds.py        -- MoneyPuck's playoff odds, logged next to
                                  ours for a head-to-head score
+  11. ingest_player_dna.py    -- Player DNA: linemate splits (from the stints
+                                 war.py stored) and 5-on-5 shot locations.
+                                 Last, since its shot backfill can wait
 
 A failure in one script doesn't stop the next, since e.g. a playoff-odds
 problem shouldn't also leave rosters stale. The process exits non-zero if any
@@ -88,6 +91,7 @@ SCRIPTS = [
     "ingest_player_stats.py",
     "team_lines.py",
     "moneypuck_odds.py",
+    "ingest_player_dna.py",
 ]
 
 

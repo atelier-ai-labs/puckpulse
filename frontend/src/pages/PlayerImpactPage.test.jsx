@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PlayerImpactPage from "./PlayerImpactPage.jsx";
+import { DNA, PLAYER } from "../test/playerDnaFixture.js";
 import { IMPACT } from "../test/playerImpactFixture.js";
 
 function serve(response) {
@@ -18,6 +19,7 @@ function renderAt(search = "") {
 
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 const card = () => screen.getByRole("article");
+const openPicker = () => userEvent.click(screen.getByText("Change player, team or position"));
 const tableRow = (name) => screen.getByRole("button", { name }).closest("tr");
 
 describe("PlayerImpactPage (PP-023)", () => {
@@ -105,6 +107,59 @@ describe("PlayerImpactPage (PP-023)", () => {
     });
   });
 
+  describe("Player DNA views (PP-031)", () => {
+    const serveAll = () => vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const path = String(url);
+      return ok(path.includes("/players/impact") ? IMPACT : path.includes("/dna") ? DNA : PLAYER);
+    });
+
+    it("opens a linked player's splits, then his career without another request", async () => {
+      const fetchSpy = serveAll();
+      renderAt("?player=1&season=20262027");
+      await screen.findByRole("button", { name: "Show all 7 teammates" });
+      expect(await screen.findByRole("heading", { name: "With and without Avery Lind" })).toBeInTheDocument();
+      expect(fetchSpy).toHaveBeenCalledTimes(3); // the impact list, his DNA and his profile
+      const career = screen.getByRole("button", { name: "Career" });
+      career.focus();
+      await userEvent.keyboard("{Enter}");
+      expect(await screen.findByRole("table", { name: "Career by season" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Career" })).toHaveAttribute("aria-pressed", "true");
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+    });
+
+    it("puts the skater first, then the picker, the views and the share card", async () => {
+      serveAll();
+      const { container } = renderAt("?player=1");
+      const c = await screen.findByRole("article");
+      await waitFor(() => expect(c).toHaveTextContent("20 PTS"));
+      const order = [...container.querySelectorAll(".dna-hero, .dna-picker, .dna-views, .dna-card")].map((e) => e.classList[0]);
+      expect(order).toEqual(["dna-hero", "pp-disclosure", "pp-card", "dna-card"]);
+      expect(container.querySelector(".dna-picker")).not.toHaveAttribute("open");
+    });
+
+    it("opens the picker when there's no skater to show, and keeps focus as filters empty and refill the page", async () => {
+      serve(ok({ ...IMPACT, players: IMPACT.players.filter((p) => p.player_id !== 3) })); // no qualifying Boston forward
+      const { container } = renderAt();
+      await screen.findByRole("article");
+      await openPicker();
+      const team = screen.getByRole("combobox", { name: "Team" });
+      await userEvent.selectOptions(team, "BOS");
+      expect(screen.queryByRole("article")).not.toBeInTheDocument();
+      expect(container.querySelector(".dna-picker")).toHaveAttribute("open");
+      expect(screen.getByRole("combobox", { name: "Team" })).toBe(team);
+      await userEvent.selectOptions(team, "");
+      expect(card()).toHaveTextContent("Avery Lind");
+      expect(container.querySelector(".dna-picker")).toHaveAttribute("open");
+    });
+
+    it("opens a view from the link", async () => {
+      serveAll();
+      renderAt("?player=1&view=shots");
+      await screen.findByRole("img", { name: /shot locations/i });
+      expect(await screen.findByRole("heading", { name: "Where he shoots" })).toBeInTheDocument();
+    });
+  });
+
   describe("advanced path", () => {
     it("reaches the same evidence row from the casual card", async () => {
       serve(ok(IMPACT));
@@ -156,6 +211,7 @@ describe("PlayerImpactPage (PP-023)", () => {
       serve(ok(IMPACT));
       renderAt();
       await screen.findByRole("article");
+      await openPicker();
       await userEvent.selectOptions(screen.getByRole("combobox", { name: "Team" }), "BOS");
       expect(screen.getAllByRole("row")).toHaveLength(2); // header + Cal Moreau
       expect(card()).toHaveTextContent("Cal Moreau");
@@ -170,6 +226,7 @@ describe("PlayerImpactPage (PP-023)", () => {
       serve(ok(IMPACT));
       renderAt();
       await screen.findByRole("article");
+      await openPicker();
       const defense = screen.getByRole("button", { name: "Defense" });
       defense.focus();
       await userEvent.keyboard("{Enter}");

@@ -1,9 +1,10 @@
-// PP-031 Player DNA: the share card and the linemate split guard.
-// Everything shown is a value already served by GET /players/impact (PP-023);
+// PP-031 Player DNA: the share card, the linemate split guard and shot-map geometry.
+// Every number is served by GET /players/impact (PP-023) or GET /players/{id}/dna;
 // nothing is recalculated here beyond display rounding and word choice.
 
 import { GROUPS, formatMinutes, formatPercentile, formatTeamRank, formatValue, insight } from "./playerImpact.js";
 import { formatSeasonLabel } from "./formatSeasonLabel.js";
+import { teamColors } from "./teamColors.js";
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1350; // 4:5
@@ -46,6 +47,7 @@ export function cardModel(row, data) {
     stats,
     takeaway: insight(row),
     brand: "PuckPulse",
+    accent: teamColors(row.team_abbrev).accent,
     note: "xG is a model estimate of chance quality, not a player grade.",
     alt: `${row.name}, ${row.team_abbrev}: on-ice xG share ${stats[0].value}, individual xG per 60 ${stats[1].value}.`,
     filename: `puckpulse-${row.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${seasonId}.png`,
@@ -79,17 +81,25 @@ export function drawCard(canvas, model) {
   };
   ctx.fillStyle = "#0b1b2b";
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  ctx.fillStyle = model.accent;
+  ctx.fillRect(0, 0, CARD_WIDTH, 18);
   ctx.textBaseline = "alphabetic";
-  let y = 150;
-  ctx.fillStyle = "#7fd3ff";
+  let y = 108;
+  ctx.fillStyle = model.accent;
   font(36, 700);
   ctx.fillText(model.season.toUpperCase(), pad, y);
   y += 100;
   ctx.fillStyle = "#ffffff";
-  font(84, 800);
+  // A slightly long name shrinks to stay on one line, which keeps room for the takeaway; a longer one still wraps.
+  let nameSize = 84;
+  font(nameSize, 800);
+  while (nameSize > 60 && ctx.measureText(model.name).width > inner) {
+    nameSize -= 4;
+    font(nameSize, 800);
+  }
   for (const l of wrap(ctx, model.name, inner)) {
     ctx.fillText(l, pad, y);
-    y += 92;
+    y += Math.round(nameSize * 1.12);
   }
   font(40, 600);
   ctx.fillStyle = "#c9d6e2";
@@ -154,28 +164,50 @@ export function canvasToBlob(canvas) {
   });
 }
 
-// ---- Linemate splits -------------------------------------------------------------
+// ---- GET /players/{id}/dna (backend/player_dna.py) -------------------------------
+
+export const DNA_VIEWS = [
+  ["linemates", "Linemates"],
+  ["shots", "Shot map"],
+  ["impact", "Impact"],
+  ["career", "Career"],
+];
+
+// The response belongs to this player and season, or it isn't shown.
+export function dnaFor(data, row, seasonId) {
+  return data?.player_id === row.player_id && data.season_id === seasonId ? data : null;
+}
+
 // A split compares a teammate's xG share with the selected player and apart from him in matched games.
-// PuckPulse stores no per-pair shift overlap yet, so GET /players/impact serves no splits today. When a
-// row carries `linemate_splits`, only splits that name the teammate, give exposure for both halves and
-// list exclusions are shown; anything else is dropped, never guessed.
+// The server applies the sample rule. Here a split must still name the teammate, give exposure for both
+// halves and list exclusions; anything else is dropped, never guessed.
 const isNum = (n) => typeof n === "number" && Number.isFinite(n);
 
 function validHalf(h) {
   return Boolean(h) && isNum(h.toi_seconds) && h.toi_seconds > 0 && isNum(h.games) && h.games > 0 && isNum(h.xg_share);
 }
 
-export function validSplits(row) {
-  const splits = Array.isArray(row?.linemate_splits) ? row.linemate_splits : [];
+export function validSplits(linemates) {
+  const splits = Array.isArray(linemates?.splits) ? linemates.splits : [];
   return splits.filter(
     (s) => s && s.teammate_name && validHalf(s.together) && validHalf(s.apart) && s.exclusions && typeof s.exclusions === "object",
   );
 }
 
+export function plural(n, word) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+// Half rink with the attacked net at the top, four pixels per foot like Game Center's map (utils/dangerMap.js),
+// turned a quarter so his left stays on the left. Center ice is the bottom edge.
+export const RINK = { width: 360, height: 412 };
+export const shotPoint = ({ x, y }) => [180 - 4 * y, 8 + 4 * (100 - x)];
+
 const EXCLUSION_LABELS = {
-  missing_shifts: "missing shift charts",
-  traded: "games for another club",
-  manpower: "non-5-on-5 games",
+  missing_shifts: "no shift chart",
+  incomplete_shifts: "incomplete shift chart",
+  player_out: "the teammate played without him in the lineup",
+  other_club: "the teammate played for another club",
 };
 
 export function exclusionText(exclusions) {
