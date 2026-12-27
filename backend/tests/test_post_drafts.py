@@ -93,7 +93,7 @@ def test_the_agents_pick_is_stored(monkeypatch):
     sent = []
 
     def post(url, json, headers, timeout):
-        assert timeout == pd.TIMEOUT and pd.TIMEOUT <= 45
+        assert timeout == pd.TIMEOUT and pd.TIMEOUT < 240  # the AI service's ingress gives up at 240 s
         sent.append((url, json, headers))
         return Response({"pick": "upset-2026020197", "x_text": "VAN won 6-5 in OT with a 34% chance.",
                          "reddit_title": "VAN steals one in Anaheim", "model": "Groq", "problems": [], "tools": []})

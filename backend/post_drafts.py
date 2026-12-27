@@ -49,7 +49,7 @@ MAX_SEASON_STORIES = 4  # with the swing, the upset and the moves, /posts/draft'
 RETELL_AFTER_DAYS = 30  # a season story that was drafted
 REOFFER_AFTER_DAYS = 5  # one the agent passed over
 REST_AFTER = 2  # drafts of one kind in a row
-TIMEOUT = 45  # cap below the notifier function's host timeout
+TIMEOUT = 220  # the writer's model can take a minute a draft; under the notifier function's 10-minute limit
 
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS post_drafts (
