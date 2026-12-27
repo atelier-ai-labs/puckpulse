@@ -4,9 +4,6 @@
 .scoreboard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
 .scoreboard-title { margin: 0; font-size: 18px; }
 .scoreboard-filter { display: flex; gap: 6px; margin: 0; margin-left: auto; }
-.day-strip { display: flex; margin: 8px 0 10px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
-.day-strip-button { flex: 1; min-height: 44px; padding: 0 4px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.day-strip-button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .scores-intro .pickem-promo-compact { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin: 10px 0; padding: 12px 14px; box-shadow: none; }
 .pickem-promo-compact :is(.pickem-promo-leaders, .pickem-promo-icon, .pickem-promo-eyebrow) { display: none; }
 .pickem-promo-compact .pickem-promo-cta { grid-column: auto; justify-self: end; color: var(--accent); padding: 0; background: transparent; }

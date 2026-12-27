@@ -85,14 +85,6 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
           </div>
         </div>
         {isToday && <PickemCard />}
-        <div className="day-strip" role="group" aria-label="Quick days">
-          {[[-1, "Yesterday"], [0, "Today"], [1, "Tomorrow"]].map(([n, label]) => {
-            const target = shiftDate(today, n);
-            return (
-              <button key={label} type="button" className="day-strip-button" aria-pressed={date === target} onClick={() => goTo(target)}>{label}</button>
-            );
-          })}
-        </div>
         {/* Scores first: the games lead, with your team's game pinned to the top.
             Your team's card and the headlines follow; the morning digest lives on News. */}
         <p className="page-subtitle scores-date">{longDateLabel(date)}{countLabel} · times in {timeZoneName()}</p>
