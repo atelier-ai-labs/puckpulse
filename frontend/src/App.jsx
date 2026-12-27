@@ -234,7 +234,7 @@ export default function NHLDashboard() {
 
   return (
     <div className="dashboard">
-      <TopNav search={search} onSearchChange={setSearch} theme={theme} onToggleTheme={toggleTheme} />
+      <TopNav theme={theme} onToggleTheme={toggleTheme} />
       <IntelligencePanel context={intelligenceContext} label={intelligenceLabel} topic={chatTopic} favoriteTeamName={favoriteTeamName} />
 
       <div className={location.pathname === "/" ? "app-body" : "app-body app-body-rail"}>
@@ -246,6 +246,7 @@ export default function NHLDashboard() {
             path="/standings"
             element={standingsGate || (
               <StandingsPage
+                search={search} onSearchChange={setSearch}
                 standings={standings}
                 favorite={favoriteTeam}
                 modelDate={playoffOdds.find((t) => t.season_id === standings[0]?.season_id)?.as_of_date}

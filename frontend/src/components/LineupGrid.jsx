@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 // One player: headshot, number, last name, linking to his page when we
 // know who he is (a name we can't match still shows, unlinked).
-function PlayerChip({ player, name, badge }) {
+function PlayerChip({ player, name, badge, linkState }) {
   const label = player?.last_name || name;
   const initials = label.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase();
   const body = (
@@ -18,17 +18,18 @@ function PlayerChip({ player, name, badge }) {
     </>
   );
   return player
-    ? <Link className="lineup-chip" to={`/players/${player.player_id}`}>{body}</Link>
+    ? <Link className="lineup-chip" state={linkState} to={`/players/${player.player_id}`}>{body}</Link>
     : <span className="lineup-chip">{body}</span>;
 }
 
 function Group({ title, label, columns, rows }) {
   if (!rows.length) return null;
+  const sharedLabels = columns.length > 0 && rows.every((row) => row.ordered !== false);
   const width = Math.max(...rows.map((r) => r.players.length), columns.length);
   return (
     <section className="lineup-group" aria-label={title} style={{ "--cols": width }}>
       <h4 className="lineup-group-title">{title}</h4>
-      {columns.length > 0 && (
+      {sharedLabels && (
         <div className="lineup-cols" aria-hidden="true">
           <span />
           {columns.map((c) => <span key={c}>{c}</span>)}
@@ -37,8 +38,20 @@ function Group({ title, label, columns, rows }) {
       <ol className="lineup-rows" aria-label={label}>
         {rows.map((row) => (
           <li key={row.key} className="lineup-row">
-            <span className="lineup-row-label">{row.label}</span>
-            {row.players.map((p) => <PlayerChip key={p.key} player={p.player} name={p.name} badge={p.badge} />)}
+            <span className="lineup-row-label">
+              {row.label}
+              {Number.isFinite(row.minutes) && <small>{row.minutes.toFixed(1)} min</small>}
+            </span>
+            {row.ordered === false ? (
+              <div className="lineup-unassigned">
+                {row.players.map((p) => p.player
+                  ? <Link key={p.key} state={p.linkState} to={`/players/${p.player.player_id}`}>{p.name}</Link>
+                  : <span key={p.key}>{p.name}</span>)}
+              </div>
+            ) : row.players.map((p, i) => (
+              <PlayerChip key={p.key} player={p.player} name={p.name} linkState={p.linkState}
+                badge={row.ordered && !sharedLabels ? columns[i] : p.badge} />
+            ))}
           </li>
         ))}
       </ol>
@@ -50,9 +63,11 @@ function Group({ title, label, columns, rows }) {
 // pairs (LD, RD), and goalies, each player a chip with his headshot.
 // Lines are [{ players: [{ player, name }] }], best first; `team` names the
 // lists for screen readers ("PIT forward lines").
-export default function LineupGrid({ team, forwards = [], defense = [], goalies = [] }) {
+export default function LineupGrid({ team, forwards = [], defense = [], goalies = [], combinations = false }) {
   const rows = (lines, prefix) => lines.map((line, i) => ({
     key: `${prefix}${i}`,
+    ordered: line.ordered,
+    minutes: combinations ? line.minutes : null,
     label: line.players.length === 1 && prefix === "D" ? "7D" : i + 1,
     players: line.players.map((p, j) => ({ ...p, key: `${p.player?.player_id ?? p.name}-${j}` })),
   }));
@@ -60,7 +75,7 @@ export default function LineupGrid({ team, forwards = [], defense = [], goalies 
     ? [{ key: "G", label: "G", players: goalies.map((g, i) => ({ ...g, key: `${g.player?.player_id ?? g.name}-${i}`, badge: i === 0 ? g.badge : null })) }]
     : [];
   return (
-    <div className="lineup-grid">
+    <div className={combinations ? "lineup-grid lineup-combinations" : "lineup-grid"}>
       <Group title="Forwards" label={`${team} forward lines`} columns={["LW", "C", "RW"]} rows={rows(forwards, "L")} />
       <Group title="Defense" label={`${team} defense pairs`} columns={["LD", "RD"]} rows={rows(defense, "D")} />
       <Group title="Goalies" label={`${team} goalies`} columns={[]} rows={goalieRow} />

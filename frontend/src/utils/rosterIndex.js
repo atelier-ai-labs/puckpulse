@@ -15,6 +15,7 @@ export function rosterIndex(roster) {
   }
   return {
     byId: (id) => byId.get(id) || null,
+    byFullName: (name) => byName.get(plain(name)) || null,
     byName: (name) => byName.get(plain(name)) || byLast.get(plain(lastName(name))) || null,
   };
 }

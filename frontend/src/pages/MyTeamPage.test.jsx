@@ -112,7 +112,7 @@ describe("MyTeamPage (PP-022)", () => {
 
     expect(await screen.findByRole("link", { name: /next game.*@ CBJ.*open preview/i })).toHaveAttribute("href", "/games/21");
     expect(screen.getByRole("link", { name: /latest result · Dec 21.*Won.*4–2.*@ WSH.*review the game/i })).toHaveAttribute("href", "/games/13");
-    expect(screen.getByRole("heading", { name: /insight · recent form/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /recent form/i })).toBeInTheDocument();
     expect(screen.getByText(/PIT won 2 of its last 3, scoring/)).toBeInTheDocument();
 
     const upNext = within(screen.getByRole("region", { name: "Up next" })).getAllByRole("link");
@@ -159,6 +159,9 @@ describe("MyTeamPage (PP-022)", () => {
     const live = await screen.findByRole("link", { name: /live.*vs CAR.*2–1.*open game center/i });
     expect(live).toHaveAttribute("href", "/games/30");
     expect(screen.queryByText("Next game")).not.toBeInTheDocument();
+    expect(screen.queryByText(/latest result/i)).not.toBeInTheDocument();
+    const form = screen.getByRole("region", { name: "Recent form" });
+    expect(within(form).getAllByRole("link")[0]).toHaveAttribute("href", "/games/13");
     // The whole upcoming list is "up next" while the team is live.
     expect(within(screen.getByRole("region", { name: "Up next" })).getAllByRole("link")).toHaveLength(3);
   });

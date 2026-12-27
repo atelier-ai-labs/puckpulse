@@ -122,3 +122,16 @@
 @media (min-width: 900px) {
   .pulse-season-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+.pulse-game-preview .pulse-game-head { align-items: center; flex-wrap: wrap; gap: 5px; }
+.pulse-game-preview .pulse-game-title { display: flex; align-items: center; gap: 6px; }
+.pulse-game-preview .pulse-game-title .pp-muted { font-weight: 400; margin-inline: 3px; }
+.pulse-game-preview { padding: 10px 12px; }
+.pickem-join-row button:not(:disabled) { background: var(--pp-ice); color: var(--pp-surface); }
+@media (max-width: 380px) {
+  .pulse-game-preview .pulse-game-title { gap: 3px; font-size: 13px; }
+  .pulse-game-preview img { width: 23px; height: 23px; }
+  .pulse-game-preview .pulse-game-when { font-size: 11px; }
+}
+@media (min-width: 1024px) {
+  .pickem-page .pulse-games:has(.pulse-game-preview) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -62,6 +62,17 @@ describe("PickemPage", () => {
   beforeEach(() => { localStorage.clear(); clearResponseCache(); resetPulseStores(); });
   afterEach(() => vi.restoreAllMocks());
 
+  it("shows visitors the open games first and counts postponed games separately", async () => {
+    mockApi({ me: ME });
+    renderPage();
+    expect(await screen.findByText("2 of 3 open for picks")).toBeInTheDocument();
+    const games = screen.getAllByRole("listitem");
+    expect(games[0]).toHaveTextContent("PHI at DET");
+    expect(games[1]).toHaveTextContent("BOS at NYR");
+    expect(games[2]).toHaveTextContent("Locked");
+    expect(games[3]).toHaveTextContent("Postponed");
+  });
+
   it("joins with a name and remembers the key", async () => {
     mockApi({ me: ME });
     renderPage();

@@ -282,7 +282,7 @@ export default function PlayerImpactPage() {
           </details>
           {selected && (
             <>
-              <PlayerDna key={`dna-${selected.player_id}`} row={selected} seasonId={data.season_id} view={view} player={player} playerStatus={playerFetch.status}
+              <PlayerDna players={players} key={`dna-${selected.player_id}`} row={selected} seasonId={data.season_id} view={view} player={player} playerStatus={playerFetch.status}
                 onView={(v) => update({ view: v, player: selected.player_id })} />
               <ShareCard key={selected.player_id} row={selected} data={data} />
             </>

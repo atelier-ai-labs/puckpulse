@@ -35,6 +35,8 @@ describe("GameLineups", () => {
     await userEvent.click(await screen.findByText("Tonight's projected lineup · NHL.com"));
     const [first, second] = within(screen.getByRole("list", { name: "CBJ forward lines" })).getAllByRole("listitem");
     expect(first).toHaveTextContent(/1.*Knies.*Fantilli.*Johnson/);
+    expect(screen.getByText("LW")).toBeInTheDocument();
+    expect(screen.getByText("LD")).toBeInTheDocument();
     expect(second).toHaveTextContent(/2.*Kelly.*Brindley/);  // an 11-forward night
     const knies = await within(first).findByRole("link", { name: /Knies/ });
     expect(knies).toHaveAttribute("href", "/players/8482113");  // matched to the roster by name
@@ -106,8 +108,9 @@ describe("GameLineups", () => {
     render(<MemoryRouter><GameLineups gameId={1} away={away} home={home} /></MemoryRouter>);
     await userEvent.click(await screen.findByText("From each team's last game"));
     const line = (await screen.findByRole("list", { name: "CBJ forward lines" })).querySelector("li");
-    expect(line).toHaveTextContent(/1.*Knies.*Fantilli.*Johnson/);
+    expect(line).toHaveTextContent(/1.*Fantilli.*Johnson.*Knies/);
     expect(await within(line).findByRole("link", { name: /Fantilli/ })).toHaveAttribute("href", "/players/2");  // matched by id
-    expect(screen.queryByText(/min$/)).not.toBeInTheDocument();  // no minutes-together column
+    expect(within(line).getByText("15.9 min")).toBeInTheDocument();
+    expect(screen.queryByText("LW")).not.toBeInTheDocument();
   });
 });

@@ -120,6 +120,11 @@ export function PlayerHero({ row, data, player, playerStatus, onShowEvidence }) 
           </div>
           <div className="dna-hero-foot">
             <button type="button" className="dna-hero-more" onClick={onShowEvidence}>See the exact numbers</button>
+            <button type="button" className="dna-hero-more" onClick={() => {
+              const card = document.getElementById("dna-card");
+              card?.focus({ preventScroll: true });
+              card?.scrollIntoView({ block: "start" });
+            }}>Share card ↓</button>
             <span>{asOf ? `As of ${asOf}` : "As-of date unavailable"}</span>
           </div>
         </div>

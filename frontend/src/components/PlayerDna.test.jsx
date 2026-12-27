@@ -15,6 +15,7 @@ describe("PlayerDna (PP-031)", () => {
       render(<LinemateSplits row={row} linemates={linemates} />);
       const first = screen.getByRole("heading", { name: /Bo Strand/ }).closest("li");
       expect(first).toHaveTextContent("Forward · PIT · 28 matched games");
+      expect(first).toHaveTextContent("+17.1 pct pts");
       expect(within(first).getByText(/With Avery Lind:/)).toHaveTextContent("60.5% (250 min, 28 GP, 355 attempts)");
       expect(within(first).getByText(/Apart:/)).toHaveTextContent("43.4% (160 min, 28 GP, 214 attempts)");
       expect(first).toHaveTextContent("1 game: no shift chart; 1 game: incomplete shift chart; 2 games: the teammate played without him in the lineup.");
@@ -53,6 +54,38 @@ describe("PlayerDna (PP-031)", () => {
       expect(within(screen.getByRole("table", { name: "Every mapped attempt", hidden: true })).getAllByRole("row", { hidden: true })).toHaveLength(11);
       expect(screen.getByText(/1 attempt had no usable location/)).toBeInTheDocument();
       expect(screen.getByText(/1 attempt from his own half is listed below/)).toBeInTheDocument();
+    });
+
+    it("includes shotless games and excludes earlier goals from the last five", async () => {
+      const games = [{ game_id: 99, game_date: "2026-12-21" }, ...shots.shots].reverse();
+      vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, status: 200, json: async () => ({ season_id: row.season_id, games }) });
+      const user = userEvent.setup();
+      const { container } = render(<PlayerShots row={row} shots={shots} />);
+      await user.click(screen.getByRole("button", { name: "Last 5" }));
+      expect(await screen.findByText(/4 unblocked attempts, 1 goal, 0.50 xG/)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Goals only" }));
+      expect(container.querySelectorAll(".shot-target")).toHaveLength(1);
+      await user.click(container.querySelector(".shot-target"));
+      expect(container.querySelector(".shot-detail")).toHaveTextContent(/Goal · vs WSH · Dec 20, 2026 · P2 · 10:00 · wrist · 21.0%/);
+      await user.click(screen.getByRole("button", { name: "Last 10" }));
+      expect(container.querySelectorAll(".shot-target")).toHaveLength(2);
+      expect(container.querySelector(".shot-detail")).not.toHaveTextContent("WSH");
+    });
+
+    it("loads the chosen comparison only on demand and applies goals to both sides", async () => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...DNA, player_id: 2 }) });
+      const user = userEvent.setup();
+      const { container } = render(<PlayerShots row={row} shots={shots} players={IMPACT.players} />);
+      await user.click(screen.getByText("+ Compare"));
+      await user.type(screen.getByRole("searchbox"), "strand");
+      expect(fetchSpy).not.toHaveBeenCalled();
+      await user.click(screen.getByText("Bo Strand · PIT"));
+      expect(await screen.findByRole("img", { name: /Bo Strand/ })).toBeInTheDocument();
+      expect(String(fetchSpy.mock.calls[0][0])).toMatch(/players\/2\/dna\?season=20262027$/);
+      await user.click(screen.getByText("Goals only"));
+      expect(container.querySelectorAll(".shot-target")).toHaveLength(4);
+      await user.click(screen.getByText("Remove"));
+      expect(screen.getAllByRole("img")).toHaveLength(1);
     });
 
     it("says when games are still missing instead of passing a partial map off as the season", () => {

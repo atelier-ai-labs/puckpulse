@@ -22,7 +22,7 @@ function ThemeToggle({ theme, toggle }) {
   );
 }
 
-function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => {} }) {
+function TopNav({ theme = "dark", onToggleTheme = () => {} }) {
   const location = useLocation();
   const { pathname } = location;
   // Same sections as the phone tab bar; Pick'em and betting research live under Explore (PP-018).
@@ -50,15 +50,8 @@ function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => 
             </Link>
           ))}
         </nav>
-        {pathname === "/standings" && (
-          <input
-            className="search-input"
-            placeholder="Find a team..."
-            aria-label="Find a team"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-          />
-        )}
+        {/* IntelligencePanel portals its Ask button here, beside the theme switch. */}
+        <div className="topnav-ask" id="topnav-ask" />
         <ThemeToggle theme={theme} toggle={onToggleTheme} />
       </div>
     </header>

@@ -26,25 +26,31 @@ function Avatar({ side }) {
 
 function FeaturedComparison({ pair }) {
   const { a, b, season, stat } = pair;
+  const stats = [a, b].every(p => p.value != null);
+  const line = p => p.value + " " + stat + " in " + p.games + " GP";
   return (
     <Link
       className="explore-feature"
       to={`/compare?a=${a.id}&b=${b.id}`}
       state={{ returnTo: { pathname: "/explore", state: null }, backLabel: "Back to Explore" }}
     >
-      <span className="explore-feature-text">
-        <span className="pp-eyebrow">Head to head · {seasonLabel(season)}</span>
-        <span className="explore-feature-title">{a.name}<br />vs. {b.name}</span>
-        {[a, b].every((p) => p.value != null) && (
-          <span className="explore-feature-stats pp-num">
-            {a.name} {a.value} {stat} in {a.games} GP · {b.name} {b.value} in {b.games} GP
+      <span className="pp-eyebrow">Head to head · {seasonLabel(season)}</span>
+      <span className="explore-accessible">
+        {a.name} vs. {b.name}. {stats && a.name + " " + line(a) + ". " + b.name + " " + line(b) + "."}
+      </span>
+      <span className="explore-duel" aria-hidden="true">
+        {[a, b].map((player, index) => (
+          <span className="explore-side" key={player.id}>
+            <Avatar key={player.headshot} side={player} />
+            <span className="explore-feature-title">{player.name}</span>
+            {stats && (
+              <span className="explore-feature-stats pp-num">{line(player)}</span>
+            )}
+            {index === 0 && <span className="explore-vs">VS</span>}
           </span>
-        )}
-        <span className="explore-feature-cta">Compare stats <span aria-hidden="true">→</span></span>
+        ))}
       </span>
-      <span className="explore-feature-art" aria-hidden="true">
-        {[a, b].map((p) => <Avatar key={`${p.id}-${p.headshot}`} side={p} />)}
-      </span>
+      <span className="explore-feature-cta">Compare stats <span aria-hidden="true">→</span></span>
     </Link>
   );
 }
@@ -103,6 +109,22 @@ function useListPosition(settled) {
   }, [settled, key, navigationType]);
 }
 
+function ExploreLink({ item }) {
+  return (
+    <Link className="explore-row" to={item.to} aria-describedby={`explore-hint-${item.icon}`}>
+      <svg className="explore-row-icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[item.icon]}</svg>
+      <span className="explore-row-text">
+        <span className="explore-row-label">{item.label}</span>
+        <span className="explore-row-hint" id={`explore-hint-${item.icon}`} aria-hidden="true">{item.hint}</span>
+        {item.to === "/pickem" && <PulseRowStatus />}
+      </span>
+      <span className="explore-row-arrow" aria-hidden="true">›</span>
+    </Link>
+  );
+}
+
+const pulseLink = EXPLORE_GROUPS.flatMap(group => group.items).find(item => item.to === "/pickem");
+
 // Explore (PP-032): a featured comparison, then every secondary destination
 // as one compact single-tap row. Betting research comes last, next to the
 // responsible-gambling note.
@@ -117,22 +139,14 @@ export default function ExplorePage() {
       <div className="page-header"><h1>Explore</h1></div>
       {pair && <FeaturedComparison pair={pair} />}
 
+      <div className="explore-pulse"><ExploreLink item={pulseLink} /></div>
       {EXPLORE_GROUPS.map((group) => (
         <section key={group.key} className="explore-group" aria-labelledby={`explore-${group.key}`}>
           <h2 id={`explore-${group.key}`} className="explore-group-title">{group.title}</h2>
           <ul className="explore-list">
-            {group.items.map((item) => (
+            {group.items.filter(item => item !== pulseLink).map((item) => (
               <li key={item.to}>
-                {/* Named by the label, described by the hint, so the row reads "Bets, link" then its purpose. */}
-                <Link className="explore-row" to={item.to} aria-describedby={`explore-hint-${item.icon}`}>
-                  <svg className="explore-row-icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[item.icon]}</svg>
-                  <span className="explore-row-text">
-                    <span className="explore-row-label">{item.label}</span>
-                    <span className="explore-row-hint" id={`explore-hint-${item.icon}`} aria-hidden="true">{item.hint}</span>
-                    {item.to === "/pickem" && <PulseRowStatus />}
-                  </span>
-                  <span className="explore-row-arrow" aria-hidden="true">›</span>
-                </Link>
+                <ExploreLink item={item} />
               </li>
             ))}
           </ul>

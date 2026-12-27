@@ -4,8 +4,9 @@ import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 import { relativeDayLabel, todayISO } from "../utils/dates.js";
 import { scheduleDate } from "../utils/selectedDate.js";
 import { teamLogo } from "../utils/teamLogo.js";
-import { phase, sortGames, stateKey, statusLabel } from "./gameStatus.js";
-import { StateLabel } from "./ui/system.jsx";
+import { teamColors } from "../utils/teamColors.js";
+import { phase, sortGames, statusLabel } from "./gameStatus.js";
+import { StatusStack } from "./Scoreboard.jsx";
 
 // PP-026: the sticky desktop scoreboard rail shown on every tab and detail
 // except Scores, where the page's own game list already is the board (two
@@ -22,32 +23,36 @@ function rank(game, teams) {
   return ranks.length ? Math.min(...ranks) : -1;
 }
 
-function RailGame({ game, selected, from, replace }) {
+// Row A (compact, ~67px): logo + code, bold score, period over clock, score, code + logo.
+// mine: the followed team in this game, whose color runs down the row's left edge.
+function RailGame({ game, selected, from, replace, mine }) {
   const p = phase(game);
   const showScore = p !== "upcoming";
   const away = game.awayTeam;
   const home = game.homeTeam;
+  const colors = mine ? teamColors(mine) : null;
+  const score = (team) => (showScore ? <strong className="rail-game-score">{team?.score ?? 0}</strong> : <span className="rail-game-score" />);
   return (
     <li>
       <Link
         to={`/games/${game.id}`}
         state={{ from }}
         replace={replace}
-        className={`rail-game${selected ? " rail-game-selected" : ""}`}
+        className={`rail-game${selected ? " rail-game-selected" : ""}${mine ? " rail-game-mine" : ""}`}
+        style={colors ? { "--team-accent": colors.accent, "--team-panel": colors.panel } : undefined}
         aria-current={selected ? "true" : undefined}
         aria-label={`${away?.abbrev} at ${home?.abbrev}, ${statusLabel(game)}${showScore ? `, ${away?.score ?? 0} to ${home?.score ?? 0}` : ""}`}
       >
         <span className="rail-game-team">
-          {away?.logo ? <img src={teamLogo(away.logo)} alt="" width="32" height="32" /> : <span className="rail-game-logo" />}
+          {away?.logo ? <img src={teamLogo(away.logo)} alt="" width="28" height="28" /> : <span className="rail-game-logo" />}
           <span className="rail-game-abbrev">{away?.abbrev || "—"}</span>
         </span>
-        <span className="rail-game-mid">
-          <StateLabel state={stateKey(game)}>{statusLabel(game)}</StateLabel>
-          {showScore && <strong className="pp-num">{away?.score ?? 0} – {home?.score ?? 0}</strong>}
-        </span>
+        {score(away)}
+        <StatusStack game={game} className="rail-game-mid" />
+        {score(home)}
         <span className="rail-game-team rail-game-team-home">
           <span className="rail-game-abbrev">{home?.abbrev || "—"}</span>
-          {home?.logo ? <img src={teamLogo(home.logo)} alt="" width="32" height="32" /> : <span className="rail-game-logo" />}
+          {home?.logo ? <img src={teamLogo(home.logo)} alt="" width="28" height="28" /> : <span className="rail-game-logo" />}
         </span>
       </Link>
     </li>
@@ -92,7 +97,8 @@ export default function ShellRail() {
       {ordered.length > 0 && (
         <ul className="rail-games">
           {ordered.map((game) => (
-            <RailGame key={game.id} game={game} selected={selectedId === String(game.id)} from={from} replace={Boolean(selectedId)} />
+            <RailGame key={game.id} game={game} selected={selectedId === String(game.id)} from={from} replace={Boolean(selectedId)}
+              mine={rank(game, following) >= 0 ? following[rank(game, following)] : null} />
           ))}
         </ul>
       )}

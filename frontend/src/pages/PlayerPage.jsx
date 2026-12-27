@@ -22,7 +22,7 @@ function PlayerPage() {
   const rosterTeam = location.state?.from === "roster" && location.state.teamAbbrev;
   const team = playerDetail?.team_abbrev;
   const backTeam = rosterTeam || team;
-  const backLabel = cameFromLeaderboard ? "Back to Players" : backTeam ? `Back to ${backTeam} roster` : "Back to Players";
+  const backLabel = cameFromLeaderboard ? "Back to Players" : backTeam ? `Back to ${backTeam} ${rosterTeam && location.state.view === "lines" ? "lines" : "roster"}` : "Back to Players";
   const handleBack = () => {
     // A traded player's current club can differ from the roster we opened.
     if (rosterTeam) navigate(-1);

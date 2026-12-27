@@ -23,6 +23,8 @@ function rankKey(scope) {
 }
 
 function StandingsPage({
+  search = "",
+  onSearchChange,
   standings = [],
   favorite,
   modelDate,
@@ -47,19 +49,22 @@ function StandingsPage({
   const gap = line && mine.points - line.points;
   const games = line && line.games_played - mine.games_played;
   return (
-    <main>
+    <main className="standings-page">
       <div className="page-header page">
         <h1>Standings</h1>
+        <input type="search" className="search-input" placeholder="Find a team" aria-label="Find a team"
+          value={search} onChange={(e) => onSearchChange(e.target.value)} />
       </div>
       {mine && !isSearching && (
-        <div className="standings-favorite">
+        <Link className="standings-favorite" to="/playoffs">
           <strong>★ {mine.team_abbrev} · {mine.points} PTS</strong>
           <span>{mine.division_sequence ? `#${mine.division_sequence} in ` : ""}{mine.division}</span>
           {line && mine.division_sequence > 3 && <span>
-            {line === mine ? "Holds WC2" : gap === 0 ? "Tied on points with WC2" : `${Math.abs(gap)} pts ${gap > 0 ? "above" : "below"} WC2`}
+            {line === mine ? "Holds WC2" : gap === 0 ? "Tied on points with WC2" : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? "pt" : "pts"} ${gap > 0 ? "above" : "below"} WC2`}
             {games > 0 && ` · ${games} game${games === 1 ? "" : "s"} in hand`}
           </span>}
-        </div>
+          <b aria-hidden="true">›</b>
+        </Link>
       )}
       <div className="standings-controls">
         <DivisionTabs

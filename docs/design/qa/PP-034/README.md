@@ -39,7 +39,7 @@ NODE_PATH=<dir containing playwright> PP_TARGET_SHA=<candidate sha> \
 | No games today | `<w>-gc-nogame` | Off-day panel with a Game Center link. |
 | Schedule missing / stale | `<w>-schedule-missing`, `schedule-stale` | A 503 shows an alert. A failed refresh (fake clock +61 s) keeps the 3 verified games with a timestamped status. Neither state may say "No games". |
 | Profile → Player DNA | `<w>-players-dna` | `/players` → `/players/1` → `/explore/player-impact?player=1` → Back. |
-| Other flows | none | Scores Live filter and Next day. My Team → game → "← My Team". Standings League scope → `/teams/NJD` → Back. At 1440: a rail game opened from Explore returns via "← Explore", and every Explore link resolves to its own route. |
+| Other flows | none | Full slate on legacy live links and Next day. The original rehearsal predates removal of the Live filter. My Team → game → "← My Team". Standings League scope → `/teams/NJD` → Back. At 1440: a rail game opened from Explore returns via "← Explore", and every Explore link resolves to its own route. |
 
 **Baseline vs. candidate (metrics only, at 390 and 1440)**
 
