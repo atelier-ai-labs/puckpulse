@@ -325,6 +325,19 @@ def post_draft(cur, day):
     return row[0] if row else None
 
 
+def post_pass(cur, day):
+    """(her reason,) if the drafting agent found nothing worth posting about `day`, or None."""
+    try:
+        cur.execute("SAVEPOINT pass")
+        cur.execute("SELECT why FROM post_passes WHERE day = %s", (day,))
+        row = cur.fetchone()
+        cur.execute("RELEASE SAVEPOINT pass")
+    except psycopg2.Error:
+        cur.execute("ROLLBACK TO SAVEPOINT pass")
+        return None
+    return row
+
+
 def creators(cur):
     """The site owner's devices (push_subscriptions.is_creator), for the morning post reminder."""
     cur.execute("SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE is_creator")
@@ -350,8 +363,8 @@ def precompute_swing(now=None, get=None):
 def creator_reminder(now=None, fetch=None):
     """
     The morning after a game night, once: "Today's post is ready" with the
-    drafting agent's post (post_drafts.py), or "Swing of the Night is
-    ready" if nothing was drafted, to the creator's devices only, opening
+    drafting agent's post (post_drafts.py), "Nothing worth posting today" if
+    she passed, or "Swing of the Night is ready" if nothing was drafted, to the creator's devices only, opening
     the site's post kit (the card, the post text, Post on X). Called every few minutes in the
     morning; push_events_sent makes it once a day. Returns pushes sent.
     """
@@ -369,15 +382,18 @@ def creator_reminder(now=None, fetch=None):
             _claimed.add(key)
             return 0
         draft = post_draft(cur, day)
-        if draft:
+        nothing = None if draft else post_pass(cur, day)
+        if draft or nothing:
             if not claim(cur, [key]):
                 return 0
             conn.commit()
             _claimed.add(key)
-            payload = {"title": "Today's post is ready", "body": f"{draft} Tap to review it.", "url": f"/post-kit?date={day}",
-                       "tag": f"swing-ready-{day}"}
+            title = "Today's post is ready" if draft else "Nothing worth posting today"
+            body = f"{draft} Tap to review it." if draft else \
+                f"{nothing[0] or 'Mika passed on last night.'} Swing of the Night is here if you want it."
+            payload = {"title": title, "body": body, "url": f"/post-kit?date={day}", "tag": f"swing-ready-{day}"}
             sent = sum(deliver(cur, key, sub, payload, 6 * 3600) for sub in creators(cur))
-            logger.info("%s (drafted post) -> %d creator device(s)", key, sent)
+            logger.info("%s (%s) -> %d creator device(s)", key, "drafted post" if draft else "passed", sent)
             return sent
         try:
             swing = (fetch or (lambda d: requests.get(SWING_URL.format(day=d), timeout=30).json()))(day)

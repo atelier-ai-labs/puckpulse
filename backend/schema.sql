@@ -550,6 +550,15 @@ CREATE TABLE IF NOT EXISTS post_actions (
     text        TEXT NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+-- A night the drafting agent found nothing worth posting about, and why.
+CREATE TABLE IF NOT EXISTS post_passes (
+    day         DATE PRIMARY KEY,
+    why         TEXT,
+    model       VARCHAR(80),
+    candidates  JSONB NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+GRANT SELECT ON post_passes TO nhl_api_readonly;
 CREATE INDEX IF NOT EXISTS post_actions_day ON post_actions (day);
 GRANT INSERT ON post_actions TO nhl_api_readonly;
 GRANT USAGE ON SEQUENCE post_actions_id_seq TO nhl_api_readonly;

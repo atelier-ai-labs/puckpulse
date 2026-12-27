@@ -244,3 +244,43 @@ def test_the_team_a_line_only_played_isnt_its_subject():
     assert posts.outcome_problem("Columbus had a 38% chance. Against Tampa Bay and still won", facts) is None
     assert posts.outcome_problem("38% against the Lightning and somehow won 3-2", facts) is None
     assert "TBL won" in posts.outcome_problem("Tampa Bay won it in Columbus", facts)
+
+
+UPSET_ONLY = [CANDIDATES[1]]
+
+
+@pytest.mark.asyncio
+async def test_passing_on_a_night_is_an_answer_not_a_failed_draft():
+    calls = []
+    post, draft = await draft_post(chain(("PICK: none\nWHY: Every story was routine.",), calls), Runner(), "2026-10-27", UPSET_ONLY)
+    assert post == {"pick": None, "x": None, "reddit": None, "why": "Every story was routine."}
+    assert len(calls) == 1 and draft.problems == [] and draft.first_problems == []  # no rewrite, no review
+
+
+@pytest.mark.asyncio
+async def test_she_may_pass_instead_of_fixing_a_draft():
+    turns = ("PICK: upset-2026020197\nX: VAN won 9-5.\nREDDIT: VAN wins", "PICK: none\nWHY: Nothing here.")
+    post, draft = await draft_post(chain(turns, []), Runner(), "2026-10-27", UPSET_ONLY)
+    assert post["pick"] is None and draft.first_problems and not draft.problems
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("why", ["", "Nobody scored more than 7.", "x" * 200, "No lock tonight."])
+async def test_a_bad_reason_doesnt_cost_the_pass(why):
+    post, _ = await draft_post(chain((f"PICK: none\nWHY: {why}",), []), Runner(), "2026-10-27", UPSET_ONLY)
+    assert post["pick"] is None and post["why"] == ""
+
+
+def test_only_the_latest_of_the_owners_words_are_shown():
+    days = [{"day": f"2026-11-{i:02d}", "story": "Upset", "draft": "d", "outcome": "edited", "posted": f"d reaction number {i}"}
+            for i in range(1, 21)]
+    text = posts.learned(days)
+    assert "2026-11-20" in text and "2026-11-11" in text and "2026-11-10" not in text and "Upset 20 of 20" in text
+
+
+@pytest.mark.parametrize("facts, ok", [({}, False), ({"played_last_night": True}, False), ({"played_last_night": False}, True)])
+def test_only_a_team_without_a_game_can_be_idle(facts, ok):
+    """2026-12-27: "The Blues dropped to 41% playoff odds without even playing a game", and nothing in the facts said so."""
+    cands = [{**KINGS[0], "facts": {**KINGS[0]["facts"], **facts}}]
+    found = check_post(cands)("PICK: odds-LAK\nX: LAK rose to 50% playoff odds without even playing a game\nREDDIT: LAK's odds rise", str(cands))
+    assert (found == []) is ok

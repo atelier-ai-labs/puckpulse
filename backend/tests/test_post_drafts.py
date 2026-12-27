@@ -130,7 +130,7 @@ def test_a_night_without_games_drafts_nothing():
 def _drafted(day, story, text):
     candidates = [{"id": "swing", "kind": "Swing of the Night: the goal that moved..."},
                   {"id": "upset-1", "kind": "Upset: the night's least likely winner..."}]
-    return {"day": day, "story": story, "x_text": text, "candidates": candidates}
+    return {"day": day, "story": story, "x_text": text, "text": text, "candidates": candidates}
 
 
 def test_history_says_what_the_owner_did_with_each_draft():
@@ -180,3 +180,22 @@ def test_a_playoff_odds_move_says_where_the_team_really_sits():
     wild_card = [{"points": 20, "games_played": 12, "division_sequence": 4, "wildcard_sequence": 2}]
     assert pd.mover_stories(Cursor(standings=wild_card), DAY)[0]["facts"]["in_playoff_spot_now"] is True
     assert "in_playoff_spot_now" not in pd.mover_stories(Cursor(standings=[]), DAY)[0]["facts"]
+
+
+def test_a_pass_is_remembered_and_isnt_a_draft(monkeypatch):
+    monkeypatch.setattr(pd, "INTELLIGENCE_URL", "https://intel.test")
+    monkeypatch.setattr(pd, "DIGEST_TOKEN", "s3cret")
+    cur = Cursor()
+    reply = Response({"pick": None, "passed": True, "why": "All routine.", "model": "Gemini", "problems": []})
+    assert pd.run(Conn(cur), DAY, lambda *a, **k: reply) is None
+    sql, saved = next((s, p) for s, p in cur.sql if "INSERT INTO post_passes" in s)
+    assert saved[:3] == (DAY, "All routine.", "Gemini") and len(json.loads(saved[3])) == 3
+    assert "WHERE NOT EXISTS (SELECT 1 FROM post_drafts" in sql  # a rerun never takes a draft away
+    assert not [s for s, _ in cur.sql if "INSERT INTO post_drafts" in s]
+
+
+def test_a_playoff_odds_move_says_how_the_teams_own_game_went():
+    facts = lambda games: pd.mover_stories(Cursor(games=games), DAY)[0]["facts"]  # noqa: E731
+    assert facts(GAMES[1:])["played_last_night"] is True and facts(GAMES[1:])["result"] == {"winner": "VGK", "loser": "OTT", "score": "4-1"}
+    assert facts([])["played_last_night"] is False and "result" not in facts([])
+    assert "played_last_night" not in facts([{**GAMES[1], "home_won": None}])  # not graded yet

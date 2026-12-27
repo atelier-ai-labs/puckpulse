@@ -180,6 +180,9 @@ async def run_post_variety(chain, pace: float) -> dict:
         except Exception as exc:  # a provider outage is a missing pick, not a crashed run
             notes.append(f"{day}: {type(exc).__name__}")
             continue
+        if post and post["pick"] is None:
+            notes.append(f"{day}: passed")
+            continue
         story = next((s for s in stories if post and s["id"] == post["pick"]), None)
         if not story:
             notes.append(f"{day}: no valid draft")
@@ -193,6 +196,19 @@ async def run_post_variety(chain, pace: float) -> dict:
     published = CheckResult("published", len(kinds) == len(post_cases.NIGHTS), f"{len(kinds)} of {len(post_cases.NIGHTS)} nights drafted")
     return {"case": "two_weeks", "picks": kinds, "seconds": round(time.monotonic() - started, 1),
             "checks": [vars(published), vars(check)], "passed": published.passed and check.passed}
+
+
+async def run_post_pass(chain, name: str, stories: list[dict], should_pass: bool) -> dict:
+    """One night: does she pass when there's nothing in it, and write when there is?"""
+    started = time.monotonic()
+    try:
+        post, draft = await posts.draft_post(chain, FixedLookups({}), "2026-12-14", stories)
+        passes = bool(post) and post["pick"] is None
+        detail = (post["why"] or "no reason") if passes else post["x"] if post else "; ".join(draft.problems)
+        check = CheckResult("pass", post is not None and passes == should_pass, f"{'passed' if passes else 'wrote'}: {detail}")
+    except Exception as exc:
+        check = CheckResult("pass", False, f"{type(exc).__name__}: {exc}")
+    return {"case": name, "seconds": round(time.monotonic() - started, 1), "checks": [vars(check)], "passed": check.passed}
 
 
 async def main():
@@ -223,7 +239,7 @@ async def main():
             if not cases:
                 raise SystemExit("No games left to brief today.")
         elif args.suite == "posts":
-            cases = [None]
+            cases = ["dull_night", "loud_night", "two_weeks"]
         else:
             cases = [c for c in INVESTIGATOR_CASES if not args.cases or c.id in args.cases.split(",")]
 
@@ -244,7 +260,8 @@ async def main():
                 if args.suite == "briefs":
                     result = await run_brief(chain, judge_chain, DashboardClient(args.api), case, aliases)
                 elif args.suite == "posts":
-                    result = await run_post_variety(chain, PACE_SECONDS.get(name, 10))
+                    result = (await run_post_variety(chain, PACE_SECONDS.get(name, 10)) if case == "two_weeks" else
+                              await run_post_pass(chain, case, getattr(post_cases, case.split("_")[0].upper()), case == "dull_night"))
                 else:
                     result = await run_investigation(chain, judge_chain, case)
                 results.append(result)
