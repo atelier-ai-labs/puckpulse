@@ -1,3 +1,4 @@
+import { teamLogo } from "../utils/teamLogo.js";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { API_BASE } from "../config.js";
@@ -149,6 +150,7 @@ function Tonight({ pulse }) {
   const { games, status, retry } = useSchedule(null);
   const { onSchedule, off, open, picked } = slate(games, pulse.me);
   const joined = Boolean(pulse.key);
+  const preview = joined ? onSchedule : [...open, ...onSchedule.filter(game => !open.includes(game))];
   let body;
   if (status === "loading") body = <p className="pp-muted"><StateLabel state="loading" /> Loading tonight&apos;s games…</p>;
   else if (status === "error") {
@@ -165,7 +167,7 @@ function Tonight({ pulse }) {
       <>
         {onSchedule.length > 0 && (
           <ul className="pulse-games">
-            {onSchedule.map((g) => (joined ? <PulseGame key={g.id} game={g} pulse={pulse} /> : <PreviewGame key={g.id} game={g} />))}
+            {preview.map((g) => (joined ? <PulseGame key={g.id} game={g} pulse={pulse} /> : <PreviewGame key={g.id} game={g} />))}
           </ul>
         )}
         {off.length > 0 && (
@@ -183,6 +185,9 @@ function Tonight({ pulse }) {
     <section className="pp-section" aria-labelledby="pulse-tonight">
       <div className="pulse-section-head">
         <h2 id="pulse-tonight" className="pp-heading">Tonight</h2>
+        {!joined && status === "ready" && onSchedule.length > 0 && (
+          <span className="pp-muted pp-num">{open.length ? open.length + " of " + onSchedule.length + " open for picks" : "All picks locked"}</span>
+        )}
         {joined && open.length > 0 && <span className="pp-muted pp-num">{picked} of {open.length} open games picked</span>}
         {status === "stale" && <span className="pp-muted">Showing the last saved scores</span>}
       </div>
@@ -198,7 +203,12 @@ function PreviewGame({ game }) {
   return (
     <li className="pulse-game pulse-game-preview">
       <div className="pulse-game-head">
-        <span className="pulse-game-title">{game.awayTeam.abbrev} at {game.homeTeam.abbrev}</span>
+        <span className="pulse-game-title">
+          {game.awayTeam.logo && <img src={teamLogo(game.awayTeam.logo)} alt="" width="30" height="30" />}
+          {game.awayTeam.abbrev} <span className="pp-muted">at</span>{" "}
+          {game.homeTeam.logo && <img src={teamLogo(game.homeTeam.logo)} alt="" width="30" height="30" />}
+          {game.homeTeam.abbrev}
+        </span>
         <span className="pulse-game-when pp-num">{when}</span>
       </div>
     </li>
@@ -214,7 +224,7 @@ function PickemPage() {
     <main className="page pickem-page">
       <div className="page-header"><h1>Beat the Pulse</h1></div>
       <p className="page-subtitle">
-        Pick a winner to reveal the model&apos;s pregame choice. A point for every right pick; picks lock at puck drop.
+        Pick a winner to reveal the model&apos;s pick. Each correct pick earns a point. Picks lock at puck drop.
       </p>
       {!key && <JoinForm onJoined={(k) => saveKey(k)} />}
       <Tonight pulse={pulse} />
