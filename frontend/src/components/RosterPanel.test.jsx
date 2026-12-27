@@ -18,6 +18,19 @@ describe("RosterPanel", () => {
     expect(within(screen.getByRole("table", { name: "Defense" })).getAllByText("—").length).toBeGreaterThan(0);
   });
 
+  it("compares numeric ice time in both directions and keeps missing values last", async () => {
+    const roster = [null, 590, 1020].map((avg_toi_seconds, i) => ({
+      player_id: i + 1, first_name: "Player", last_name: String(i), position_code: "R", avg_toi_seconds,
+    }));
+    render(<MemoryRouter><RosterPanel team={null} roster={roster} onSelectPlayer={vi.fn()} /></MemoryRouter>);
+    const times = () => screen.getAllByRole("link").map((link) => link.textContent);
+    const toi = screen.getByRole("button", { name: "TOI" });
+    await userEvent.click(toi);
+    expect(times()).toEqual(["Player 2", "Player 1", "Player 0"]);
+    await userEvent.click(toi);
+    expect(times()).toEqual(["Player 1", "Player 2", "Player 0"]);
+  });
+
   it("links players by ID and filters by position", async () => {
     const onSelectPlayer = vi.fn();
     const roster = [

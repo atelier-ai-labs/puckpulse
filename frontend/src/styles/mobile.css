@@ -122,12 +122,16 @@
   .standings-table { font-size: 12px; }
   .standings-table th, .standings-table td { padding: 8px 8px; }
   .roster-table .col-optional { display: none; }
-  .roster-table .col-team { width: auto; }
-  .roster-table th, .roster-table td { padding: 8px 5px; }
-  .roster-table .col-rank { width: 22px; }
-  .roster-section .player-name-cell { max-width: 118px; }
-  .roster-table .player-thumb { display: none; }
-  .roster-section .player-name-cell { max-width: 132px; }
+  .roster-panel .roster-table { table-layout: fixed; }
+  .roster-panel .roster-table .col-team { width: auto; padding-left: 8px; }
+  .roster-panel .roster-table :is(th,td):not(.col-team) { width: 9%; padding-inline: 0; text-align: center; }
+  .roster-panel .roster-table :is(th,td):nth-child(5) { width: 12%; }
+  .roster-panel .roster-table :is(th,td):is(:nth-child(7), :nth-child(6):not(.col-optional)) { width: 14%; }
+  .roster-panel .roster-table td { padding: 6px 0; font-size: 13px; }
+  .roster-panel .roster-table td.col-pts { font-size: 18px; }
+  .roster-panel .roster-table .player-thumb { width: 33px; height: 33px; margin-right: 6px; }
+  .roster-panel .roster-table .player-name-cell { font-size: 13px; }
+  .roster-panel .roster-table th { font-size: 11px; }
   .team-summary { padding: 14px; }
   .team-summary-identity { flex-wrap: wrap; gap: 8px 12px; }
   .team-summary-title { flex-basis: calc(100% - 60px); }
