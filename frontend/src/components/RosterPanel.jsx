@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTeamSchedule } from "../hooks/useMyTeamData.js";
 import { gameTimeLabel, shortDateLabel } from "../utils/dates.js";
@@ -113,24 +112,6 @@ function RosterTable({ label, players, onSelectPlayer }) {
   );
 }
 
-// Collapsed until tapped, and only then fetched, like the game preview's.
-function LinesSection({ abbrev }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="team-lines">
-      <details className="preview-lines" onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary><h2 className="roster-section-label">Lines</h2><span className="muted">From the last game</span></summary>
-        {open && (
-          <>
-            <TeamLines abbrev={abbrev} showTeam={false} />
-            <p className="preview-note">Who played together most at even strength, from the NHL&apos;s shift charts.</p>
-          </>
-        )}
-      </details>
-    </section>
-  );
-}
-
 const POSITION_FILTERS = [
   { key: "all", label: "All" },
   { key: "F", label: "Forwards" },
@@ -157,6 +138,13 @@ function NextMatchup({ abbrev }) {
 
 function RosterPanel({ team, roster, onSelectPlayer, onBack }) {
   const [params, setParams] = useSearchParams();
+  const lines = Boolean(team && params.get("view") === "lines");
+  function selectView(showLines) {
+    const next = new URLSearchParams(params);
+    if (showLines) next.set("view", "lines");
+    else next.delete("view");
+    setParams(next, { replace: true });
+  }
   const position = POSITION_FILTERS.find((f) => f.key === params.get("position"))?.key ?? "all";
   function setPosition(key) {
     const next = new URLSearchParams(params);
@@ -174,28 +162,41 @@ function RosterPanel({ team, roster, onSelectPlayer, onBack }) {
       <button className="back-link" onClick={onBack}>&larr; Standings</button>
       <TeamSummary team={team} />
       {team && <NextMatchup abbrev={team.team_abbrev} />}
-      <div className="view-toggle roster-filters" role="group" aria-label="Position filter">
-        {POSITION_FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={f.key === position ? "view-toggle-btn view-toggle-btn-active" : "view-toggle-btn"}
-            aria-pressed={f.key === position}
-            onClick={() => setPosition(f.key)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-      <RosterTable label="Forwards" players={forwards} onSelectPlayer={onSelectPlayer} />
-      <RosterTable label="Defense" players={defensemen} onSelectPlayer={onSelectPlayer} />
-      <RosterTable label="Goalies" players={goalies} onSelectPlayer={onSelectPlayer} />
-      {roster.length > 0 && !forwards.length && !defensemen.length && !goalies.length && <p>No players at this position.</p>}
-      {!roster.length && <p>Roster unavailable.</p>}
-      {team && <LinesSection abbrev={team.team_abbrev} />}
+      {team && (
+        <div className="team-views" role="group" aria-label="Team view">
+          <button type="button" aria-pressed={!lines} onClick={() => selectView(false)}>Roster</button>
+          <button type="button" aria-pressed={lines} onClick={() => selectView(true)}>Lines</button>
+        </div>
+      )}
+      {lines ? (
+        <section className="team-lines" aria-label="Last game combinations">
+          <TeamLines abbrev={team.team_abbrev} showTeam={false} roster={roster} />
+        </section>
+      ) : (
+        <>
+          <div className="view-toggle roster-filters" role="group" aria-label="Position filter">
+            {POSITION_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={f.key === position ? "view-toggle-btn view-toggle-btn-active" : "view-toggle-btn"}
+                aria-pressed={f.key === position}
+                onClick={() => setPosition(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <RosterTable label="Forwards" players={forwards} onSelectPlayer={onSelectPlayer} />
+          <RosterTable label="Defense" players={defensemen} onSelectPlayer={onSelectPlayer} />
+          <RosterTable label="Goalies" players={goalies} onSelectPlayer={onSelectPlayer} />
+          {roster.length > 0 && !forwards.length && !defensemen.length && !goalies.length && <p>No players at this position.</p>}
+          {!roster.length && <p>Roster unavailable.</p>}
+        </>
+      )}
       {team && <TeamNews abbrev={team.team_abbrev} />}
       {team && <SeasonSimulator team={team} />}
-      <StatGlossary labels={{ ATOI: "TOI" }} terms={["GP", "G", "A", "PTS", "+/-", "ATOI", "SOG", "PIM", "W", "L", "OTL", "GAA", "SV%", "SO"]} />
+      {!lines && <StatGlossary labels={{ ATOI: "TOI" }} terms={["GP", "G", "A", "PTS", "+/-", "ATOI", "SOG", "PIM", "W", "L", "OTL", "GAA", "SV%", "SO"]} />}
     </main>
   );
 }

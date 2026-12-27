@@ -59,13 +59,19 @@ describe("RosterPanel", () => {
       }),
     });
     render(<MemoryRouter><RosterPanel team={{ team_abbrev: "PIT" }} roster={[]} onSelectPlayer={() => {}} onBack={() => {}} /></MemoryRouter>);
-    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/lines"));
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/lines"), expect.anything());
 
-    await userEvent.click(screen.getByText("From the last game"));
+    await userEvent.click(screen.getByRole("button", { name: "Lines" }));
+    expect(screen.queryByRole("group", { name: "Position filter" })).not.toBeInTheDocument();
 
     expect(await screen.findByText("Last game: Oct 13 @ CHI")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "PIT forward lines" })).toHaveTextContent(/1.*Malkin.*Novak.*Chinakhov/);
     expect(screen.getByRole("list", { name: "PIT defense pairs" })).toHaveTextContent(/1.*Karlsson.*Girard/);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/PIT/lines"), expect.anything());
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/roster"), expect.anything());
+    await userEvent.click(screen.getByRole("button", { name: "Roster" }));
+    expect(screen.queryByRole("list", { name: "PIT forward lines" })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Position filter" })).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 });

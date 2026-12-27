@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 // One player: headshot, number, last name, linking to his page when we
 // know who he is (a name we can't match still shows, unlinked).
-function PlayerChip({ player, name, badge }) {
+function PlayerChip({ player, name, badge, linkState }) {
   const label = player?.last_name || name;
   const initials = label.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase();
   const body = (
@@ -18,7 +18,7 @@ function PlayerChip({ player, name, badge }) {
     </>
   );
   return player
-    ? <Link className="lineup-chip" to={`/players/${player.player_id}`}>{body}</Link>
+    ? <Link className="lineup-chip" state={linkState} to={`/players/${player.player_id}`}>{body}</Link>
     : <span className="lineup-chip">{body}</span>;
 }
 
@@ -38,7 +38,7 @@ function Group({ title, label, columns, rows }) {
         {rows.map((row) => (
           <li key={row.key} className="lineup-row">
             <span className="lineup-row-label">{row.label}</span>
-            {row.players.map((p) => <PlayerChip key={p.key} player={p.player} name={p.name} badge={p.badge} />)}
+            {row.players.map((p) => <PlayerChip key={p.key} player={p.player} name={p.name} badge={p.badge} linkState={p.linkState} />)}
           </li>
         ))}
       </ol>

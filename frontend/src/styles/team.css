@@ -108,8 +108,6 @@ a.roster-matchup { padding: 12px; color: var(--accent); text-decoration: none; }
 .roster-panel .roster-table td.col-pts { color: var(--accent); }
 @media (max-width: 640px) {
   .roster-panel .team-summary { padding: 12px; }
-  .roster-panel .team-lines { margin-inline: var(--gutter); }
-  .roster-panel .team-lines .roster-section-label { padding: 0; }
   .roster-panel .team-summary-title h1 { font-size: 25px; }
   .roster-panel .team-summary-title p { font-size: 11px; }
   .roster-panel .team-summary-stats { padding-top: 10px; margin-top: 10px; gap: 8px 4px; }
@@ -119,4 +117,15 @@ a.roster-matchup { padding: 12px; color: var(--accent); text-decoration: none; }
   .roster-panel .team-summary-identity { gap: 6px 10px; }
   .roster-panel .team-summary-identity .playoff-badge { font-size: 10px; }
   .roster-table th[aria-sort] button::after { right: calc(50% - 4px); }
+}
+
+.team-views { display: flex; margin: 0 var(--gutter) 12px; border-bottom: 1px solid var(--border); }
+.team-views button { flex: 1; max-width: 200px; min-height: 44px; cursor: pointer; color: var(--text-dim); background: none; border: none; border-bottom: 2px solid transparent; font: inherit; font-weight: 700; }
+.team-views button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
+.team-lines { margin: 0 var(--gutter) 24px; }
+.team-lines .preview-lines-team h3 { font-size: 15px; }
+.team-lines .preview-note { margin: 0 0 6px; font-size: 12px; color: var(--text-dim); }
+.team-lines .lineup-group { min-width: 0; align-content: start; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+@media (min-width: 768px) {
+  .team-lines .lineup-grid { grid-template-columns: 3fr 2fr; align-items: start; }
 }
