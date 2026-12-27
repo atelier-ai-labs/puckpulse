@@ -69,5 +69,9 @@ a.lineup-chip:hover .lineup-chip-name { color: var(--accent); }
 .lineup-tag { padding: 2px 8px; border-radius: 999px; background: var(--neutral-soft); }
 .lineup-tag-hurt { background: var(--bad-soft); }
 
-.lineup-combinations .lineup-row { grid-template-columns: 50px repeat(var(--cols), minmax(0, 1fr)); }
+.lineup-combinations .lineup-cols, .lineup-combinations .lineup-row { grid-template-columns: 50px repeat(var(--cols), minmax(0, 1fr)); }
 .lineup-combinations .lineup-row-label small { display: block; margin-top: 3px; font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+
+.lineup-unassigned { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.lineup-unassigned > * { padding-block: 10px; font-size: 13px; color: var(--text); }
+.lineup-unassigned a { text-decoration: underline; text-underline-offset: 3px; }

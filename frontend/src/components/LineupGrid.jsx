@@ -24,11 +24,12 @@ function PlayerChip({ player, name, badge, linkState }) {
 
 function Group({ title, label, columns, rows }) {
   if (!rows.length) return null;
+  const sharedLabels = columns.length > 0 && rows.every((row) => row.ordered !== false);
   const width = Math.max(...rows.map((r) => r.players.length), columns.length);
   return (
     <section className="lineup-group" aria-label={title} style={{ "--cols": width }}>
       <h4 className="lineup-group-title">{title}</h4>
-      {columns.length > 0 && (
+      {sharedLabels && (
         <div className="lineup-cols" aria-hidden="true">
           <span />
           {columns.map((c) => <span key={c}>{c}</span>)}
@@ -41,7 +42,16 @@ function Group({ title, label, columns, rows }) {
               {row.label}
               {Number.isFinite(row.minutes) && <small>{row.minutes.toFixed(1)} min</small>}
             </span>
-            {row.players.map((p) => <PlayerChip key={p.key} player={p.player} name={p.name} badge={p.badge} linkState={p.linkState} />)}
+            {row.ordered === false ? (
+              <div className="lineup-unassigned">
+                {row.players.map((p) => p.player
+                  ? <Link key={p.key} state={p.linkState} to={`/players/${p.player.player_id}`}>{p.name}</Link>
+                  : <span key={p.key}>{p.name}</span>)}
+              </div>
+            ) : row.players.map((p, i) => (
+              <PlayerChip key={p.key} player={p.player} name={p.name} linkState={p.linkState}
+                badge={row.ordered && !sharedLabels ? columns[i] : p.badge} />
+            ))}
           </li>
         ))}
       </ol>
@@ -56,6 +66,7 @@ function Group({ title, label, columns, rows }) {
 export default function LineupGrid({ team, forwards = [], defense = [], goalies = [], combinations = false }) {
   const rows = (lines, prefix) => lines.map((line, i) => ({
     key: `${prefix}${i}`,
+    ordered: line.ordered,
     minutes: combinations ? line.minutes : null,
     label: line.players.length === 1 && prefix === "D" ? "7D" : i + 1,
     players: line.players.map((p, j) => ({ ...p, key: `${p.player?.player_id ?? p.name}-${j}` })),
@@ -65,8 +76,8 @@ export default function LineupGrid({ team, forwards = [], defense = [], goalies 
     : [];
   return (
     <div className={combinations ? "lineup-grid lineup-combinations" : "lineup-grid"}>
-      <Group title="Forwards" label={`${team} forward lines`} columns={combinations ? [] : ["LW", "C", "RW"]} rows={rows(forwards, "L")} />
-      <Group title="Defense" label={`${team} defense pairs`} columns={combinations ? [] : ["LD", "RD"]} rows={rows(defense, "D")} />
+      <Group title="Forwards" label={`${team} forward lines`} columns={["LW", "C", "RW"]} rows={rows(forwards, "L")} />
+      <Group title="Defense" label={`${team} defense pairs`} columns={["LD", "RD"]} rows={rows(defense, "D")} />
       <Group title="Goalies" label={`${team} goalies`} columns={[]} rows={goalieRow} />
     </div>
   );
