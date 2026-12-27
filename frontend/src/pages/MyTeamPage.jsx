@@ -7,6 +7,7 @@ import GameLink from "../components/GameLink.jsx";
 import { phase } from "../components/gameStatus.js";
 import { useSchedule } from "../hooks/useSchedule.js";
 import HeadlineList from "../components/HeadlineList.jsx";
+import PlayerSpotlight from "../components/PlayerSpotlight.jsx";
 import MyTeamPulse from "../components/MyTeamPulse.jsx";
 import { PlayoffLine, RecentResults, TeamPicker } from "../components/MyTeamCard.jsx";
 import { playoffPace, usePlayoffLine, useTeamSchedule } from "../hooks/useMyTeamData.js";
@@ -183,6 +184,7 @@ function TeamHome({ team, isMain, followed, odds, teams, onSelect, onFollow, onM
           )}
 
         </div>
+        <PlayerSpotlight team={team} />
         {upNext.length > 0 && (
           <section className="pp-section" aria-labelledby="my-team-up-next">
             <div className="my-team-home-title">
@@ -205,9 +207,8 @@ function TeamHome({ team, isMain, followed, odds, teams, onSelect, onFollow, onM
             </ul>
           </section>
         )}
+        <div className="team-form"><TeamInsight team={team} recent={data?.recent || []} /></div>
       </div>
-
-      <TeamInsight team={team} recent={data?.recent || []} />
       <TeamHeadlines team={team} />
 
       <section className="pp-section my-team-home-manage" aria-labelledby="my-team-manage">
