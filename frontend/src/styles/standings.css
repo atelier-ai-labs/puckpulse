@@ -139,7 +139,7 @@ a.player-name-cell { display: inline-block; max-width: 100%; overflow: hidden; t
 .standings-cutoff-row td { padding: 6px 14px; border-top: 1px dashed var(--border-strong); background: var(--bg); color: var(--text-dim); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 
 /* Phones only (shown in mobile.css): the desktop table sorts from its headers. */
-.standings-sort-menu { display: none; }
+.standings-scopes { display: none; }
 
 .standings-page .page-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .standings-page .search-input { flex: none; width: min(210px, 44%); min-height: 38px; font-size: 16px; }

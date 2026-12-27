@@ -72,24 +72,27 @@
   .standings-page .page-header { padding-inline: 0; margin-bottom: 0; }
   .standings-page .standings-favorite { margin: 0; gap: 3px 8px; padding: 8px; font-size: 12px; }
   .standings-controls, .standings-controls .division-tabs { display: contents; }
-  .standings-controls .view-toggle, .standings-scope-label span { display: none; }
+  .standings-controls .view-toggle, .standings-mode-tabs .standings-scope-label { display: none; }
   .standings-controls .division-tab { min-height: 44px; padding: 6px 0; font-size: 12px; letter-spacing: 0; }
-  .standings-mode-tabs .standings-scope-label { grid-column: 1 / 3; min-width: 0; }
-  .standings-page .standings-sort-menu { grid-column: 3 / 5; display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 12px; }
-  .standings-page .standings-context { margin: 0; order: 1; }
-  .standings-page .standings-mobile-list, .standings-page .standings-mobile-list ~ * { order: 2; }
-  .standings-sort-menu label { white-space: nowrap; }
-  .standings-sort-menu select, .standings-scope-label select, .standings-sort-dir { min-height: 42px; min-width: 0; padding: 0 5px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; }
-  .standings-sort-menu select, .standings-scope-label select { flex: 1; }
-  .standings-sort-dir { width: 40px; }
+  .standings-scopes { display: flex; grid-column: 1 / -1; border-bottom: 1px solid var(--border); }
+  .standings-scopes button { flex: 1; font-size: 13px; font-weight: 600; padding: 0; min-height: 40px; border: 0; border-bottom: 2px solid transparent; color: var(--text-dim); background: none; }
+  .standings-scopes button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
+  .standings-scopes button:disabled { opacity: .55; }
+  .standings-page .standings-context { margin: 0; }
   .standings-mobile-list { display: grid; border: 1px solid var(--border); border-radius: 14px; background: var(--card); overflow: hidden; }
   .standings-columns, .standings-row {
     display: grid; align-items: center; grid-template-columns: 22px 32px minmax(0, 1fr) 30px 36px 40px 46px;
     column-gap: 3px; padding: 5px 10px; font-variant-numeric: tabular-nums; text-align: right;
   }
-  .standings-columns { font-size: 11px; font-weight: 700; min-height: 34px; color: var(--text-dim); text-transform: uppercase; }
-  .standings-columns span:nth-child(2) { grid-column: span 2; text-align: left; }
-  .standings-columns span:first-child, .standings-row-rank { text-align: left; color: var(--text-dim); }
+  .standings-columns { font-size: 11px; font-weight: 700; padding-block: 0; color: var(--text-dim); }
+  .standings-columns button, .standings-extra button { position: relative; padding: 0; min-height: 40px; cursor: pointer; color: inherit; background: none; border: 0; text-align: inherit; font: inherit; }
+  .standings-columns .standings-more { grid-column: span 2; text-align: left; text-transform: uppercase; }
+  .standings-more span { color: var(--accent); margin-left: 5px; text-transform: none; }
+  .standings-columns button:first-child, .standings-row-rank { text-align: left; color: var(--text-dim); }
+  .standings-columns button[aria-pressed="true"], .standings-extra button[aria-pressed="true"] { color: var(--accent); }
+  .sort-indicator { position: absolute; right: 5px; bottom: 1px; font-size: 8px; }
+  .standings-extra { display: grid; grid-template-columns: repeat(6, 1fr); padding: 0 8px 8px; gap: 4px; }
+  .standings-extra button { text-align: center; background: var(--bg); font-weight: 600; font-size: 12px; border-radius: 6px; }
   .standings-row { width: 100%; min-height: 48px; border: 0; border-top: 1px solid var(--border); background-color: transparent; color: var(--text); font-family: inherit; font-size: 14px; cursor: pointer; }
   .standings-row.standings-followed { background-color: color-mix(in srgb, var(--club) 8%, transparent); }
   .standings-row:active { background: var(--card-raised); }
@@ -106,7 +109,7 @@
     .standings-columns, .standings-row { grid-template-columns: 19px 25px minmax(0, 1fr) 24px 29px 32px 40px; padding-inline: 6px; gap: 2px; }
     .standings-row, .standings-num { font-size: 13px; }
     .standings-row-po { font-size: 12px; }
-    .standings-sort-menu label { position: absolute; clip-path: inset(50%); }
+    .standings-mobile-list .standings-columns { padding-block: 0; }
     .standings-controls .division-tab { font-size: 11px; }
   }
   .division-tab-long { display: none; }

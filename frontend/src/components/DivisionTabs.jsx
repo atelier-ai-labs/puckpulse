@@ -8,6 +8,7 @@ function DivisionTabs({ divisions, active, onSelect, disabled }) {
   const currentScope = mode === "wildcard" ? (active?.split(" — ")[1] || CONFERENCE_TABS[0]) : scopes.includes(active) ? active : scopes[0];
   const conference = CONFERENCE_TABS.includes(currentScope) ? currentScope
     : ["Central", "Pacific"].includes(active) ? "Western" : "Eastern";
+  const selectScope = (scope) => onSelect(mode === "wildcard" ? `${WILD_CARD_TAB} — ${scope}` : scope);
   const selectMode = (next) => {
     if (next === mode) return;
     if (next === "division") onSelect(divisions[0]);
@@ -30,12 +31,22 @@ function DivisionTabs({ divisions, active, onSelect, disabled }) {
         </button>
       ))}
       {scopes.length > 0 && (
+        <div className="standings-scopes" role="group" aria-label={mode === "division" ? "Division" : "Conference"}>
+          {scopes.map((scope) => (
+            <button type="button" key={scope} disabled={disabled} aria-pressed={currentScope === scope}
+                    aria-label={scope} onClick={() => selectScope(scope)}>
+              {scope === "Metropolitan" ? "Metro" : scope}
+            </button>
+          ))}
+        </div>
+      )}
+      {scopes.length > 0 && (
         <label className="standings-scope-label">
           <span>{mode === "division" ? "Division" : "Conference"}</span>
           <select
             aria-label={`Choose ${mode} scope`}
             value={currentScope}
-            onChange={(e) => onSelect(mode === "wildcard" ? `${WILD_CARD_TAB} — ${e.target.value}` : e.target.value)}
+            onChange={(e) => selectScope(e.target.value)}
             disabled={disabled}
           >
             {scopes.map((scope) => <option key={scope} value={scope}>{scope}</option>)}

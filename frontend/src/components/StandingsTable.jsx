@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { teamColors } from "../utils/teamColors.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { formatOdds } from "../utils/playoffRace.js";
@@ -65,46 +65,49 @@ function sortRows(rows, sortBy, sortDir, playoffOddsByTeam) {
   });
 }
 
-// Phones have no column headers, so they sort from this menu. It offers the
-// same stats as the desktop headers, in both views.
-const MOBILE_SORT_OPTIONS = [
-  { key: "points", label: "PTS" },
+const PHONE_COLUMNS = [
   { key: "games_played", label: "GP" },
+  { key: "points", label: "PTS" },
+  { key: "goal_differential", label: "DIFF" },
+  { key: "playoff_odds", label: "PO%" },
+];
+
+const EXTRA_COLUMNS = [
   { key: "wins", label: "W" },
   { key: "losses", label: "L" },
   { key: "ot_losses", label: "OT" },
   { key: "goal_for", label: "GF" },
   { key: "goal_against", label: "GA" },
-  { key: "goal_differential", label: "DIFF" },
-  { key: "playoff_odds", label: "PO%" },
   ...ADVANCED_SORT_COLUMNS,
 ];
 
-function MobileSortMenu({ sortBy, sortDir, onSort, onClearSort }) {
+function PhoneColumns({ sortBy, sortDir, onSort, onClearSort }) {
+  const [expanded, setExpanded] = useState(false);
+  const extra = EXTRA_COLUMNS.find((col) => col.key === sortBy);
+  const direction = sortDir === "asc" ? "Ascending" : "Descending";
+  const stat = ({ key, label }) => (
+    <button type="button" key={key} aria-pressed={sortBy === key}
+            aria-label={`Sort by ${label}${sortBy === key ? ", " + direction : ""}`}
+            onClick={() => onSort(key)}>
+      {label}{sortBy === key && <span className="sort-indicator">{sortDir === "asc" ? "▲" : "▼"}</span>}
+    </button>
+  );
   return (
-    <div className="standings-sort-menu">
-      <label htmlFor="standings-sort-by">Sort by</label>
-      <select
-        id="standings-sort-by"
-        value={sortBy ?? ""}
-        onChange={(e) => (e.target.value ? onSort(e.target.value) : onClearSort())}
-      >
-        <option value="">Rank</option>
-        {MOBILE_SORT_OPTIONS.map((o) => (
-          <option key={o.key} value={o.key}>{o.label}</option>
-        ))}
-      </select>
-      {sortBy && (
-        <button
-          type="button"
-          className="standings-sort-dir"
-          aria-label={sortDir === "asc" ? "Ascending, switch to descending" : "Descending, switch to ascending"}
-          onClick={() => onSort(sortBy)}
-        >
-          {sortDir === "asc" ? "▲" : "▼"}
+    <>
+      <div className="standings-columns">
+        <button type="button" aria-label="Restore standings order" aria-pressed={!sortBy} onClick={onClearSort}>#</button>
+        <button type="button" className="standings-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {extra ? extra.label + (sortDir === "asc" ? " ▲" : " ▼") : "Team"} <span>{expanded ? "−" : "+ Stats"}</span>
         </button>
+        {PHONE_COLUMNS.map(stat)}
+      </div>
+      {expanded && (
+        <div className="standings-extra" role="group" aria-label="More sorting options">
+          {EXTRA_COLUMNS.map(stat)}
+          <button type="button" onClick={onClearSort}>Reset</button>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -153,6 +156,7 @@ function TeamCell({ row, following, onSelectTeam }) {
 // division tab, not searching): the top 3 are in, the rest race for the wild cards.
 function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir, onSort, onClearSort, view = "standard", rankBy = "division_sequence", cutoff = false, cutoffMode = "division" }) {
   const [following] = useFollowedTeams();
+  const extra = EXTRA_COLUMNS.find((col) => col.key === sortBy);
   const accent = (row) => following.includes(row.team_abbrev)
     ? { "--club": teamColors(row.team_abbrev).accent } : undefined;
   // Copy before sorting so this never mutates the rows prop in place.
@@ -247,13 +251,8 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
         </tbody>
       </table>
     </div>
-    <MobileSortMenu sortBy={sortBy} sortDir={sortDir} onSort={onSort} onClearSort={onClearSort} />
     <div className="standings-mobile-list" aria-label="Team standings">
-      {displayRows.length > 0 && (
-        <div className="standings-columns" aria-hidden="true">
-          <span>#</span><span>Team</span><span>GP</span><span>PTS</span><span>Diff</span><span>PO%</span>
-        </div>
-      )}
+      {displayRows.length > 0 && <PhoneColumns {...sort} onClearSort={onClearSort} />}
       {displayRows.length === 0 && <div className="standings-mobile-empty">No teams match your search.</div>}
       {displayRows.map((row, i) => {
         const odds = playoffOddsByTeam?.[row.team_abbrev];
@@ -274,7 +273,8 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
               {row.logo_url ? <img className="standings-row-logo" src={teamLogo(row.logo_url)} alt="" /> : <span className="standings-row-logo" />}
               <span className="standings-row-team">
                 <strong>{shortName(row)}{following.includes(row.team_abbrev) && <FavoriteStar />}</strong>
-                <small>{row.wins}-{row.losses}-{row.ot_losses}<span className="standings-form"> · L10 {row.l10_wins}-{row.l10_losses}-{row.l10_ot_losses}{streak}</span></small>
+                {extra ? <small>{extra.label} {formatAdvancedValue(extra.key, row[extra.key])}</small> :
+                  <small>{row.wins}-{row.losses}-{row.ot_losses}<span className="standings-form"> · L10 {row.l10_wins}-{row.l10_losses}-{row.l10_ot_losses}{streak}</span></small>}
               </span>
               <span className="standings-num">{row.games_played ?? "—"}</span>
               <span className="standings-row-pts"><strong>{row.points}</strong></span>
