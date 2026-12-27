@@ -206,6 +206,29 @@ describe("LeaderboardPanel", () => {
       expect(onSelectPlayer).toHaveBeenCalledWith(1);
     });
 
+    it("allows a ten-game minimum without hiding short samples by default", async () => {
+      const rows = [player({ ...goalie, games_played: 10 }), player({ ...goalie, player_id: 9, games_played: 9 })];
+      render(<LeaderboardPanel players={rows} onSelectPlayer={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: "GOALIES" }));
+      expect(cardList("goalies").getAllByRole("button")).toHaveLength(2);
+      await userEvent.click(screen.getByRole("button", { name: "10+ GP" }));
+      expect(cardList("goalies").getAllByRole("button")).toHaveLength(1);
+    });
+
+    it("keeps position ranks and ties when searching for one player", async () => {
+      const defenders = [
+        player({ player_id: 4, last_name: "One", position_code: "D", points: 45 }),
+        player({ player_id: 5, last_name: "Two", position_code: "D", points: 35 }),
+        player({ player_id: 6, last_name: "Three", position_code: "D", points: 35 }),
+      ];
+      render(<LeaderboardPanel players={[...skaters, ...defenders]} onSelectPlayer={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: "DEFENSE" }));
+      await userEvent.type(screen.getByLabelText("Find a player or team"), "Three");
+      const row = cardList("defense").getByRole("button", { name: /Three/ });
+      expect(row.querySelector(".leaderboard-row-rank")).toHaveTextContent("2");
+      expect(screen.getByText(/ranked among 3 defensemen/i)).toBeInTheDocument();
+    });
+
     it("continues rank numbering across pages instead of restarting at 1", async () => {
       const many = Array.from({ length: 60 }, (_, i) =>
         player({ player_id: i + 1, first_name: "Player", last_name: `${i + 1}`, points: 100 - i })
@@ -223,23 +246,29 @@ describe("LeaderboardPanel", () => {
       await userEvent.click(screen.getByRole("button", { name: "GOALIES" }));
 
       expect(cardList("goalies").getByText("2.50")).toBeInTheDocument();
-      expect(cardList("goalies").getByText("0.912")).toBeInTheDocument();
+      expect(cardList("goalies").getByText(".912")).toBeInTheDocument();
     });
 
-    it("shows WAR on skater and goalie cards", async () => {
+    it("shows WAR when selected on skater and goalie cards", async () => {
       render(<LeaderboardPanel players={[player({ war: 0.9 }), player({ ...goalie, war: 1.92 })]} onSelectPlayer={vi.fn()} />);
+      await userEvent.click(screen.getByRole("button", { name: /player .*stats/i }));
+      await userEvent.click(screen.getByRole("button", { name: "Sort by WAR" }));
       const skaterCard = within(cardList().getAllByRole("button")[0]);
       expect(skaterCard.getByText("+0.90")).toBeInTheDocument();
-      expect(skaterCard.getByText("WAR")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sort by WAR, descending" })).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "GOALIES" }));
+      await userEvent.click(screen.getByRole("button", { name: /player .*stats/i }));
+      await userEvent.click(screen.getByRole("button", { name: "Sort by WAR" }));
       expect(cardList("goalies").getByText("+1.92")).toBeInTheDocument();
     });
 
-    it("puts a skater's goals, assists, and ice time on one line under the name", () => {
+    it("aligns goals and assists in columns and puts ice time under the name", () => {
       render(<LeaderboardPanel players={[player({ first_name: "Leon", last_name: "Draisaitl", team_abbrev: "EDM", position_code: "C", goals: 12, assists: 14, avg_toi_seconds: 1294 })]} onSelectPlayer={vi.fn()} />);
       const row = cardList().getByRole("button", { name: /open leon draisaitl profile/i });
-      expect(row.querySelector(".leaderboard-row-player small")).toHaveTextContent("EDM · C12 G14 A21:34 TOI");
+      expect(row.querySelector(".leaderboard-row-player small")).toHaveTextContent("EDM · C · 21:34 TOI");
+      expect(within(row).getByText("12")).toBeInTheDocument();
+      expect(within(row).getByText("14")).toBeInTheDocument();
     });
 
     it("shows an empty message when the search matches nobody", async () => {

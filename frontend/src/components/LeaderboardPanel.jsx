@@ -59,20 +59,24 @@ function getVisiblePages(current, total) {
 }
 
 function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, seasonId }) {
-  const [group, setGroup] = useState(initialView?.group ?? "skaters"); // skaters | goalies
+  const [group, setGroup] = useState(initialView?.group ?? "skaters");
   const [sortKey, setSortKey] = useState(initialView?.sortKey ?? "points");
   const [sortDir, setSortDir] = useState(initialView?.sortDir ?? "desc");
   const [search, setSearch] = useState(initialView?.search ?? "");
+  const [minimum, setMinimum] = useState(initialView?.minimum ?? false);
   const [page, setPage] = useState(initialView?.page ?? 1);
 
   // Report the view so the page can restore it when Back returns here.
   useEffect(() => {
-    onViewChange?.({ group, sortKey, sortDir, search, page });
-  }, [group, sortKey, sortDir, search, page, onViewChange]);
+    onViewChange?.({ group, sortKey, sortDir, search, page, minimum });
+  }, [group, sortKey, sortDir, search, page, minimum, onViewChange]);
 
+  const [more, setMore] = useState(false);
   const columns = group === "goalies" ? GOALIE_COLUMNS : SKATER_COLUMNS;
 
   const handleGroupChange = (nextGroup) => {
+    if (nextGroup === group) return;
+    setMore(false);
     setGroup(nextGroup);
     setSortKey(nextGroup === "goalies" ? "wins" : "points");
     setSortDir("desc");
@@ -97,27 +101,34 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, 
   const isSearching = search.trim().length > 0;
   const rosterIds = useMemo(() => new Set(players.map((p) => p.player_id)), [players]);
 
-  const groupPlayers = useMemo(
-    () => players.filter((p) => (group === "goalies" ? p.position_code === "G" : p.position_code !== "G")),
-    [players, group]
-  );
-
-  const filtered = useMemo(() => {
-    if (!isSearching) return groupPlayers;
-    const q = plain(search.trim());
-    return groupPlayers.filter(
-      (p) => plain(`${p.first_name} ${p.last_name}`).includes(q) || plain(p.team_abbrev).includes(q)
-    );
-  }, [groupPlayers, search, isSearching]);
+  // Rank the whole position group before filtering so a name search keeps
+  // the player's place among peers. Equal values share a rank.
+  const ranked = useMemo(() => {
+    const pool = players.filter(({ position_code: pos, games_played: gp }) => {
+      if (group === "goalies") return pos === "G" && (!minimum || gp >= 10);
+      if (group === "defense") return pos === "D";
+      if (group === "forwards") return ["C", "L", "R", "F"].includes(pos);
+      return pos !== "G";
+    });
+    pool.sort((a, b) => {
+      if (a[sortKey] == null || b[sortKey] == null) return Number(a[sortKey] == null) - Number(b[sortKey] == null);
+      return (a[sortKey] - b[sortKey]) * (sortDir === "asc" ? 1 : -1);
+    });
+    const ranks = new Map();
+    return pool.map((p, i) => {
+      const value = p[sortKey];
+      if (value != null && !ranks.has(value)) ranks.set(value, i + 1);
+      return { ...p, rank: ranks.get(value) ?? "—" };
+    });
+  }, [players, group, sortKey, sortDir, minimum]);
 
   const sorted = useMemo(() => {
-    const withRank = [...filtered].sort((a, b) => {
-      const av = a[sortKey] ?? (sortDir === "asc" ? Infinity : -Infinity);
-      const bv = b[sortKey] ?? (sortDir === "asc" ? Infinity : -Infinity);
-      return sortDir === "asc" ? av - bv : bv - av;
-    });
-    return withRank;
-  }, [filtered, sortKey, sortDir]);
+    if (!isSearching) return ranked;
+    const q = plain(search.trim());
+    return ranked.filter(
+      (p) => plain(`${p.first_name} ${p.last_name}`).includes(q) || plain(p.team_abbrev).includes(q)
+    );
+  }, [ranked, search, isSearching]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / LEADERBOARD_PAGE_SIZE));
   const effectivePage = Math.min(page, totalPages);
@@ -127,11 +138,18 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, 
   const rangeStart = sorted.length === 0 ? 0 : startIdx + 1;
   const rangeEnd = Math.min(startIdx + LEADERBOARD_PAGE_SIZE, sorted.length);
 
-  // Phone rows: the headline stat big on the right, WAR beside it, and a
-  // few supporting stats on the line under the name.
-  const headlineKey = group === "goalies" ? "wins" : "points";
-  const lineKeys = group === "goalies" ? ["save_pctg", "goals_against_avg", "shutouts"] : ["goals", "assists", "avg_toi_seconds"];
-  const lineColumns = lineKeys.map((key) => columns.find((col) => col.key === key));
+  const goalie = group === "goalies";
+  const groupLabel = group === "defense" ? "defensemen" : group;
+  const primary = goalie ? ["games_played", "save_pctg", "goals_against_avg", "wins"] : ["games_played", "goals", "assists", "points"];
+  const shown = [...primary];
+  if (!shown.includes(sortKey)) shown[3] = sortKey;
+  const phoneColumns = shown.map((key) => columns.find((col) => col.key === key));
+  const sortButton = ({ key, label }) => (
+    <button key={key} type="button" onClick={() => handleSort(key)} aria-pressed={sortKey === key}
+            aria-label={`Sort by ${label}${sortKey === key ? (sortDir === "desc" ? ", descending" : ", ascending") : ""}`}>
+      {label}{sortKey === key && <span className="sort-indicator">{sortDir === "desc" ? "▼" : "▲"}</span>}
+    </button>
+  );
 
   return (
     <div className="leaderboard-panel">
@@ -140,22 +158,17 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, 
         <small>{seasonId && `${formatSeasonLabel(seasonId)} · `}Regular season</small>
       </div>
       <div className="leaderboard-controls">
-        <div className="leaderboard-group-tabs">
-          <button
-            className={group === "skaters" ? "division-tab division-tab-active" : "division-tab"}
-            onClick={() => handleGroupChange("skaters")}
-          >
-            SKATERS
-          </button>
-          <button
-            className={group === "goalies" ? "division-tab division-tab-active" : "division-tab"}
-            onClick={() => handleGroupChange("goalies")}
-          >
-            GOALIES
-          </button>
+        <div className="leaderboard-group-tabs" role="group" aria-label="Position">
+          {["skaters", "forwards", "defense", "goalies"].map((key) => (
+            <button key={key} type="button" aria-pressed={group === key}
+                    className={group === key ? "division-tab division-tab-active" : "division-tab"}
+                    onClick={() => handleGroupChange(key)}>
+              {key.toUpperCase()}
+            </button>
+          ))}
         </div>
         <input
-          className="search-input leaderboard-search"
+          type="search" className="search-input leaderboard-search"
           placeholder="Find a player..."
           aria-label="Find a player or team"
           value={search}
@@ -163,18 +176,20 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, 
         />
       </div>
 
-      <div className="players-sort">
-        <label>Sort by <select value={sortKey} onChange={(e) => handleSort(e.target.value)}>
-          {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-        </select></label>
-        <button type="button" onClick={() => handleSort(sortKey)}>{sortDir === "desc" ? "High to low" : "Low to high"}</button>
-      </div>
-      <div className="status-line">
-        {isSearching
-          ? `${sorted.length} result${sorted.length === 1 ? "" : "s"} for "${search.trim()}"${totalPages > 1 ? ` — page ${effectivePage} of ${totalPages}` : ""}`
-          : totalPages > 1
-            ? `Showing ${rangeStart}–${rangeEnd} of ${sorted.length} — page ${effectivePage} of ${totalPages}`
-            : `Showing top ${Math.min(LEADERBOARD_PAGE_SIZE, sorted.length)} of ${sorted.length}`}
+      <div className="player-count">
+        <div className="status-line" aria-live="polite">
+          {isSearching
+            ? `${sorted.length} result${sorted.length === 1 ? "" : "s"} for "${search.trim()}" · Ranked among ${ranked.length} ${groupLabel}${totalPages > 1 ? ` — page ${effectivePage} of ${totalPages}` : ""}`
+            : totalPages > 1
+              ? `Showing ${rangeStart}–${rangeEnd} of ${sorted.length} — page ${effectivePage} of ${totalPages}`
+              : `Showing top ${Math.min(LEADERBOARD_PAGE_SIZE, sorted.length)} of ${sorted.length}`}
+        </div>
+        {goalie && (
+          <button type="button" className="goalie-minimum" aria-pressed={minimum}
+                  onClick={() => { setPage(1); setMinimum(!minimum); }}>
+            {minimum && <span aria-hidden="true">✓ </span>}10+ GP
+          </button>
+        )}
       </div>
 
       <div className="table-card leaderboard-table-card">
@@ -203,9 +218,9 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, 
                 <td colSpan={2 + columns.length} className="no-results">No players match your search.</td>
               </tr>
             )}
-            {paged.map((p, i) => (
+            {paged.map((p) => (
               <tr key={p.player_id} onClick={() => onSelectPlayer(p.player_id)}>
-                <td className="col-rank">{startIdx + i + 1}</td>
+                <td className="col-rank">{p.rank}</td>
                 <td className="col-team">
                   {p.team_logo_url && <img className="leaderboard-team-logo" src={teamLogo(p.team_logo_url)} alt="" />}
                   <span className="team-abbrev">{p.team_abbrev}</span>
@@ -229,34 +244,45 @@ function LeaderboardPanel({ players, onSelectPlayer, initialView, onViewChange, 
         </table>
       </div>
 
-      <div className="leaderboard-mobile-list" aria-label={`${group} player cards`}>
-        {paged.length === 0 && <div className="leaderboard-mobile-empty">No players match your search.</div>}
-        {paged.map((p, i) => (
-          <button
-            className="leaderboard-row"
-            key={p.player_id}
-            type="button"
-            aria-label={`Open ${p.first_name} ${p.last_name} profile`}
-            onClick={() => onSelectPlayer(p.player_id)}
-          >
-            <span className="leaderboard-row-rank">{startIdx + i + 1}</span>
-            {p.team_logo_url ? <img className="leaderboard-team-logo" src={teamLogo(p.team_logo_url)} alt="" /> : <span className="leaderboard-team-logo" />}
-            <span className="leaderboard-row-player">
-              <strong>{p.first_name} {p.last_name}</strong>
-              <small>
-                <span>{p.team_abbrev} · {p.position_code}</span>
-                {lineColumns.map((col) => (
-                  <span key={col.key}><b>{formatStatValue(col.key, p[col.key])}</b> {col.label}</span>
-                ))}
-              </small>
-            </span>
-            <span className="leaderboard-row-war"><strong>{formatStatValue("war", p.war)}</strong><small>WAR</small></span>
-            <span className="leaderboard-row-headline">
-              <strong>{formatStatValue(headlineKey, p[headlineKey])}</strong>
-              <small>{group === "goalies" ? "W" : "PTS"}</small>
-            </span>
-          </button>
-        ))}
+      <div className={goalie ? "players-phone is-goalie" : "players-phone"}>
+        <div className="players-columns">
+          <span>#</span>
+          <button type="button" aria-expanded={more} onClick={() => setMore(!more)}>PLAYER <span>{more ? "−" : "+ Stats"}</span></button>
+          {phoneColumns.map(sortButton)}
+        </div>
+        {more && (
+          <div className="players-more">
+            {columns.filter(({ key }) => !shown.includes(key)).map(sortButton)}
+          </div>
+        )}
+        <div className="leaderboard-mobile-list" aria-label={`${group} player cards`}>
+          {paged.length === 0 && <div className="leaderboard-mobile-empty">No players match your search.</div>}
+          {paged.map((p) => (
+            <button
+              className="leaderboard-row"
+              key={p.player_id}
+              type="button"
+              aria-label={`Open ${p.first_name} ${p.last_name} profile`}
+              aria-description={`Rank ${p.rank}, ${p.team_abbrev}, ${p.position_code}, ${phoneColumns.map(({ key, label }) => `${label} ${formatStatValue(key, p[key])}`).join(", ")}`}
+              onClick={() => onSelectPlayer(p.player_id)}
+            >
+              <span className="leaderboard-row-rank">{p.rank}</span>
+              {p.team_logo_url ? <img className="leaderboard-team-logo" src={teamLogo(p.team_logo_url)} alt="" /> : <span className="leaderboard-team-logo" />}
+              <span className="leaderboard-row-player">
+                <strong>{p.first_name} {p.last_name}</strong>
+                <small>
+                  {p.team_abbrev} · {{ L: "LW", R: "RW" }[p.position_code] || p.position_code}
+                  {!goalie && sortKey !== "avg_toi_seconds" && p.avg_toi_seconds != null && <> · <span>{formatToi(p.avg_toi_seconds)}</span> TOI</>}
+                </small>
+              </span>
+              {phoneColumns.map(({ key }) => (
+                <span key={key} className={key === sortKey ? "player-stat active" : "player-stat"}>
+                  {key === "save_pctg" ? formatStatValue(key, p[key]).replace(/^0\./, ".") : formatStatValue(key, p[key])}
+                </span>
+              ))}
+            </button>
+          ))}
+        </div>
       </div>
 
       {totalPages > 1 && (

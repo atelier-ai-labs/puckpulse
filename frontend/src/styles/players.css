@@ -100,7 +100,6 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.leaderboard-mobile-list { display: none; }
 .sortable-col { cursor: pointer; user-select: none; }
 .sortable-col:hover { color: var(--text); }
 .sortable-col-active { color: var(--accent); }
@@ -150,11 +149,16 @@
 .player-war .player-card-note { margin-top: 6px; }
 .players-heading { display: flex; align-items: center; justify-content: space-between; }
 .players-heading small { color: var(--text-dim); font-size: 13px; }
-.players-sort { display: none; }
+.players-phone { display: none; }
+.player-count { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 0 var(--gutter) 8px; }
+.player-count .status-line { padding: 0; margin: 0; overflow-wrap: anywhere; }
+.goalie-minimum { flex: none; min-height: 40px; color: var(--text-dim); background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 0 10px; font-size: 12px; cursor: pointer; }
+.goalie-minimum[aria-pressed=true] { color: var(--accent); border-color: currentColor; background: var(--accent-soft); }
+.leaderboard-table-card .team-name { color: var(--text); font-size: 13px; font-weight: 600; }
+.leaderboard-group-tabs .division-tab { text-transform: lowercase; }
+.leaderboard-group-tabs .division-tab::first-letter { text-transform: uppercase; }
+.leaderboard-table-card .leaderboard-team-logo { transform: scale(1.4); }
 @media (max-width: 640px) {
-  .players-sort { display: flex; gap: 10px; align-items: center; margin: 8px var(--gutter); font-size: 13px; color: var(--text-dim); }
-  .players-sort select, .players-sort button { color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 8px; min-height: 40px; padding: 0 12px; font: inherit; }
-  .players-sort select { margin-left: 4px; }
-  .leaderboard-group-tabs .division-tab, .leaderboard-panel .leaderboard-search, .player-form .view-toggle-btn { min-height: 40px; }
+  .leaderboard-group-tabs .division-tab, .leaderboard-panel .leaderboard-search, .player-form .view-toggle-btn { min-height: 42px; }
 }
 .player-stats-table a { color: var(--accent); text-underline-offset: 3px; }
