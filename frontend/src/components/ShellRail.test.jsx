@@ -37,6 +37,25 @@ describe("ShellRail (PP-026)", () => {
     expect(within(rail).getByRole("link", { name: /All games on Scores/ })).toHaveAttribute("href", "/?date=2026-12-20");
   });
 
+  it("shows compact rows: scores beside the codes, period over clock, a stripe for followed teams", async () => {
+    window.localStorage.setItem("nhl-dash:followed-teams", JSON.stringify(["DAL"]));
+    fetch.mockImplementation(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ games: [
+      { ...game(1, "BOS", "NYR", "LIVE"), periodDescriptor: { number: 3, periodType: "REG" }, clock: { timeRemaining: "14:45" } },
+      game(2, "COL", "DAL"),
+    ] }) }));
+    renderAt("/standings");
+    const rail = await screen.findByRole("complementary", { name: "Scoreboard" });
+    const live = await within(rail).findByRole("link", { name: "BOS at NYR, 3rd · 14:45, 1 to 2" });
+    expect([...live.querySelectorAll(".rail-game-score")].map((s) => s.textContent)).toEqual(["1", "2"]);
+    expect(live.querySelector(".status-top")).toHaveTextContent("3rd");
+    expect(live.querySelector(".status-top .live-dot")).not.toBeNull();
+    expect(live.querySelector(".status-bottom")).toHaveTextContent("14:45");
+    const mine = within(rail).getAllByRole("link", { name: / at / })[0];
+    expect(mine).toHaveAccessibleName(/^COL at DAL/); // followed first
+    expect(mine).toHaveClass("rail-game-mine");
+    expect(mine.style.getPropertyValue("--team-accent")).toMatch(/^#/);
+  });
+
   it("renders nothing on Scores, where the page is the board", async () => {
     renderAt("/");
     expect(screen.queryByRole("complementary")).toBeNull();

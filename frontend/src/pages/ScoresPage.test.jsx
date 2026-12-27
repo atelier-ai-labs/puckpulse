@@ -4,7 +4,7 @@ import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import ScoresPage from "./ScoresPage.jsx";
 import TopNav from "../components/TopNav.jsx";
 import TabBar from "../components/TabBar.jsx";
-import { shiftDate, todayISO } from "../utils/dates.js";
+import { shiftDate, shortDateLabel, todayISO } from "../utils/dates.js";
 
 function LocationProbe() {
   const location = useLocation();
@@ -47,7 +47,7 @@ describe("ScoresPage", () => {
     expect(tab("Scores")).toHaveAttribute("href", "/");
   });
 
-  it("applies the Live filter from the URL on a non-today date and keeps it in the URL", async () => {
+  it("shows the full slate for a legacy ?filter=live link, with a quiet live/upcoming/final tally", async () => {
     const day = shiftDate(todayISO(), -1);
     globalThis.fetch = vi.fn().mockImplementation((url) =>
       Promise.resolve({
@@ -66,10 +66,15 @@ describe("ScoresPage", () => {
       </MemoryRouter>
     );
     await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${day}$`)));
-    const live = await screen.findByRole("button", { name: /^Live/ });
-    expect(live).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("button", { name: /^CCC at DDD/ })).toBeNull();
-    expect(screen.getByTestId("location").textContent).toContain("filter=live");
+    expect(await screen.findByRole("button", { name: /^AAA at BBB/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^CCC at DDD/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(All|Live)/ })).toBeNull();
+    const tally = document.querySelector(".scores-count");
+    expect(tally).toHaveTextContent(/^1 live · 1 final/);
+    expect(tally).toHaveTextContent(shortDateLabel(day));
+    expect(tally).not.toHaveTextContent(/upcoming/);
+    expect(tally.querySelector("button, a")).toBeNull(); // nothing to press
+    expect(tally.querySelector("abbr")).toHaveAttribute("title", expect.stringMatching(/^Times in /));
   });
 
   it("shows today's games by default", async () => {
@@ -77,7 +82,7 @@ describe("ScoresPage", () => {
 
     expect(screen.queryByRole("group", { name: "Quick days" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Today, open calendar" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Around the NHL" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Around the NHL" })).not.toBeInTheDocument();
     await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${todayISO()}$`)));
     expect(screen.queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
   });

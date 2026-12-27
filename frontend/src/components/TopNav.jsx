@@ -59,6 +59,8 @@ function TopNav({ search, onSearchChange, theme = "dark", onToggleTheme = () => 
             onChange={(e) => onSearchChange(e.target.value)}
           />
         )}
+        {/* IntelligencePanel portals its Ask button here, beside the theme switch. */}
+        <div className="topnav-ask" id="topnav-ask" />
         <ThemeToggle theme={theme} toggle={onToggleTheme} />
       </div>
     </header>

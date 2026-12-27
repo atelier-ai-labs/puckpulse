@@ -243,7 +243,6 @@
 .gc .gc-inline .gc-mapbox { border-radius: 0; border: 0; }
 
 /* Desktop scoreboard */
-.gc-nickname { display: none; }
 .gc-preview { padding: 18px; text-align: center; }
 .gc-preview p { margin-bottom: 0; }
 .gc .gc-venue { white-space: normal; text-wrap: balance; }

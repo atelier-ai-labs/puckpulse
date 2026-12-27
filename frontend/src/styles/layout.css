@@ -43,16 +43,19 @@
     border-radius: var(--pp-radius);
     background: var(--pp-surface);
   }
-  .rail-games { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .rail-game { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; height: 52px; padding: 0 10px; border: 1px solid var(--pp-rule); border-radius: 10px; color: var(--pp-ink); text-decoration: none; }
-  .rail-game-mid { display: grid; justify-items: center; gap: 2px; text-align: center; font-size: var(--pp-text-sm); }
+  /* Row A (compact, ~67px) in one bordered list: logo + code, bold score, period over clock, score, code + logo. */
+  .rail-games { display: grid; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--pp-rule); border-radius: 10px; list-style: none; }
+  .rail-games > li + li { border-top: 1px solid var(--pp-rule); }
+  .rail-game { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 2.2ch minmax(58px, auto) 2.2ch minmax(0, 1fr); align-items: center; gap: 8px; height: 66px; padding: 0 12px; color: var(--pp-ink); text-decoration: none; }
   .rail-game-team-home { justify-content: flex-end; }
   .rail-game:hover { background: var(--card-raised); }
-  .rail-game:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
+  .rail-game:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: -2px; }
   .rail-game-selected { background: var(--accent-soft); box-shadow: inset 3px 0 var(--pp-ice); }
-  .rail-game-team { display: flex; align-items: center; gap: 8px; font-size: var(--pp-text-md); }
-  .rail-game-team img, .rail-game-logo { width: 32px; height: 32px; flex: none; }
-  .rail-game-abbrev { font-family: var(--pp-font-display); font-size: 18px; font-weight: 700; }
+  .rail-game-team { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--pp-text-md); }
+  .rail-game-team img, .rail-game-logo { width: 28px; height: 28px; flex: none; object-fit: contain; }
+  .rail-game-team img { transform: scale(1.2); }
+  .rail-game-abbrev { font-family: var(--pp-font-display); font-size: 17px; font-weight: 700; }
+  .rail-game-score { font-family: var(--pp-font-display); font-size: 24px; font-weight: 800; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
   .rail-note { margin: 0; color: var(--pp-dim); font-size: var(--pp-text-sm); }
   .rail-all { font-size: var(--pp-text-sm); }
 }

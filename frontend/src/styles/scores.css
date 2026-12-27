@@ -1,17 +1,14 @@
 .scores-header { justify-content: space-between; align-items: center; margin-bottom: 4px; }
-.scores-date { margin: 0 0 16px; }
-/* PP-027: All / Live filter above the game list. */
-.scoreboard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
-.scoreboard-title { margin: 0; font-size: 18px; }
-.scoreboard-filter { display: flex; gap: 6px; margin: 0; margin-left: auto; }
+/* One quiet, non-interactive tally above the list: "● 8 live · 3 upcoming" … "Dec 26 · EST". */
+.scores-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; margin: 0 0 10px; color: var(--text-dim); font-size: 13px; }
+.scores-count-tally { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.scores-count-tally strong { color: var(--text); font-weight: 700; }
+.scores-count-live .live-dot { display: inline-block; margin: 0 6px 1px 0; color: var(--good); vertical-align: middle; }
+.scores-count-when { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+.scores-count-when abbr { text-decoration: none; }
 .scores-intro .pickem-promo-compact { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; margin: 10px 0; padding: 12px 14px; box-shadow: none; }
 .pickem-promo-compact :is(.pickem-promo-leaders, .pickem-promo-icon, .pickem-promo-eyebrow) { display: none; }
 .pickem-promo-compact .pickem-promo-cta { grid-column: auto; justify-self: end; color: var(--accent); padding: 0; background: transparent; }
-.scoreboard-filter-button {
-  min-width: 44px; min-height: 44px; padding: 0 8px; border: none; border-bottom: 2px solid transparent;
-  background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.scoreboard-filter-button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--accent); }
 @media (min-width: 800px) {
   .scores-intro:has(.pickem-promo-compact) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); column-gap: 24px; }
   .scores-intro .pickem-promo-compact { grid-column: 2; grid-row: 1 / 4; align-self: start; margin: 0; }
@@ -89,8 +86,8 @@
 .game-calendar-day.is-selected { background: var(--accent); color: var(--on-accent); }
 .game-calendar-day.is-selected small { color: var(--accent-bg-text); }
 .game-calendar-note { margin: 8px 0 0; color: var(--text-dim); font-size: 12px; text-align: center; }
-/* PP-027: one full-width stack of compact rows (~52px): away logo + code, score, centered clock/state,
-   score, home code + logo. The same list is the desktop board: sticky, scrolling inside itself. */
+/* Row B (stacked, ~107px) at every width: away over home, each logo + nickname + score, then a
+   divider, period over clock, and a chevron. The same list is the desktop board: sticky, scrolling inside itself. */
 .scores-aside { display: grid; gap: 12px; align-content: start; min-width: 0; margin-top: 16px; }
 .scores-aside > * { margin: 0 !important; }
 .scores-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -106,12 +103,13 @@
 .game-card-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .game-card-wrap + .game-card-wrap { border-top: 1px solid var(--border); }
 .scoreboard-game {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(76px, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto) 16px;
   align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 4px 12px;
+  gap: 0 14px;
+  min-height: 106px;
+  padding: 16px 12px 16px 16px;
   border: none;
   border-radius: 0;
   background: transparent;
@@ -123,31 +121,41 @@
 .scoreboard-game:hover { background: var(--card-raised); }
 .scoreboard-game:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .scoreboard-game[aria-current="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
-.scoreboard-game > .game-card-status { grid-area: 1 / 2; }
-.scoreboard-game > .game-card-team-away { grid-area: 1 / 1; }
-.scoreboard-game > .game-card-team-home { grid-area: 1 / 3; flex-direction: row-reverse; }
+.game-card-teams { display: grid; gap: 10px; min-width: 0; }
+.game-card-team { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 16px; font-weight: 600; }
+.game-card-logo { width: 30px; height: 30px; flex: 0 0 30px; object-fit: contain; transform: scale(1.25); }
+.gc-nickname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-card-record { display: none; color: var(--text-dim); font-size: 12px; font-weight: 500; white-space: nowrap; }
+/* Scores line up in one right-aligned column. */
+.game-card-score { min-width: 2ch; margin-left: auto; font-family: var(--font-display); font-size: 24px; font-weight: 800; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.game-card-chance { margin-left: auto; color: var(--text-dim); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.game-card-status { align-self: stretch; align-content: center; padding-left: 14px; border-left: 1px solid var(--border); }
+.game-card-chevron { width: 16px; height: 16px; fill: none; stroke: var(--text-dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .game-card-recap { margin-right: 10px; padding: 8px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .game-card-recap:hover { background: var(--accent-mid); }
-.game-card-live .game-card-status { color: var(--live); }
-.game-card-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; min-width: 0; color: var(--text-dim); font-size: 12px; font-weight: 600; line-height: 1.2; text-align: center; }
-.game-card-tv { display: none; width: 100%; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.game-card-team { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
-.game-card-logo { width: 32px; height: 32px; flex: 0 0 32px; object-fit: contain; }
-.game-card-abbrev { font-family: var(--font-display); font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
-.game-card-record, .gc-nickname { display: none; }
-.game-card-score { margin-left: auto; font-family: var(--font-display); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.game-card-chance { margin-left: auto; color: var(--text-dim); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.scoreboard-game > .game-card-team-home :is(.game-card-score, .game-card-chance) { margin-left: 0; margin-right: auto; }
+.game-card-tv { display: none; max-width: 96px; overflow: hidden; color: var(--text-dim); font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 359px) {
+  .scoreboard-game { gap: 0 10px; padding-left: 12px; }
+  .game-card-team { gap: 10px; font-size: 15px; }
+}
 @media (max-width: 479px) { .game-card-chance { display: none; } }
 @media (min-width: 800px) {
   .game-card-tv { display: block; }
   .game-card-record { display: inline; }
 }
+/* Shared status stack (rows B and the rail's rows A): small period over a muted light clock.
+   A small green dot marks play in progress; intermission and finals stay neutral (never red). */
+:is(.game-card-status, .rail-game-mid) { display: grid; justify-items: center; gap: 3px; min-width: 0; line-height: 1.15; text-align: center; }
+.status-top { display: inline-flex; align-items: center; gap: 5px; color: var(--text-dim); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.status-top .live-dot { flex: none; background: var(--good); }
+.status-bottom { color: var(--text); opacity: 0.85; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.status-upcoming .status-top { color: var(--text); font-size: 13px; letter-spacing: 0; text-transform: none; }
+.status-intermission .status-bottom { color: var(--text-dim); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; opacity: 1; }
 /* Desktop: the list takes about two thirds and stays in view; Beat the Pulse and the swing sit beside it. */
 @media (min-width: 800px) {
   .gc-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 0 24px; align-items: start; }
   .gc-split > .scoreboard-empty { grid-column: 1 / -1; }
-  .gc-split > .scoreboard-head, .gc-split > .scoreboard-games { grid-column: 1; }
+  .gc-split > .scoreboard-games { grid-column: 1; }
   .gc-split .scoreboard-games { position: sticky; top: 76px; max-height: calc(100vh - 96px); }
   .gc-split .scores-side { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow-y: auto; }
   .gc-split:has(.scoreboard-empty) .scores-side { grid-row-start: 2; }
@@ -156,11 +164,20 @@
 .game-card-team.is-loser .game-card-logo { opacity: 0.6; }
 .scoreboard-empty { margin: 0 0 12px; color: var(--text-dim); font-size: 13px; }
 
-/* Your team's game, pinned first on the scoreboard. */
-.game-card-mine { box-shadow: inset 3px 0 var(--accent-line); }
-.game-card-status .favorite-star { margin-left: 0; }
-/* A final's top-right corner holds the Recap link, so the star sits beside "Final" instead. */
-.game-card-final .game-card-status .favorite-star { margin-left: 0; }
+/* Your teams' games, pinned first: a subtle stripe of the club's color down the left edge (board and rail).
+   accent reads on dark; light mode uses the club's primary. */
+:is(.game-card-mine, .rail-game-mine)::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--team-accent, var(--accent-line));
+  opacity: 0.85;
+}
+[data-theme="light"] :is(.game-card-mine, .rail-game-mine)::before { background: var(--team-panel, var(--accent-line)); }
 .scoreboard + .my-team-card, .scoreboard + .my-team-prompt { margin-top: 16px; }
 .scoreboard ~ .top-headlines { margin-top: 16px; }
 

@@ -44,6 +44,23 @@ export function statusLabel(game) {
     : "Scheduled";
 }
 
+// The same status as two short lines for the stacked rows: period over clock
+// ("2nd" / "12:34"), period over "INT" in intermission, "Final" over "OT",
+// or the puck-drop time alone.
+export function statusParts(game) {
+  const p = phase(game);
+  if (p === "live") {
+    const period = periodLabel(game.periodDescriptor);
+    if (game.clock?.inIntermission) return [period || "Live", "INT"];
+    return period ? [period, game.clock?.timeRemaining || ""] : ["Live", game.clock?.timeRemaining || ""];
+  }
+  if (p === "final") {
+    const [top, bottom = ""] = statusLabel(game).split("/");
+    return [top, bottom];
+  }
+  return [statusLabel(game), ""];
+}
+
 // Live games first (that's why you opened the app), then upcoming by
 // start time, then finals.
 const PHASE_ORDER = { live: 0, upcoming: 1, final: 2 };

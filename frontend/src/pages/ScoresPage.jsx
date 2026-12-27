@@ -7,13 +7,18 @@ import OffDay from "../components/OffDay.jsx";
 import PickemCard from "../components/PickemCard.jsx";
 import SwingOfTheNight from "../components/SwingOfTheNight.jsx";
 import TopHeadlines from "../components/TopHeadlines.jsx";
+import { phase } from "../components/gameStatus.js";
 import { useSchedule } from "../hooks/useSchedule.js";
 import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 import { setSelectedDate } from "../utils/selectedDate.js";
-import { isValidISODate, longDateLabel, relativeDayLabel, shiftDate, todayISO } from "../utils/dates.js";
+import { isValidISODate, longDateLabel, relativeDayLabel, shiftDate, shortDateLabel, todayISO } from "../utils/dates.js";
 
 const UNDO_MS = 8000;
 const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone?.replace(/_/g, " ") || "your local time";
+// "EST", "PST", or "GMT+1" where there's no common abbreviation.
+const timeZoneShort = () =>
+  new Intl.DateTimeFormat([], { timeZoneName: "short" }).formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value
+  || "Local";
 
 // The selected day lives in the URL (/?date=2026-10-06), so the back
 // button, refreshes, and shared links all keep it. No date = today.
@@ -34,21 +39,13 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
   const isToday = date === today;
   useEffect(() => { setSelectedDate(isToday ? null : date); }, [date, isToday]);
   const { games: dayGames, status: dayStatus } = useSchedule(isToday ? null : date);
-  const countLabel = dayStatus === "ready" || dayStatus === "stale"
-    ? ` · ${dayGames.length} ${dayGames.length === 1 ? "game" : "games"}` : "";
+  // One quiet, non-interactive line: "● 8 live · 3 upcoming · 2 final". The whole slate is always
+  // listed (an old ?filter=live link is simply ignored); live games already sort first.
+  const counts = dayStatus === "ready" || dayStatus === "stale"
+    ? ["live", "upcoming", "final"].map((p) => [p, dayGames.filter((g) => phase(g) === p).length]).filter(([, n]) => n > 0)
+    : [];
   const [calendarOpen, setCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
-
-  // The Live filter lives in the URL too, so Back from a game restores it. It applies to any day:
-  // a late game can still be live on yesterday's slate. The board drops it when nothing is live.
-  const filter = searchParams.get("filter") === "live" ? "live" : "all";
-  const setFilter = useCallback((next) => {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next === "live") params.set("filter", "live"); else params.delete("filter");
-      return params;
-    }, { replace: true });
-  }, [setSearchParams]);
 
   const goTo = (next) => {
     setSearchParams(next === today ? {} : { date: next });
@@ -87,9 +84,22 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
         {isToday && <PickemCard />}
         {/* Scores first: the games lead, with your team's game pinned to the top.
             Your team's card and the headlines follow; the morning digest lives on News. */}
-        <p className="page-subtitle scores-date">{longDateLabel(date)}{countLabel} · times in {timeZoneName()}</p>
+        <p className="scores-count">
+          <span className="scores-count-tally">
+            {counts.map(([p, n], i) => (
+              <span key={p} className={`scores-count-${p}`}>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                {p === "live" && <span className="live-dot" aria-hidden="true" />}
+                <strong>{n}</strong> {p}
+              </span>
+            ))}
+          </span>
+          <span className="scores-count-when" title={`${longDateLabel(date)} · times in ${timeZoneName()}`}>
+            {shortDateLabel(date)} · <abbr title={`Times in ${timeZoneName()}`}>{timeZoneShort()}</abbr>
+          </span>
+        </p>
       </div>
-      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} filter={filter} onFilter={setFilter}
+      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following}
         aside={isToday ? <div className="scores-aside"><SwingOfTheNight /></div> : null}
         empty={<OffDay date={date} boardDate={isToday ? null : date} today={today} following={following}
           teams={standings} />} />

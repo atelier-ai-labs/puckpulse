@@ -347,16 +347,16 @@ async function walkthrough(browser, F) {
         return seen.join(" → ");
       });
 
-      // 3. Scores controls: Live filter and the date bar.
-      await check(meta("scores"), "live-filter-and-date-bar", async () => {
-        await p.goto(TARGET + SCORES); await ready.scores();
-        await activate(p, p.getByRole("button", { name: /^Live \(1\)$/ }), kb);
-        await p.waitForFunction(() => document.querySelectorAll(".scoreboard-game").length === 1);
-        await activate(p, p.getByRole("button", { name: "All", exact: true }), kb);
+      // Legacy live-only links must now show the entire slate.
+      await check(meta("scores"), "full-slate-and-date-bar", async () => {
+        await p.goto(TARGET + "/?filter=live"); await ready.scores();
+        assert.equal(await p.locator(".scoreboard-game").count(), 3);
+        assert.equal(await p.getByRole("group", { name: "Filter games" }).count(), 0);
+        assert.equal(await p.getByRole("group", { name: "Quick days" }).count(), 0);
         await row("MTL at MIN").waitFor();
         await activate(p, p.getByRole("button", { name: "Next day" }), kb);
         await p.waitForURL((u) => u.searchParams.get("date") === TOMORROW);
-        return `Live (1) → 1 row, All → 3 rows, Next day → ?date=${TOMORROW}`;
+        return `Legacy live link → 3 rows, Next day → ?date=${TOMORROW}`;
       });
 
       // 4. Game Center pregame / live / final from Scores, Back to the same row.
