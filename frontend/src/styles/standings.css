@@ -140,3 +140,11 @@ a.player-name-cell { display: inline-block; max-width: 100%; overflow: hidden; t
 
 /* Phones only (shown in mobile.css): the desktop table sorts from its headers. */
 .standings-sort-menu { display: none; }
+
+.standings-page .page-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.standings-page .search-input { flex: none; width: min(210px, 44%); min-height: 38px; font-size: 16px; }
+.standings-page .standings-favorite { align-items: center; color: var(--text); text-decoration: none; min-height: 44px; }
+.standings-favorite b { margin-left: auto; color: var(--accent); font-size: 18px; }
+.standings-followed { background: color-mix(in srgb, var(--club) 8%, transparent); box-shadow: inset 3px 0 var(--club); }
+.standings-table .team-cell-logo { transform: scale(1.35); }
+.standings-table .standings-cutoff-row td { text-align: left; }
