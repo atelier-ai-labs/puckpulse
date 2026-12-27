@@ -233,6 +233,38 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
 
 ---
 
+## 2026-12-27 — The agent that taught itself to be boring
+
+**What happened:** The morning post drafter picks one of last night's stories and learns from what I post, edit or
+skip. It felt bland. I had already asked it for variety in its instructions (PP-006) and it had an eval for that. The
+production data said otherwise: 50 of its 52 drafts were Swing of the Night.
+
+**Why:** A feedback loop. It almost always drafted swings, so swings were all I could post, so my history told it I
+liked swings. The history never recorded that I'd had no other choice.
+
+**The fix:** Code, not another instruction. A kind of story drafted two nights running sits the next one out. The new
+`story_finder.py` also gives it more to choose from: finishers far from their expected goals, teams whose record and
+play disagree, and pairs who are better together. Replaying 24 real nights with an agent that takes the swing whenever
+it can, 8 nights now go to something else.
+
+**Statistics worth explaining:**
+- "Unusual" is measured against chance. Each shot is a coin with its own expected-goals value, so the spread is the sum
+  of p(1 - p), and a story needs to be 2 standard deviations out. A flat "3 goals short" would mostly flag volume shooters.
+- With hundreds of players, some will be 2 deviations out by luck alone. So the facts say what happened and tell the
+  agent not to claim why.
+- A player's on-ice share can't show he makes a team better. The pair story needs both players' numbers with and
+  without each other, from the same games.
+
+**Part two, her voice (Mika):** The other half of "boring" was imitation. The drafter was shown its own last two weeks of
+posts as examples, so it copied its own sentence for weeks, typo included ("to ties it for"). Telling it "don't reuse
+these" didn't help while they were still in view. Now it never sees them: it gets only the words I added myself, and code
+rejects any 7 words in a row from a past draft. The small model could state facts but not be funny about them, so this
+one daily call uses a bigger free model, with the small one behind it. In rehearsal both bigger models were unavailable
+and the post still came out, in 9 seconds.
+
+**In an interview:** "My agent learned from my choices, but it had chosen what I could choose from. I found it by
+counting its outputs in production instead of trusting the eval, and moved the rule from the prompt into code."
+
 ## 2026-12-25 — The alert that didn't know about Christmas
 
 **What happened:** The morning data check said the digest failed two days in a

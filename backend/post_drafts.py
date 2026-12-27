@@ -9,6 +9,12 @@ Stories, each tied to a page and card the site already has:
 - The biggest upset against the model's pregame odds (winner under 40%):
   /g/{game_id}, the game's card (final score and win probability curve).
 - The biggest playoff-odds moves (5+ points since the day before): /t/{team}.
+- Season stories (story_finder.py): finishing, results against play, pairs.
+
+A kind of story drafted two nights running sits the next one out. Asking the
+agent for variety wasn't enough: by 2026-12-26, 50 of its 52 drafts were the
+swing, and since the owner could only post what was drafted, his history then
+told it he liked swings.
 
 Runs on the notifier function in the morning, after Swing of the Night is
 saved and before the creator's reminder.
@@ -24,7 +30,9 @@ import psycopg2.extras
 import requests
 from dotenv import load_dotenv
 
+import story_finder
 from logging_config import setup_logging
+from seasons import current_season_id
 
 load_dotenv()
 logger = setup_logging("post_drafts")
@@ -37,7 +45,11 @@ SITE = "https://puckpulse.io"
 UPSET_BELOW = 0.40  # the winner's pregame chance
 MOVE_AT_LEAST = 0.05  # playoff odds, as a fraction
 MAX_MOVERS = 2
-TIMEOUT = 45  # cap below the notifier function's host timeout
+MAX_SEASON_STORIES = 4  # with the swing, the upset and the moves, /posts/draft's limit of 8
+RETELL_AFTER_DAYS = 30  # a season story that was drafted
+REOFFER_AFTER_DAYS = 5  # one the agent passed over
+REST_AFTER = 2  # drafts of one kind in a row
+TIMEOUT = 220  # the writer's model can take a minute a draft; under the notifier function's 10-minute limit
 
 TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS post_drafts (
@@ -221,8 +233,42 @@ def history(cur, day) -> list[dict]:
     return out
 
 
+def recent_drafts(cur, day) -> list[dict]:
+    """The last RETELL_AFTER_DAYS of drafts, newest first: {day, story, candidates}."""
+    cur.execute(
+        "SELECT day, story, candidates FROM post_drafts WHERE day >= %s AND day < %s ORDER BY day DESC",
+        (day - timedelta(days=RETELL_AFTER_DAYS), day),
+    )
+    return cur.fetchall()
+
+
+def _drafted_kinds(recent: list[dict]) -> list[str]:
+    return [next((_label(c["kind"]) for c in d["candidates"] if c["id"] == d["story"]), "") for d in recent]
+
+
+def season_stories(cur, day, recent: list[dict]) -> list[dict]:
+    """Up to MAX_SEASON_STORIES, the kinds drafted least lately first, without the ones just told or just offered."""
+    skip = {d["story"] for d in recent}
+    skip |= {c["id"] for d in recent if (day - d["day"]).days <= REOFFER_AFTER_DAYS for c in d["candidates"]}
+    drafted = _drafted_kinds(recent)
+    found = story_finder.find(cur, current_season_id(day), day, skip)
+    found.sort(key=lambda s: drafted.count(_label(s["kind"])))
+    return [{"id": s["id"], "kind": s["kind"], "link": f"{SITE}{s['path']}", "image": None, "facts": s["facts"]}
+            for s in found[:MAX_SEASON_STORIES]]
+
+
+def rested(stories: list[dict], recent: list[dict]) -> list[dict]:
+    """The stories without the kind drafted the last REST_AFTER times, unless nothing else is left."""
+    last = _drafted_kinds(recent)[:REST_AFTER]
+    if len(last) < REST_AFTER or len(set(last)) > 1:
+        return stories
+    return [s for s in stories if _label(s["kind"]) != last[0]] or stories
+
+
 def candidates(cur, day) -> list[dict]:
-    return [s for s in (swing_story(cur, day), upset_story(cur, day)) if s] + mover_stories(cur, day)
+    recent = recent_drafts(cur, day)
+    stories = [s for s in (swing_story(cur, day), upset_story(cur, day)) if s] + mover_stories(cur, day)
+    return rested(stories + season_stories(cur, day, recent), recent)
 
 
 def draft(day, stories: list[dict], post=requests.post, past: list[dict] = ()) -> dict | None:
