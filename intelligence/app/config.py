@@ -13,6 +13,7 @@ class Settings:
     max_context_chars: int = 24000
     max_question_tokens: int = 20000
     max_question_seconds: float = 30.0
+    post_providers: list[Provider] = field(default_factory=list)  # who writes the daily post, before `providers`
     digest_token: str = ""  # shared secret: only the daily job may ask for a digest
 
 
@@ -20,6 +21,10 @@ def _env(name: str, legacy: str, default: str) -> str:
     """New AI_* name first, then the old OPENAI_* one, so existing deploys keep working."""
     return os.getenv(name) or os.getenv(legacy) or default
 
+
+# The morning post is one call a day, so it can use a bigger, slower free model than the chat: in the 2026-12-27
+# voice trial Flash-Lite could state the facts but not be funny about them.
+DEFAULT_POST_WRITER = "gemini:gemini-3.7-flash,gemini:gemini-3.6-flash"  # 20 free requests a day each; a post takes 2 to 4
 
 DEFAULT_ALLOWED_ORIGINS = (
     "https://puckpulse.io,"
@@ -42,5 +47,6 @@ def get_settings() -> Settings:
         max_context_chars=int(_env("AI_MAX_CONTEXT_CHARS", "OPENAI_MAX_CONTEXT_CHARS", "24000")),
         max_question_tokens=int(os.getenv("AI_MAX_QUESTION_TOKENS") or "20000"),
         max_question_seconds=float(os.getenv("AI_MAX_QUESTION_SECONDS") or "30"),
+        post_providers=providers_from_env({**os.environ, "AI_PROVIDERS": os.getenv("AI_POST_WRITER") or DEFAULT_POST_WRITER}),
         digest_token=os.getenv("DIGEST_TOKEN", ""),
     )

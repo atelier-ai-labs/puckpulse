@@ -90,6 +90,7 @@ Format (Markdown):
 - In "Tonight", mention only the game of the night and the model's win probability for it, worded as a chance to win (e.g. "a 58% chance to win"). Do not list the other games.
 Last night's games and tonight's games are different games: never mix them up.
 Use only the facts. No invented stats, injuries, streaks, or storylines. Keep it under 170 words."""
+POST_WRITER_TIMEOUT = 60.0  # seconds an answer; the backend's post_drafts.TIMEOUT allows two and a fallback
 MAX_DIGEST_FACTS_CHARS = 12000
 DIGEST_MAX_TOKENS = 1500
 
@@ -214,6 +215,9 @@ class IntelligenceService:
         self.settings = settings
         self.dashboard = dashboard or DashboardClient(settings.dashboard_api_url)
         self.chain = chain if chain is not None else ProviderChain(settings.providers)
+        # The post's writer first, then the usual chain if it's slow or refuses.
+        self.post_chain = self.chain if chain is not None or not settings.post_providers else ProviderChain(
+            [*settings.post_providers, *settings.providers], timeout=POST_WRITER_TIMEOUT)
         self.lookups = investigate.Lookups()  # the data-check investigator's NHL lookups
         self._answers: OrderedDict = OrderedDict()  # question key -> (saved_at, text, evidence, model label)
         self._clock = clock
@@ -498,8 +502,9 @@ class IntelligenceService:
         try:
             with usage.purpose("post"), tracing.job("post", input={"date": request.date, "candidates": candidates,
                                                                     "history_days": len(request.history)}) as trace:
-                post, draft = await posts.draft_post(self.chain, ToolRunner(self.dashboard), request.date, candidates,
-                                                   [h.model_dump(exclude_none=True) for h in request.history])
+                post, draft = await posts.draft_post(self.post_chain, ToolRunner(self.dashboard), request.date, candidates,
+                                                   [h.model_dump(exclude_none=True) for h in request.history],
+                                                   reviewer=self.chain)
                 trace.update(output=post, metadata={"answered_by": draft.model, "problems": draft.problems})
         except AllProvidersFailed as exc:
             raise HTTPException(status_code=503, detail=ALL_BUSY) from exc
