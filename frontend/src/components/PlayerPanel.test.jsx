@@ -157,11 +157,21 @@ describe("PlayerPanel advanced stats", () => {
   it("ranks each number among his position in plain words, with a luck note", () => {
     renderPanel(skater({ advanced_stats: advanced,
       advanced_percentiles: { group: "forwards", peers: 398, corsi: 43, xg: 41, ixg60: 89, ixg60_value: 1.11 } }));
-    expect(screen.getByText("Controls play")).toBeInTheDocument();
-    expect(screen.getByText("Creates his own chances")).toBeInTheDocument();
+    expect(screen.getByText("Shot attempt share")).toBeInTheDocument();
+    expect(screen.getByText("Individual shot threat")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "89th percentile among forwards" })).toBeInTheDocument();
     expect(screen.getByText(/running hot/)).toBeInTheDocument();          // PDO 104.2
     expect(screen.queryByText(/xGF–xGA/)).not.toBeInTheDocument();         // the raw totals are gone
+  });
+
+  it("leads with on-ice results and distinguishes a low individual rate", () => {
+    renderPanel(skater({
+      advanced_stats: { ...advanced, xgoals_for_pct: 0.5546 },
+      advanced_percentiles: { group: "forwards", peers: 432, corsi: 64, xg: 81, ixg60: 26, ixg60_value: 0.59 },
+    }));
+    expect(screen.getByText(/55.5% of expected goals.*bottom third/)).toBeInTheDocument();
+    expect(screen.getByText("Percentiles among 432 NHL forwards")).toBeInTheDocument();
+    expect(screen.getByText("Shot attempt share")).not.toBeVisible();
   });
 
   it("shows a retired player's NHL career, last season, and Hall of Fame", () => {
