@@ -312,3 +312,26 @@
   .dna-hero-measure small { display: none; }
   .dna-hero-take h3 { display: none; }
 }
+.shot-controls, .shot-picker { display: grid; gap: 6px; }
+.shot-controls > div, .shot-rinks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.shot-controls button, .shot-picker > * {
+  min-height: 42px; font: inherit; font-weight: 600; font-size: 13px;
+  background: transparent; color: var(--pp-ink); border: 1px solid var(--pp-rule); border-radius: 9px;
+  padding: 5px 2px; cursor: pointer;
+}
+.shot-controls button[aria-pressed="true"] { background: var(--pp-ice); color: #08182d; border-color: transparent; }
+.shot-picker > * { text-align: left; padding-inline: 12px; }
+.shot-picker input { cursor: text; width: 100%; }
+.shot-rinks > div { display: flex; flex-direction: column; align-items: center; text-align: center; overflow-wrap: anywhere; }
+.shot-rinks p { margin: 4px 0 8px; }
+.shot-rinks > div:not(:only-child) p { font-size: clamp(11px, 3vw, 14px); }
+.shot-rinks > div:not(:only-child) strong { margin-bottom: auto; }
+.shot-detail { padding: 10px 12px; background: var(--pp-rail); border-radius: 10px; font-size: 14px; }
+.shot-target, .shot-link { cursor: pointer; }
+.shot-link { background: transparent; color: inherit; font: inherit; text-decoration: underline; padding: 6px 0; border: none; }
+@media (max-width: 380px) { .shot-controls button { font-size: 12px; } }
+.shot-inline { display: block; width: 6em; overflow-wrap: anywhere; }
+.dna-view .dna-table:has(.shot-link) { font-size: clamp(11px, 3.4vw, 14px); }
+@media (max-width: 380px) {
+  .dna-table:has(.shot-link) :is(td, th) { padding-inline: 2px; }
+}
