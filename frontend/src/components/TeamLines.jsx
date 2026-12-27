@@ -5,8 +5,7 @@ import LineupGrid from "./LineupGrid.jsx";
 import { rosterIndex } from "../utils/rosterIndex.js";
 
 // One team's forward lines and defense pairs from its last game (GET
-// /teams/{team}/lines, worked out from NHL shift charts; each line left
-// wing, center, right wing, ranked by time together). The fallback before
+// /teams/{team}/lines, worked out from NHL shift charts, ranked by time together). The fallback before
 // NHL.com posts tonight's projected lineup, and the lines on team pages.
 // `showTeam` puts the team's abbreviation in front of the game it's from.
 function TeamLines({ abbrev, showTeam = true, roster }) {
@@ -18,8 +17,12 @@ function TeamLines({ abbrev, showTeam = true, roster }) {
   if (!data.game || (!data.lines?.length && !data.pairs?.length)) return <p className="preview-note">No {abbrev} lines yet this season.</p>;
   const { date, opponent, home } = data.game;
   const index = rosterIndex(roster ?? fetchedRoster);
+  const linkState = roster ? { from: "roster", teamAbbrev: abbrev, view: "lines" } : undefined;
+  // Alphabetize within each unit, including older responses sorted by roster role.
   const lines = (groups) => (groups ?? []).map((g) => ({
-    players: g.players.map((name, i) => ({ name, player: index.byId(g.player_ids?.[i]), linkState: roster ? { from: "roster", teamAbbrev: abbrev, view: "lines" } : undefined })),
+    minutes: g.minutes,
+    players: g.players.map((name, i) => ({ name, player: index.byId(g.player_ids?.[i]), linkState }))
+      .sort((a, b) => a.name.localeCompare(b.name, "en")),
   }));
   return (
     <div className="preview-lines-team">
@@ -27,8 +30,8 @@ function TeamLines({ abbrev, showTeam = true, roster }) {
         {showTeam && <>{abbrev} </>}
         <span className="muted">{showTeam ? "· " : ""}Last game: {shortDateLabel(date)} {home ? "vs" : "@"} {opponent}</span>
       </h3>
-      {roster && <p className="preview-note">Most-used even-strength combinations from NHL shift charts.</p>}
-      <LineupGrid team={abbrev} forwards={lines(data.lines)} defense={lines(data.pairs)} />
+      <p className="preview-note">Even-strength minutes together · Names listed alphabetically within each group.</p>
+      <LineupGrid combinations team={abbrev} forwards={lines(data.lines)} defense={lines(data.pairs)} />
     </div>
   );
 }

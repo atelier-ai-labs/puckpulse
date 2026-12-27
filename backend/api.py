@@ -2383,16 +2383,6 @@ def market_odds_for_day(day: date = Query(..., alias="date")):
         conn.close()
 
 
-POSITION_ORDER = {"L": 0, "C": 1, "R": 2}
-
-
-def _wing_center_wing(line, positions):
-    """A forward line in the usual left wing, center, right wing order (shift charts don't know positions)."""
-    pairs = sorted(zip(line.get("players", []), line.get("player_ids", [])),
-                   key=lambda pair: POSITION_ORDER.get(positions.get(pair[1]), 1))
-    return {**line, "players": [p for p, _ in pairs], "player_ids": [i for _, i in pairs]}
-
-
 @app.get("/teams/{team_abbrev}/lines")
 @daily_cached
 def team_lines_today(team_abbrev: str = Path(..., pattern=r"^[A-Za-z]{3}$")):
@@ -2422,14 +2412,9 @@ def team_lines_today(team_abbrev: str = Path(..., pattern=r"^[A-Za-z]{3}$")):
             return {"team": abbrev, "game": None, "lines": [], "pairs": []}
         payload = row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])
         game = {"id": row["game_id"], "date": str(row["game_date"]), "opponent": row["opponent"], "home": row["home"]}
-        lines = payload.get("lines", [])
-        ids = [pid for line in lines for pid in line.get("player_ids", [])]
-        positions = {}
-        if ids:
-            with conn.cursor() as cur:
-                cur.execute("SELECT player_id, position_code FROM players WHERE player_id = ANY(%s)", (ids,))
-                positions = {r["player_id"]: r["position_code"] for r in cur.fetchall()}
-        return {"team": abbrev, "game": game, "lines": [_wing_center_wing(line, positions) for line in lines],
+        # Shifts identify teammates, not their on-ice positions. Preserve each
+        # name/ID pair without turning roster positions into game assignments.
+        return {"team": abbrev, "game": game, "lines": payload.get("lines", []),
                 "pairs": payload.get("pairs", [])}
     except HTTPException:
         raise

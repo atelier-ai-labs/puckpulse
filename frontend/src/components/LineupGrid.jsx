@@ -37,7 +37,10 @@ function Group({ title, label, columns, rows }) {
       <ol className="lineup-rows" aria-label={label}>
         {rows.map((row) => (
           <li key={row.key} className="lineup-row">
-            <span className="lineup-row-label">{row.label}</span>
+            <span className="lineup-row-label">
+              {row.label}
+              {Number.isFinite(row.minutes) && <small>{row.minutes.toFixed(1)} min</small>}
+            </span>
             {row.players.map((p) => <PlayerChip key={p.key} player={p.player} name={p.name} badge={p.badge} linkState={p.linkState} />)}
           </li>
         ))}
@@ -50,9 +53,10 @@ function Group({ title, label, columns, rows }) {
 // pairs (LD, RD), and goalies, each player a chip with his headshot.
 // Lines are [{ players: [{ player, name }] }], best first; `team` names the
 // lists for screen readers ("PIT forward lines").
-export default function LineupGrid({ team, forwards = [], defense = [], goalies = [] }) {
+export default function LineupGrid({ team, forwards = [], defense = [], goalies = [], combinations = false }) {
   const rows = (lines, prefix) => lines.map((line, i) => ({
     key: `${prefix}${i}`,
+    minutes: combinations ? line.minutes : null,
     label: line.players.length === 1 && prefix === "D" ? "7D" : i + 1,
     players: line.players.map((p, j) => ({ ...p, key: `${p.player?.player_id ?? p.name}-${j}` })),
   }));
@@ -60,9 +64,9 @@ export default function LineupGrid({ team, forwards = [], defense = [], goalies 
     ? [{ key: "G", label: "G", players: goalies.map((g, i) => ({ ...g, key: `${g.player?.player_id ?? g.name}-${i}`, badge: i === 0 ? g.badge : null })) }]
     : [];
   return (
-    <div className="lineup-grid">
-      <Group title="Forwards" label={`${team} forward lines`} columns={["LW", "C", "RW"]} rows={rows(forwards, "L")} />
-      <Group title="Defense" label={`${team} defense pairs`} columns={["LD", "RD"]} rows={rows(defense, "D")} />
+    <div className={combinations ? "lineup-grid lineup-combinations" : "lineup-grid"}>
+      <Group title="Forwards" label={`${team} forward lines`} columns={combinations ? [] : ["LW", "C", "RW"]} rows={rows(forwards, "L")} />
+      <Group title="Defense" label={`${team} defense pairs`} columns={combinations ? [] : ["LD", "RD"]} rows={rows(defense, "D")} />
       <Group title="Goalies" label={`${team} goalies`} columns={[]} rows={goalieRow} />
     </div>
   );

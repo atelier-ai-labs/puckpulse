@@ -65,8 +65,10 @@ describe("RosterPanel", () => {
     expect(screen.queryByRole("group", { name: "Position filter" })).not.toBeInTheDocument();
 
     expect(await screen.findByText("Last game: Oct 13 @ CHI")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "PIT forward lines" })).toHaveTextContent(/1.*Malkin.*Novak.*Chinakhov/);
-    expect(screen.getByRole("list", { name: "PIT defense pairs" })).toHaveTextContent(/1.*Karlsson.*Girard/);
+    expect(screen.getByRole("list", { name: "PIT forward lines" })).toHaveTextContent(/1.*Chinakhov.*Malkin.*Novak/);
+    expect(screen.getByRole("list", { name: "PIT defense pairs" })).toHaveTextContent(/1.*Girard.*Karlsson/);
+    expect(screen.queryByText(/^(LW|C|RW|LD|RD)$/)).not.toBeInTheDocument();
+    expect(screen.getByText("12.1 min")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/PIT/lines"), expect.anything());
     expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/roster"), expect.anything());
     await userEvent.click(screen.getByRole("button", { name: "Roster" }));

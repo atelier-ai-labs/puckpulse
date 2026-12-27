@@ -241,10 +241,10 @@ describe("GamePage", () => {
 
     await userEvent.click(screen.getByText("From each team's last game"));
 
-    expect(await screen.findByRole("list", { name: "NSH forward lines" })).toHaveTextContent(/1.*Knies.*Matthews.*Marner/);
+    expect(await screen.findByRole("list", { name: "NSH forward lines" })).toHaveTextContent(/1.*Knies.*Marner.*Matthews/);
     await userEvent.click(screen.getByRole("button", { name: "TOR" }));
-    expect(await screen.findByRole("list", { name: "TOR forward lines" })).toHaveTextContent(/1.*Knies.*Matthews.*Marner/);
-    expect(screen.getByRole("list", { name: "TOR defense pairs" })).toHaveTextContent(/1.*Rielly.*McCabe/);
+    expect(await screen.findByRole("list", { name: "TOR forward lines" })).toHaveTextContent(/1.*Knies.*Marner.*Matthews/);
+    expect(screen.getByRole("list", { name: "TOR defense pairs" })).toHaveTextContent(/1.*McCabe.*Rielly/);
     expect(screen.getByRole("heading", { name: "Last game: Oct 12 vs BUF" })).toBeInTheDocument();
     expect(screen.getByText(/projected lineup for tonight shows up here/)).toBeInTheDocument();
   });
