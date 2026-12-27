@@ -139,71 +139,75 @@ function TeamHome({ team, isMain, followed, odds, teams, onSelect, onFollow, onM
         </div>
       )}
 
-      <header className="my-team-home-identity">
-        <Link className="my-team-identity" to={`/teams/${team.team_abbrev}`} aria-label={`${team.team_name}: roster and team page`}>
-          {team.logo_url && <img className="my-team-logo" src={teamLogo(team.logo_url)} alt="" />}
-          <span>
-            <span className="my-team-kicker">{isMain ? "★ My team" : "Following"}</span>
-            <h1 className="my-team-home-name">{team.team_name}</h1>
-          </span>
-        </Link>
-        {odds != null && (
-          <Link className="my-team-odds" to="/playoffs" aria-label={`Playoff odds ${formatOdds(odds)}, see the playoff race`}>
-            <strong className="pp-num">{formatOdds(odds)}</strong>
-            <span>playoff odds</span>
+      <div className="my-team-summary">
+        <header className="my-team-home-identity">
+          <Link className="my-team-identity" to={`/teams/${team.team_abbrev}`} aria-label={`${team.team_name}: roster and team page`}>
+            {team.logo_url && <img className="my-team-logo" src={teamLogo(team.logo_url)} alt="" />}
+            <span>
+              <span className="my-team-kicker">{isMain ? "★ My team" : "Following"}</span>
+              <h1 className="my-team-home-name">{team.team_name}</h1>
+              <span className="my-team-roster-link">Team &amp; roster ›</span>
+            </span>
           </Link>
-        )}
-      </header>
-      {facts.length > 0 && <p className="my-team-facts pp-num">{facts.join(" · ")}</p>}
-      {data?.recent?.length > 0 && <RecentResults games={data.recent} />}
-
-      {!data && !schedule.error ? (
-        <p className="my-team-home-status"><StateLabel state="loading" /> Loading {team.team_abbrev}&apos;s schedule…</p>
-      ) : !data ? (
-        <ScheduleUnavailable team={team} onRetry={schedule.retry} />
-      ) : (
-        <>
-          {schedule.error && (
-            <p className="my-team-home-status" role="status">
-              Showing the last saved schedule: the NHL feed didn&apos;t answer.{" "}
-              <button type="button" className="link-button" onClick={schedule.retry}>Retry</button>
-            </p>
+          {odds != null && (
+            <Link className="my-team-odds" to="/playoffs" aria-label={`Playoff odds ${formatOdds(odds)}, see the playoff race`}>
+              <strong className="pp-num">{formatOdds(odds)}</strong>
+              <span>playoff odds</span>
+            </Link>
           )}
-          <section className="my-team-home-lead" aria-label="Next and latest games">
-            {data.live || (data.plays_today && next)
-              ? <TodayGame fixture={data.live || next} live={Boolean(data.live)} team={team.team_abbrev} />
-              : next ? <NextGame game={next} /> : <NoGame />}
-            {data.recent?.[0] && <LatestResult game={data.recent[0]} />}
+        </header>
+        {facts.length > 0 && <p className="my-team-facts pp-num">{facts.join(" · ")}</p>}
+      </div>
+      <div className={upNext.length ? "my-team-board has-fixtures" : "my-team-board"}>
+        <div className="my-team-now">
+          {!data && !schedule.error ? (
+            <p className="my-team-home-status"><StateLabel state="loading" /> Loading {team.team_abbrev}&apos;s schedule…</p>
+          ) : !data ? (
+            <ScheduleUnavailable team={team} onRetry={schedule.retry} />
+          ) : (
+            <>
+              {schedule.error && (
+                <p className="my-team-home-status" role="status">
+                  Showing the last saved schedule: the NHL feed didn&apos;t answer.{" "}
+                  <button type="button" className="link-button" onClick={schedule.retry}>Retry</button>
+                </p>
+              )}
+              <section className="my-team-home-lead" aria-label="Next and latest games">
+                {data.live || (data.plays_today && next)
+                  ? <TodayGame fixture={data.live || next} live={Boolean(data.live)} team={team.team_abbrev} />
+                  : next ? <NextGame game={next} /> : <NoGame />}
+                {!data.live && !(data.plays_today && next) && data.recent?.[0] && <LatestResult game={data.recent[0]} />}
+              </section>
+              {(data.live || (data.plays_today && next)) && <MyTeamPulse gameId={(data.live || next).id} />}
+            </>
+          )}
+
+        </div>
+        {upNext.length > 0 && (
+          <section className="pp-section" aria-labelledby="my-team-up-next">
+            <div className="my-team-home-title">
+              <h2 id="my-team-up-next" className="pp-heading">Up next</h2>
+              <span className="pp-muted">Your local time</span>
+            </div>
+            <ul className="my-team-home-fixtures">
+              {upNext.map((g) => (
+                <li key={g.id}>
+                  <GameLink className="my-team-home-fixture" gameId={g.id} aria-label={`${versus(g)}, ${gameTimeLabel(g.start_time_utc)}: open the game`}>
+                    <span className="my-team-game-main">
+                      {g.opponent_logo && <img src={teamLogo(g.opponent_logo)} alt="" />}
+                      {versus(g)}
+                    </span>
+                    <span className="my-team-game-time pp-num">{gameTimeLabel(g.start_time_utc)}</span>
+                    <span className="my-team-home-arrow" aria-hidden="true">›</span>
+                  </GameLink>
+                </li>
+              ))}
+            </ul>
           </section>
-          {(data.live || (data.plays_today && next)) && <MyTeamPulse gameId={(data.live || next).id} />}
-        </>
-      )}
+        )}
+      </div>
 
       <TeamInsight team={team} recent={data?.recent || []} />
-
-      {upNext.length > 0 && (
-        <section className="pp-section" aria-labelledby="my-team-up-next">
-          <div className="my-team-home-title">
-            <h2 id="my-team-up-next" className="pp-heading">Up next</h2>
-            <span className="pp-muted">Your local time</span>
-          </div>
-          <ul className="my-team-home-fixtures">
-            {upNext.map((g) => (
-              <li key={g.id}>
-                <GameLink className="my-team-home-fixture" gameId={g.id} aria-label={`${versus(g)}, ${gameTimeLabel(g.start_time_utc)}: open the game`}>
-                  <span className="my-team-game-main">
-                    {g.opponent_logo && <img src={teamLogo(g.opponent_logo)} alt="" />}
-                    {versus(g)}
-                  </span>
-                  <span className="my-team-game-time pp-num">{gameTimeLabel(g.start_time_utc)}</span>
-                  <span className="my-team-home-arrow" aria-hidden="true">›</span>
-                </GameLink>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <TeamHeadlines team={team} />
 
       <section className="pp-section my-team-home-manage" aria-labelledby="my-team-manage">
@@ -335,28 +339,33 @@ function LatestResult({ game }) {
 function TeamInsight({ team, recent }) {
   const line = usePlayoffLine();
   const pace = team.wins != null ? playoffPace(line, team) : null;
+  const results = recent.length ? <RecentResults games={recent} /> : null;
   if (pace) {
     return (
-      <section className="pp-card my-team-home-insight" aria-labelledby="my-team-insight">
-        <h2 id="my-team-insight" className="pp-eyebrow">Insight · Playoff race</h2>
-        <PlayoffLine data={line} team={team} />
-        <p className="pp-muted">PuckPulse daily season simulation, as of {shortDateLabel(line.as_of_date)}. An estimate, not a guarantee.</p>
-      </section>
+      <>
+        {results}
+        <section className="pp-card my-team-home-insight" aria-labelledby="my-team-insight">
+          <h2 id="my-team-insight" className="pp-eyebrow">Insight · Playoff race</h2>
+          <PlayoffLine data={line} team={team} />
+          <p className="pp-muted">PuckPulse daily season simulation, as of {shortDateLabel(line.as_of_date)}. An estimate, not a guarantee.</p>
+        </section>
+      </>
     );
   }
   const finished = recent.filter((g) => Number.isInteger(g.team_score) && Number.isInteger(g.opponent_score));
-  if (finished.length < 3) return null;
+  if (finished.length < 3) return results;
   const wins = finished.filter((g) => g.result === "W").length;
   const gf = finished.reduce((n, g) => n + g.team_score, 0);
   const ga = finished.reduce((n, g) => n + g.opponent_score, 0);
   return (
     <section className="pp-card my-team-home-insight" aria-labelledby="my-team-insight">
-      <h2 id="my-team-insight" className="pp-eyebrow">Insight · Recent form</h2>
+      <h2 id="my-team-insight" className="pp-heading">Recent form</h2>
+      {results}
       <p className="pp-body">
         {team.team_abbrev} won {wins} of its last {finished.length}, scoring <span className="pp-num">{gf}</span> and
         allowing <span className="pp-num">{ga}</span>.
       </p>
-      <p className="pp-muted">From the NHL&apos;s official results for these games.</p>
+
     </section>
   );
 }

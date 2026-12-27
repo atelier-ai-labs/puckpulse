@@ -223,3 +223,24 @@ a.my-team-game:hover { border-color: var(--border-strong); }
   padding: 10px 14px;
 }
 .my-team-match-footer small { color: var(--text-dim); }
+
+.my-team-summary, .my-team-now, .my-team-board {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--pp-space-3);
+}
+.my-team-summary { padding-top: 6px; }
+.my-team-summary .my-team-home-identity { align-items: center; }
+.my-team-summary .my-team-logo { transform: scale(1.45); }
+.my-team-roster-link { color: var(--pp-ice); font-size: 13px; margin-top: 4px; }
+.my-team-board > .pp-section { margin: 0; align-content: start; min-width: 0; }
+.my-team-page .my-team-recent { display: grid; gap: 6px; min-width: 0; }
+.my-team-page .my-team-recent ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.my-team-page .result-chip { min-width: 0; padding-inline: 1px; }
+.my-team-home-insight .my-team-game-label { display: none; }
+.my-team-home-insight .pp-body { color: var(--pp-dim); font-size: 14px; }
+.my-team-home-fixture img { transform: scale(1.25); }
+@media (min-width: 768px) {
+  .my-team-board.has-fixtures { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); }
+}
