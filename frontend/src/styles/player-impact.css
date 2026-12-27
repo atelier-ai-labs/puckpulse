@@ -325,7 +325,7 @@
 .shot-rinks > div { display: flex; flex-direction: column; align-items: center; text-align: center; overflow-wrap: anywhere; }
 .shot-rinks p { margin: 4px 0 8px; }
 .shot-rinks > div:not(:only-child) p { font-size: clamp(11px, 3vw, 14px); }
-.shot-rinks > div:not(:only-child) strong { margin-bottom: auto; }
+.shot-rinks > div:not(:only-child) { display: grid; grid-row: span 4; grid-template-rows: subgrid; justify-items: center; align-items: end; }
 .shot-detail { padding: 10px 12px; background: var(--pp-rail); border-radius: 10px; font-size: 14px; }
 .shot-target, .shot-link { cursor: pointer; }
 .shot-link { background: transparent; color: inherit; font: inherit; text-decoration: underline; padding: 6px 0; border: none; }
