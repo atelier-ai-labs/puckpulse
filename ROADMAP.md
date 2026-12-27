@@ -300,6 +300,36 @@ docs/design/PLAYER_DNA_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 **Depends on:** PP-020, PP-025
 
+#### PP-035 — Mika, the morning post writer
+
+- **Status:** planned
+- **Priority:** P2
+- **Size:** L · **Area:** ai
+- **Goal:** Turn the existing morning post drafter into Mika, a hockey analyst with her own voice who finds
+  stories interesting enough to make fans open PuckPulse.
+
+**Why it matters:** The drafter already finds stories, checks its own drafts and learns from what I post, edit or
+skip. It reads bland because it knows only three kinds of story and is told to write plainly.
+
+**Requirements:**
+- Upgrade `backend/post_drafts.py` and `intelligence/app/posts.py`. Mika replaces the drafter; she is not a second
+  agent, schedule or service.
+- Code finds the new kinds of story, each with a minimum sample size: players well above or below their expected
+  goals, teams winning on poor underlying numbers, and linemates or pairs who do much better together.
+- A claim that a team is better with a player needs the numbers with and without him, not only his on-ice share.
+- Give Mika a voice: competitive, witty, obsessed with stats and a little sarcastic. Hockey first, numbers second.
+- She remembers past stories and predictions beyond the current 14 days, so she can return to one later.
+- One morning run. "Nothing worth posting today" is a valid result.
+
+**Done when:**
+- At least three new kinds of story appear in the candidates, with tests for the sample minimums.
+- Every number still traces to the facts or a tool result, and the existing checks and evals pass.
+- I have compared drafts from at least 10 past nights, old voice against Mika's, and approved hers.
+- She can bring back an earlier story when its numbers have changed, and says what changed.
+
+**Out of scope:** Automatic publishing, new paid services, generated graphics, several runs a day, engagement
+tracking, her own Slack app and Goonertopia.
+
 ### PuckPulse 2.0 — Responsive product rollout
 
 #### PP-026 — Shared navigation and persistent desktop scoreboard
