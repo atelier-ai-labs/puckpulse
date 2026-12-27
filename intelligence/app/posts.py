@@ -226,7 +226,7 @@ def other_teams(body: str, facts: dict) -> list[str]:
 
 # What a finishing gap can't show: why it happened, or what comes next.
 CAUSE = re.compile(r"\b(?:over)?due (?:for|to|any)\b|\b(?:is|he's|so|long) (?:over)?due\b|\b(?:un)?luck(?:y|iest|ier)?\b"
-                   r"|\bregress(?:ion|es|ing)?\b|\bcan'?t (?:shoot|finish)\b", re.I)
+                   r"|\bregress(?:ion|es|ed|ing)?\b|\bcan'?t (?:shoot|finish)\b", re.I)
 
 
 IDLE = re.compile(r"\b(?:without (?:even )?(?:playing|a game|taking the ice|touching the ice)|(?:didn'?t|did not) (?:even )?(?:play|have a game)"

@@ -48,6 +48,7 @@ INTELLIGENCE_URL = (os.getenv("INTELLIGENCE_URL") or "").rstrip("/")
 DIGEST_TOKEN = os.getenv("DIGEST_TOKEN", "")  # the scheduled jobs' token for NHL Intelligence
 API_URL = "https://nhl-dashboard-api.bravecoast-a5240643.westus2.azurecontainerapps.io"
 SITE = "https://puckpulse.io"
+SCORE_URL = "https://api-web.nhle.com/v1/score/{date}"
 UPSET_BELOW = 0.40  # the winner's pregame chance
 MOVE_AT_LEAST = 0.05  # playoff odds, as a fraction
 MAX_MOVERS = 2
@@ -171,39 +172,48 @@ def mover_stories(cur, day) -> list[dict]:
         """,
         (day, day + timedelta(days=1), MAX_MOVERS),
     )
+    moves = [r for r in cur.fetchall() if abs(float(r["after"]) - float(r["before"])) >= MOVE_AT_LEAST]
+    games = scores(day) if moves else None
     out = []
-    for r in cur.fetchall():
+    for r in moves:
         before, after = float(r["before"]), float(r["after"])
-        if abs(after - before) < MOVE_AT_LEAST:
-            continue
         out.append({
             "id": f"odds-{r['team_abbrev']}",
             "kind": "Playoff odds move: one of the night's biggest changes in PuckPulse's playoff odds",
             "link": f"{SITE}/t/{r['team_abbrev']}",
             "image": None,
             "facts": {"team": r["team_abbrev"], "playoff_odds_before_pct": pct(before), "playoff_odds_after_pct": pct(after),
-                      **standing(cur, r["team_abbrev"], day + timedelta(days=1)), **last_night(cur, r["team_abbrev"], day)},
+                      **standing(cur, r["team_abbrev"], day + timedelta(days=1)), **last_night(games, r["team_abbrev"])},
         })
     return out
 
 
-def last_night(cur, team, day) -> dict:
-    """How the team's own game went, or that it had none. Without it, a draft said the Blues' odds fell "without even
-    playing a game" (2026-12-27)."""
-    cur.execute(
-        """
-        SELECT away_abbrev, home_abbrev, away_score, home_score, ended, home_won FROM game_predictions
-        WHERE game_date = %s AND %s IN (away_abbrev, home_abbrev)
-        """,
-        (day, team),
-    )
-    g = cur.fetchone()
-    if not g:
+def scores(day, get=None) -> list[dict] | None:
+    """The NHL's own list of the day's games, or None if it can't be had. Not game_predictions: a game the model
+    skipped has no row there, which isn't the same as no game."""
+    try:
+        response = (get or requests.get)(SCORE_URL.format(date=day.isoformat()), timeout=15)
+        response.raise_for_status()
+        body = response.json()
+        return body["games"] if body.get("currentDate") == day.isoformat() else None
+    except (requests.RequestException, ValueError, KeyError, AttributeError) as exc:
+        logger.warning(f"No scores for {day}; odds stories won't say who played ({type(exc).__name__})")
+        return None
+
+
+def last_night(games: list[dict] | None, team) -> dict:
+    """How the team's own game went, or that it had none; nothing when that isn't known. Without it, a draft said the
+    Blues' odds fell "without even playing a game" on a night they lost 8-4 (2026-12-27)."""
+    if games is None:
+        return {}
+    game = next((g for g in games if team in (g["awayTeam"]["abbrev"], g["homeTeam"]["abbrev"])), None)
+    if not game:
         return {"played_last_night": False}
-    if g["home_won"] is None:
-        return {}  # not graded: say nothing either way
-    return {"played_last_night": True,
-            "result": _final(g["away_abbrev"], g["away_score"], g["home_abbrev"], g["home_score"], g["ended"])}
+    away, home = game["awayTeam"], game["homeTeam"]
+    if game.get("gameState") not in ("FINAL", "OFF") or None in (away.get("score"), home.get("score")):
+        return {}  # postponed or not final: unknown
+    ended = (game.get("gameOutcome") or {}).get("lastPeriodType")
+    return {"played_last_night": True, "result": _final(away["abbrev"], away["score"], home["abbrev"], home["score"], ended)}
 
 
 def standing(cur, team, on) -> dict:

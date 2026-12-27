@@ -122,3 +122,46 @@ BAD = [
     ("swing", "PuckPulse had Anaheim at 56%. C. Gauthier made it 13%, then Ducks won 4-3 in OT."),
     ("cold-1", "William Carrier has 2 goals at 5-on-5 this season, and Carolina is 6-4 in its last 10."),
 ]
+
+# A follow-up's records and numbers each belong to a time: "then" (7-3) or "since" (4-8). Astra got the two reversed,
+# and the old record on its own, past the first version of this check (2026-12-27).
+WRONG_TIME = [
+    ("update-STL", "On Dec 8 the Blues were 4-8. They're 7-3 since."),
+    ("update-STL", "On Dec 8 the Blues were 4–8. Since then, 7–3."),
+    ("update-STL", "The Blues were 7-3 when I told you about them on Dec 8."),
+    ("update-STL", "I told you on Dec 8 the Blues were 7-3. Still thinking about it since."),
+    ("update-STL", "On Dec 8 the Blues had 4 wins. Since then they have 7 wins."),
+    ("update-STL", "On Dec 8 the Blues were at 44% of the expected goals. Since then, 46%."),
+    ("update-STL", "The Blues are 4-8. I told you about them on Dec 8."),
+    ("update-STL", "I told you about the Blues on Dec 8. They've played 12 games since."),
+    ("update-STL", "7-3 since, 4-8 when I told you about the Blues on Dec 8."),
+    ("update-1", "On Dec 7 Ville Koivunen had 6 goals at 5-on-5. Since then: 1 goal."),
+    ("update-1", "On Dec 7 Ville Koivunen had 7 goals at 5-on-5. He has 1 now."),
+    ("update-STL", "Back on Dec 8 the Blues had won 4 of 12. Since then they've won 7 of 10."),
+    ("update-STL", "The Blues were 4-8 when I called them out on Dec 8, and they've gone 7-3 since then."),
+    ("update-STL", "Since I called out the Blues on Dec 8 they're 7-3."),
+    ("update-STL", "St. Louis went from 4-8 on Dec 8 to 7-3."),
+    ("update-STL", "Dec 8: Blues 4-8. Since: 7-3."),
+    ("update-STL", "The Blues are 7-3 since Dec 8. They were 4-8 before I said anything."),
+    ("update-STL", "I told you about the 7-3 Blues on Dec 8 and I have not stopped smiling since."),
+    ("update-1", "I wrote about Ville Koivunen on Dec 7. He had 2.3 expected goals at 5-on-5 then."),
+    ("update-1", "I wrote about Ville Koivunen on Dec 7: 34 shots at 5-on-5 since."),
+]
+
+RIGHT_TIME = [
+    ("update-STL", "The Blues were 7-3 on Dec 8 and are 4-8 since."),
+    ("update-STL", "7-3 when I told you about the Blues on Dec 8, 4-8 since. Told you."),
+    ("update-STL", "Since Dec 8, when the Blues were 7-3, they've gone 4-8."),
+    ("update-STL", "4 wins and 8 losses since I called out the Blues on Dec 8. They were 7-3 then."),
+    ("update-1", "Ville Koivunen went from 1 goal at 5-on-5 on Dec 7 to 7 this season. You're welcome."),
+    ("update-1", "On Dec 7 Ville Koivunen had 1 goal at 5-on-5. He has 7 now."),
+    ("update-STL", "Dec 8: Blues 7-3. Since: 4-8. I accept flowers."),
+    ("update-STL", "On Dec 8 I said the Blues couldn't keep winning like that. 4-8 since."),
+    ("update-STL", "The Blues had won 7 of 10 when I came for them on Dec 8. In 12 games since, they've won 4."),
+    ("update-STL", "St. Louis went from 7-3 on Dec 8 to 4-8 since. The bill came."),
+    ("update-STL", "I called out the Blues on Dec 8 at 7-3. They have 4 wins in 12 games since. You're welcome, St. Louis."),
+    ("update-1", "I told you on Dec 7 that Ville Koivunen had 1 goal at 5-on-5. He has 6 more since."),
+    ("update-1", "Since Dec 7, Ville Koivunen has 6 goals at 5-on-5. He had 1 before I opened my mouth."),
+    ("update-1", "Dec 7: Ville Koivunen, 1 goal at 5-on-5, 7.9 expected. Since: 6 goals, 2.3 expected. Hockey is a joke and I love it."),
+    ("update-STL", "In December the Blues were 7-3 when I called them out. They're 4-8 since."),
+]

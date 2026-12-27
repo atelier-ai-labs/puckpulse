@@ -77,7 +77,7 @@ class Story:
     facts: list[Fact] = field(default_factory=list)
     players: set = field(default_factory=set)  # surnames the post may name
     teams: set = field(default_factory=set)
-    scores: set = field(default_factory=set)  # "3-2", "7-3", "28-6-3", as written in the sources
+    scores: dict = field(default_factory=dict)  # "3-2", "7-3", "28-6-3" -> the spans it's from ("then", "since", None...)
     text: str = ""  # the story's and lookups' own words, for clocks, dates and names
     last_games: int | None = None
 
@@ -110,6 +110,14 @@ def _names(node) -> set[str]:
         for v in node:
             out |= _names(v)
     return out
+
+
+def _add_score(story: Story, score: str, span: str | None) -> None:
+    story.scores.setdefault(_record(score), set()).add(span)
+
+
+def _record(text: str) -> str:
+    return re.sub("[‑–]", "-", text)
 
 
 def _walk(node, story: Story, ctx: dict, from_story: bool, key: str = "") -> None:
@@ -171,7 +179,8 @@ def _walk(node, story: Story, ctx: dict, from_story: bool, key: str = "") -> Non
         story.facts.append(Fact(float(node), measure, ctx.get("players", frozenset()), ctx.get("teams", frozenset()),
                                 ctx.get("situation"), ctx.get("span"), ctx.get("half"), ctx.get("when"), ctx.get("step"), from_story))
     elif isinstance(node, str):
-        story.scores |= {re.sub("[‑–]", "-", s) for s in re.findall(r"(?<![\d-])\d{1,2}[-‑–]\d{1,2}(?:[-‑–]\d{1,2})?(?![\d-])", node)}
+        for score in re.findall(r"(?<![\d-])\d{1,2}[-‑–]\d{1,2}(?:[-‑–]\d{1,2})?(?![\d-])", node):
+            _add_score(story, score, ctx.get("span"))
         # "0:11 left" may be said as "11 seconds left".
         story.facts += [Fact(float(s), from_story=from_story) for s in re.findall(r"\b0:(\d{2})\b", node)]
 
@@ -186,11 +195,11 @@ def story_of(candidate: dict, lookups: list[str] = ()) -> Story:
     _walk(facts, story, {}, True)
     wins, losses = (next((f.value for f in story.facts if f.measure == m and f.span == "last"), None) for m in ("wins", "losses"))
     if wins is not None and losses is not None:
-        story.scores.add(f"{wins:g}-{losses:g}")
+        _add_score(story, f"{wins:g}-{losses:g}", "last")
     for f in ("then", "since", "now"):  # a follow-up's records, one per stretch
         w, x = (next((g.value for g in story.facts if g.measure == m and g.span == f), None) for m in ("wins", "losses"))
         if w is not None and x is not None:
-            story.scores.add(f"{w:g}-{x:g}")
+            _add_score(story, f"{w:g}-{x:g}", f)
     teams, players = set(story.teams), set(story.players)
     for output in lookups:
         try:
@@ -361,7 +370,67 @@ def _fits_situation(fact: Fact, sentence: str, text: str, near: str) -> bool:
     return True
 
 
-def _fits_span(fact: Fact, sentence: str, text: str, last: int | None) -> bool:
+# When a number in a follow-up is from. A "since ..." phrase runs to the end of its clause, so the date or the "I told
+# you" inside it isn't read as "then".
+SINCE_PHRASE = re.compile(r"\b(?:since|after that|from then on)\b[^,;:.!?—–]*", re.I)
+THEN_CUE = re.compile(r"\b(?:then|had|was|were|when|ago|told|said|wrote|called|back|earlier|before|from)\b"
+                      r"|\bin (?:september|october|november|december|january|february|march|april)\b|" + DATE.pattern, re.I)
+NOW_CUE = re.compile(r"\b(?:now|today|currently|is|are|has|have|this season)\b|\b(?:he|she|it|they|you)['’](?:s|re|ve)\b", re.I)
+CLAUSE = re.compile(r"[,;:](?=\s)|\s[—–-]\s|—|\b(?:and|but|while)\b(?=\s+(?:he|she|they|it|is|are|was|were|has|have|had|now|since)\b)", re.I)
+
+
+def _cue(clause: str, at: int, end: int) -> set[str] | None:
+    """The periods a clause puts the number at `at` in, or None if it doesn't say."""
+    if re.search(r"\bfrom\s+(?:just\s+)?$", clause[:at], re.I):
+        return {"then"}
+    if re.search(r"\bto\s+(?:just\s+)?$", clause[:at], re.I):
+        return {"since", "now"}  # "from 1 goal to 7"
+    since = [(m.start(), m.end(), "since") for m in SINCE_PHRASE.finditer(clause)]
+    bare = SINCE_PHRASE.sub(lambda m: "_" * len(m.group(0)), clause)
+    cues = sorted(since + [(m.start(), m.end(), "then") for m in THEN_CUE.finditer(bare)])
+    before, after = [c for c in cues if c[0] < at], [c for c in cues if c[0] >= end]
+    if before or after:
+        nearest = before[-1] if before else after[0]
+        if nearest[2] == "then" and after and after[0][2] == "since" and NOW_CUE.search(bare[nearest[1]:at]):
+            return {"since"}
+        return {nearest[2]}
+    return {"now"} if NOW_CUE.search(clause) else None
+
+
+def _periods(text: str, at: int, end: int) -> set[str]:
+    """Which of "then", "since" and "now" the post puts the number at `at` in; empty if it never says."""
+    sentences, start = [], 0
+    for m in [*SENTENCE.finditer(text), None]:
+        sentences.append((start, m.start() if m else len(text)))
+        start = m.end() if m else start
+    here = next(i for i, (s, e) in enumerate(sentences) if s <= at < e)
+
+    def clauses(i: int) -> list[tuple[int, int]]:
+        (s, e), cuts = sentences[i], []
+        for m in CLAUSE.finditer(text, s, e):
+            cuts.append((s, m.start()))
+            s = m.end()
+        return [*cuts, (s, e)]
+
+    own = clauses(here)
+    n = next((i for i, (s, e) in enumerate(own) if s <= at < e), 0)
+    found = [_cue(text[s:e], at - s, end - s) for s, e in own]
+    if found[n] and found[n] != {"now"}:
+        return found[n]
+    told = lambda s, e: _cue(text[s:e], e - s, e - s)  # noqa: E731 - what a clause without the number sets up
+    earlier = [told(s, e) for s, e in own[:n]]
+    if found[n] is None:
+        # The nearest clause of the sentence that says, earlier ones first.
+        if inherited := next((c for c in reversed(earlier) if c), None) or next((_cue(text[s:e], 0, 0) for s, e in own[n + 1:]
+                                                                                 if _cue(text[s:e], 0, 0)), None):
+            return inherited
+    previous = next((c for i in range(here - 1, -1, -1) for s, e in reversed(clauses(i)) if (c := told(s, e))), None)
+    if found[n] == {"now"}:  # "Since then he's been hot. He has 6 goals."
+        return {"now", "since"} if {"since"} in (previous, *earlier) else {"now"}
+    return previous or set()
+
+
+def _fits_span(fact: Fact, sentence: str, text: str, last: int | None, periods: set[str]) -> bool:
     recent = RECENT.search(sentence)
     if fact.span == "last":
         return bool(re.search(rf"\b(?:last|past|previous) {last}\b", text, re.I)) and not (SEASON.search(sentence) and not recent)
@@ -369,14 +438,12 @@ def _fits_span(fact: Fact, sentence: str, text: str, last: int | None) -> bool:
         return bool(CAREER.search(sentence))
     if CAREER.search(sentence):
         return fact.span is None
-    if fact.span == "since":
-        return bool(SINCE.search(text))
-    if fact.span == "then":
-        return bool(PAST.search(sentence))
+    if fact.span in ("then", "since"):
+        return fact.span in periods
     if fact.span == "season":
         return not recent
     if fact.span == "now":
-        return not recent and not SINCE.search(sentence)
+        return not recent and (not periods or "now" in periods)
     return True
 
 
@@ -414,8 +481,14 @@ def check_text(text: str, story: Story, elsewhere: list[Story] = ()) -> list[str
         if not re.search(rf"\b{month}[a-z]*\.? {number}\b", known):
             problems.append(f"{m.group(0)} isn't a date in the story's facts.")
     for m in RECORD.finditer(text):
-        if not MANPOWER.fullmatch(m.group(0)) and re.sub("[‑–]", "-", m.group(0)) not in story.scores:
+        if MANPOWER.fullmatch(m.group(0)):
+            continue
+        spans = story.scores.get(_record(m.group(0)))
+        if not spans:
             problems.append(f"{m.group(0)} isn't this story's score or record.")
+        elif (dated := spans & {"then", "since"}) and not dated & _periods(text, m.start(), m.end()):
+            when = " and ".join({"then": "from when the story was first told", "since": "since then"}[s] for s in sorted(dated))
+            problems.append(f"{m.group(0)} is their record {when}: say so, next to it.")
     for player in {n for _, n in _players_at(text, others)} - story.players:
         problems.append(f"{player.title()} isn't in this story.")
     words = re.findall(r"[A-Za-zà-ÿ'’-]{4,}", text)
@@ -427,13 +500,15 @@ def check_text(text: str, story: Story, elsewhere: list[Story] = ()) -> list[str
     for pattern, why in ((COMPUTED, "is a calculation of your own"), (RANKED, "is a ranking the facts don't give")):
         if (m := pattern.search(text)) and m.group(0).lower() not in known:
             problems.append(f'"{m.group(0)}" {why}.')
+    offset = 0
     for sentence in (s for s in SENTENCE.split(text) if s and s.strip()):
+        offset = text.index(sentence, offset)
         masked = _mask(sentence)
         found = [(m.start(), float(m.group(2).replace(",", "")), len(m.group(2).partition(".")[2]), bool(m.group(3)), m.end()) for m in NUM.finditer(masked)]
         apart = [f.value for _, v, d, _, _ in found for f in story.facts if f.half == "apart" and round(f.value, d) == v]
         for n, (at, value, decimals, percent, end) in enumerate(found):
             near = sentence[found[n - 1][4] if n else 0:found[n + 1][0] if n + 1 < len(found) else None]
-            shown = masked[at:end].strip()
+            shown, periods = masked[at:end].strip(), _periods(text, offset + at, offset + end)
             before, after = masked[:at], masked[end:]
             said = _said_measure(before, after, percent)
             if value in (0, 1) and (said in (None, "games", "points") or after.startswith("-")):
@@ -450,7 +525,7 @@ def check_text(text: str, story: Story, elsewhere: list[Story] = ()) -> list[str
                 continue
             for keep, why in ((lambda f: _fits_measure(f, said), "it's"), (lambda f: _who(sentence, at, f, others, apart), "it's"),
                               (lambda f: _fits_when(f, sentence), "it's"), (lambda f: _fits_situation(f, sentence, text, near), "say it's"),
-                              (lambda f: _fits_span(f, sentence, text, story.last_games), "say it's")):
+                              (lambda f: _fits_span(f, sentence, text, story.last_games, periods), "say it's")):
                 left = [f for f in fits if keep(f)]
                 if not left:
                     problems.append(f'"{sentence.strip()[:90]}": {shown} is wrong as written; {why} {_label(fits[0], story.last_games)}.')
@@ -476,13 +551,21 @@ def _backwards(text: str, story: Story) -> list[str]:
 
 
 def follows_up(text: str, story: Story) -> str | None:
-    """A follow-up has to say what changed: a number from after the story was first told, and that it was told before."""
-    fresh = {f.value for f in story.facts if f.span in ("since", "now")}
+    """
+    A follow-up has to say what changed: a result from after the story was first told, put in that period, and that
+    it was told before. The old record alone isn't one, nor is only how many games or shots there have been since.
+    """
+    fresh = [f for f in story.facts if f.span in ("since", "now") and f.measure not in ("games", "attempts", "shots", None)]
     if not fresh:
         return None
-    said = [(float(m.group(2).replace(",", "")), len(m.group(2).partition(".")[2])) for m in NUM.finditer(_mask(text))]
-    new = any(round(f, d) == v for v, d in said for f in fresh) or any(
-        re.sub("[‑–]", "-", m.group(0)) in story.scores for m in RECORD.finditer(text))
+    new = any("since" in story.scores.get(_record(m.group(0)), ()) and "since" in _periods(text, m.start(), m.end())
+              for m in RECORD.finditer(text))
+    masked = _mask(text)
+    for m in NUM.finditer(masked):
+        value, decimals = float(m.group(2).replace(",", "")), len(m.group(2).partition(".")[2])
+        said, periods = _said_measure(masked[:m.start()], masked[m.end():], bool(m.group(3))), _periods(text, m.start(), m.end())
+        new = new or any(round(f.value, decimals) == value and _fits_measure(f, said) and (f.span in periods or f.span == "now" and not periods)
+                         for f in fresh)
     if new and (SINCE.search(text) or PAST.search(text)):
         return None
     return "This is a follow-up: say when you first told it, and what the numbers have done since."

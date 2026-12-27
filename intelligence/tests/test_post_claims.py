@@ -6,7 +6,7 @@ import pytest
 
 from app import post_claims
 from app.posts import check_post
-from tests.post_claim_cases import BAD, GOOD, STORIES
+from tests.post_claim_cases import BAD, GOOD, RIGHT_TIME, STORIES, WRONG_TIME
 
 
 def problems(pick, post, *lookups, title="A look at the numbers"):
@@ -43,3 +43,20 @@ def test_another_season_is_never_this_season():
     lookup = ('{"name":"William Carrier","team":"Carolina Hurricanes","this_season":{"g":3},'
               '"recent_seasons":[{"season":"2022-23","g":16}]}')
     assert problems("cold-1", "William Carrier has 16 goals this season.", lookup)
+
+
+@pytest.mark.parametrize("case", WRONG_TIME, ids=lambda c: c[1][:60])
+def test_a_follow_up_keeps_each_number_in_its_own_time(case):
+    assert problems(*case)
+
+
+@pytest.mark.parametrize("case", RIGHT_TIME, ids=lambda c: c[1][:60])
+def test_a_follow_up_told_in_order_passes(case):
+    assert problems(*case) == []
+
+
+def test_the_old_record_alone_isnt_a_follow_up():
+    said, = problems("update-STL", "The Blues were 7-3 when I told you about them on Dec 8.")
+    assert said.startswith("This is a follow-up")
+    said = problems("update-STL", "On Dec 8 the Blues were 4-8. They're 7-3 since.")
+    assert "4-8 is their record since then: say so, next to it." in said
