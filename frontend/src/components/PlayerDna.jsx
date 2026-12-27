@@ -33,10 +33,14 @@ function Missing({ title, status, children }) {
   );
 }
 
-function SplitHalf({ label, half }) {
+function SplitHalf({ label, half, together }) {
   return (
-    <p className="pp-num">
-      {label}: <strong>{formatShare(half.xg_share)}</strong> ({formatMinutes(half.toi_seconds)} min, {half.games} GP, {half.attempts} attempts)
+    <p className="pp-num dna-half">
+      {label}: <strong>{formatShare(half.xg_share)}</strong>{" "}
+      <span className="dna-track" aria-hidden="true">
+        <span style={{ width: `${half.xg_share}%` }} className={together ? "together" : undefined} />
+      </span>
+      <span>({formatMinutes(half.toi_seconds)} min, {half.games} GP, {half.attempts} attempts)</span>
     </p>
   );
 }
@@ -62,17 +66,23 @@ export function LinemateSplits({ row, linemates, status = "ready" }) {
   const { dressed, missing_shifts: missing, incomplete_shifts: incomplete } = linemates.games;
   return (
     <Panel title={title}>
-      <p className="pp-muted">Each teammate&apos;s on-ice share of expected goals at 5-on-5, in games both played for the same club.</p>
+      <p className="pp-muted">Each teammate’s 5-on-5 expected goal share in games they both played. A difference doesn’t prove one player caused it.</p>
       <ul className="dna-splits">
         {visible.map((s) => (
           <li key={`${s.teammate_id}-${s.team_abbrev}`}>
             <h4>
               {s.teammate_name}
-              <span className="pp-muted"> · {s.position_group === "D" ? "Defense" : "Forward"} · {s.team_abbrev} · {plural(s.matched_games, "matched game")}</span>
+              <span className="dna-delta" title="Percentage point difference">
+                {formatSigned(s.together.xg_share - s.apart.xg_share, 1)} <small>pct pts</small>
+              </span>
+              <span className="pp-muted">{s.position_group === "D" ? "Defense" : "Forward"} · {s.team_abbrev} · {plural(s.matched_games, "matched game")}</span>
             </h4>
-            <SplitHalf label={`With ${row.name}`} half={s.together} />
+            <SplitHalf together label={`With ${row.name}`} half={s.together} />
             <SplitHalf label="Apart" half={s.apart} />
-            <p className="pp-muted">Excluded: {exclusionText(s.exclusions)}.</p>
+            <details className="dna-exclusions">
+              <summary>Excluded games</summary>
+              <p className="pp-muted">{exclusionText(s.exclusions)}.</p>
+            </details>
           </li>
         ))}
       </ul>
@@ -83,8 +93,7 @@ export function LinemateSplits({ row, linemates, status = "ready" }) {
       )}
       <p className="pp-muted">
         Most shared ice first. Each side needs at least {rules.min_attempts} unblocked attempts, counting both teams
-        {linemates.below_sample > 0 && `; ${plural(linemates.below_sample, "other teammate")} fell short`}. Opponents, roles and
-        other linemates change these results, so a difference doesn&apos;t show cause.
+        {linemates.below_sample > 0 && `; ${plural(linemates.below_sample, "other teammate")} fell short`}. Opponents, roles and other linemates can vary.
       </p>
       <Disclosure summary="Which games and minutes count">
         <p className="pp-muted">
@@ -285,7 +294,7 @@ export function ShareCard({ row, data }) {
 
   return (
     <section className="pp-card dna-panel dna-share" aria-labelledby="dna-card">
-      <h2 id="dna-card" className="pp-eyebrow">Share card</h2>
+      <h2 id="dna-card" tabIndex={-1} className="pp-eyebrow">Share card</h2>
       <figure className="dna-card" aria-label="Share card preview" style={{ "--card-accent": model.accent }}>
         <p className="dna-card-eyebrow">{model.season}</p>
         <h4 className="dna-card-name">{model.name}</h4>

@@ -15,6 +15,7 @@ describe("PlayerDna (PP-031)", () => {
       render(<LinemateSplits row={row} linemates={linemates} />);
       const first = screen.getByRole("heading", { name: /Bo Strand/ }).closest("li");
       expect(first).toHaveTextContent("Forward · PIT · 28 matched games");
+      expect(first).toHaveTextContent("+17.1 pct pts");
       expect(within(first).getByText(/With Avery Lind:/)).toHaveTextContent("60.5% (250 min, 28 GP, 355 attempts)");
       expect(within(first).getByText(/Apart:/)).toHaveTextContent("43.4% (160 min, 28 GP, 214 attempts)");
       expect(first).toHaveTextContent("1 game: no shift chart; 1 game: incomplete shift chart; 2 games: the teammate played without him in the lineup.");
