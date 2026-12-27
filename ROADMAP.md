@@ -302,7 +302,7 @@ docs/design/PLAYER_DNA_SPEC.md, docs/design/prototypes/puckpulse-2.0.html
 
 #### PP-035 — Mika, the morning post writer
 
-- **Status:** planned
+- **Status:** done
 - **Priority:** P2
 - **Size:** L · **Area:** ai
 - **Goal:** Turn the existing morning post drafter into Mika, a hockey analyst with her own voice who finds
