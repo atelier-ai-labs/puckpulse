@@ -255,6 +255,13 @@ it can, 8 nights now go to something else.
 - A player's on-ice share can't show he makes a team better. The pair story needs both players' numbers with and
   without each other, from the same games.
 
+**Part two, her voice (Mika):** The other half of "boring" was imitation. The drafter was shown its own last two weeks of
+posts as examples, so it copied its own sentence for weeks, typo included ("to ties it for"). Telling it "don't reuse
+these" didn't help while they were still in view. Now it never sees them: it gets only the words I added myself, and code
+rejects any 7 words in a row from a past draft. The small model could state facts but not be funny about them, so this
+one daily call uses a bigger free model, with the small one behind it. In rehearsal both bigger models were unavailable
+and the post still came out, in 9 seconds.
+
 **In an interview:** "My agent learned from my choices, but it had chosen what I could choose from. I found it by
 counting its outputs in production instead of trusting the eval, and moved the rule from the prompt into code."
 
