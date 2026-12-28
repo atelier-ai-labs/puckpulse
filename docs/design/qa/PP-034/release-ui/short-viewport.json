@@ -1,0 +1,873 @@
+{
+  "order": "PP-034",
+  "generatedAt": "2026-12-27T22:23:34.207Z",
+  "today": "2026-12-27",
+  "timezone": "America/New_York",
+  "target": {
+    "url": "http://127.0.0.1:4183",
+    "sha": "1456d77"
+  },
+  "baseline": {
+    "url": "http://127.0.0.1:4182",
+    "sha": "360dc86"
+  },
+  "browser": "chromium 151.0.7922.34",
+  "runs": 3,
+  "release": {
+    "decision": "owner",
+    "approved": false,
+    "note": "This rehearsal never approves release. The owner decides after reviewing it."
+  },
+  "launchGate": {
+    "advisory": true,
+    "rule": "Advisory only. Blocks on a missing/malformed schedule or any LIVE/CRIT game. Freshness and lead time are checked only against owner-supplied limits; without a freshness limit the result is 'unverified'.",
+    "selfTest": [
+      {
+        "name": "missing schedule",
+        "want": "blocked",
+        "got": "blocked",
+        "ok": true
+      },
+      {
+        "name": "200 without games array",
+        "want": "blocked",
+        "got": "blocked",
+        "ok": true
+      },
+      {
+        "name": "live game",
+        "want": "blocked",
+        "got": "blocked",
+        "ok": true
+      },
+      {
+        "name": "no limits given",
+        "want": "unverified",
+        "got": "unverified",
+        "ok": true
+      },
+      {
+        "name": "older than owner limit",
+        "want": "blocked",
+        "got": "blocked",
+        "ok": true
+      },
+      {
+        "name": "unknown fetch time with limit",
+        "want": "blocked",
+        "got": "blocked",
+        "ok": true
+      },
+      {
+        "name": "start inside owner lead time",
+        "want": "blocked",
+        "got": "blocked",
+        "ok": true
+      },
+      {
+        "name": "finals and a late start",
+        "want": "clear",
+        "got": "clear",
+        "ok": true
+      }
+    ]
+  },
+  "walkthrough": {
+    "768": {
+      "apiRequests": 117,
+      "unfixtured": [
+        "/games/2026020601/brief",
+        "/games/2026020601/lineup",
+        "/news",
+        "/players/1/game-log",
+        "/players/8471214",
+        "/players/8471675",
+        "/playoff-line",
+        "/season-sim",
+        "/swing-of-the-night",
+        "/teams/NJD/roster"
+      ]
+    },
+    "1440": {
+      "apiRequests": 180,
+      "unfixtured": [
+        "/bets",
+        "/digest/latest",
+        "/draft-lottery",
+        "/era/scoring",
+        "/games/2026020601/brief",
+        "/games/2026020601/lineup",
+        "/news",
+        "/players/1/game-log",
+        "/players/8471214",
+        "/players/8471675",
+        "/playoff-line",
+        "/playoff-odds/history",
+        "/predictions/track-record",
+        "/report-card",
+        "/season-sim",
+        "/swing-of-the-night",
+        "/teams/NJD/roster",
+        "/value-of-the-night"
+      ]
+    }
+  },
+  "finishedAt": "2026-12-27T22:23:52.074Z",
+  "totals": {
+    "pass": 89,
+    "fail": 0,
+    "skip": 0,
+    "gateSelfTestFailures": 0
+  },
+  "checks": [
+    {
+      "width": 768,
+      "view": "launch",
+      "input": "touch",
+      "check": "bare-root-with-last-tab-scores",
+      "status": "pass",
+      "detail": "3 games listed"
+    },
+    {
+      "width": 768,
+      "view": "tab-myteam",
+      "input": "touch",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/my-team, aria-current=My Team"
+    },
+    {
+      "width": 768,
+      "view": "tab-myteam",
+      "input": "touch",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 768,
+      "view": "tab-myteam",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-tab-myteam.png"
+    },
+    {
+      "width": 768,
+      "view": "tab-scores",
+      "input": "touch",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/, aria-current=Scores"
+    },
+    {
+      "width": 768,
+      "view": "tab-scores",
+      "input": "touch",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 768,
+      "view": "tab-scores",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-tab-scores.png"
+    },
+    {
+      "width": 768,
+      "view": "tab-standings",
+      "input": "touch",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/standings, aria-current=Standings"
+    },
+    {
+      "width": 768,
+      "view": "tab-standings",
+      "input": "touch",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 768,
+      "view": "tab-standings",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-tab-standings.png"
+    },
+    {
+      "width": 768,
+      "view": "tab-players",
+      "input": "touch",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/players, aria-current=Players"
+    },
+    {
+      "width": 768,
+      "view": "tab-players",
+      "input": "touch",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 768,
+      "view": "tab-players",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-tab-players.png"
+    },
+    {
+      "width": 768,
+      "view": "tab-explore",
+      "input": "touch",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/explore, aria-current=Explore"
+    },
+    {
+      "width": 768,
+      "view": "tab-explore",
+      "input": "touch",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 768,
+      "view": "tab-explore",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-tab-explore.png"
+    },
+    {
+      "width": 768,
+      "view": "nav",
+      "input": "touch",
+      "check": "keyboard-order-and-focus",
+      "status": "pass",
+      "detail": "My Team → Scores → Standings → Players → Explore"
+    },
+    {
+      "width": 768,
+      "view": "scores",
+      "input": "touch",
+      "check": "full-slate-and-date-bar",
+      "status": "pass",
+      "detail": "Legacy live link → 3 rows, Next day → ?date=2026-12-28"
+    },
+    {
+      "width": 768,
+      "view": "gc-pregame",
+      "input": "touch",
+      "check": "open-from-scores",
+      "status": "pass",
+      "detail": "/games/2026020601"
+    },
+    {
+      "width": 768,
+      "view": "gc-pregame",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-gc-pregame.png"
+    },
+    {
+      "width": 768,
+      "view": "gc-pregame",
+      "input": "touch",
+      "check": "back-to-scores-keeps-selection",
+      "status": "pass",
+      "detail": "BUF at NJD marked current after Back"
+    },
+    {
+      "width": 768,
+      "view": "gc-live",
+      "input": "touch",
+      "check": "open-from-scores",
+      "status": "pass",
+      "detail": "/games/2026020602"
+    },
+    {
+      "width": 768,
+      "view": "gc-live",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-gc-live.png"
+    },
+    {
+      "width": 768,
+      "view": "gc-live",
+      "input": "touch",
+      "check": "back-to-scores-keeps-selection",
+      "status": "pass",
+      "detail": "OTT at CHI marked current after Back"
+    },
+    {
+      "width": 768,
+      "view": "gc-final",
+      "input": "touch",
+      "check": "open-from-scores",
+      "status": "pass",
+      "detail": "/games/2026020573"
+    },
+    {
+      "width": 768,
+      "view": "gc-final",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-gc-final.png"
+    },
+    {
+      "width": 768,
+      "view": "gc-final",
+      "input": "touch",
+      "check": "danger-map-toggle",
+      "status": "pass",
+      "detail": "Danger map ↔ Shot map"
+    },
+    {
+      "width": 768,
+      "view": "gc-final",
+      "input": "touch",
+      "check": "back-to-scores-keeps-selection",
+      "status": "pass",
+      "detail": "MTL at MIN marked current after Back"
+    },
+    {
+      "width": 768,
+      "view": "gc-history-back",
+      "input": "touch",
+      "check": "browser-back-restores-scroll",
+      "status": "pass",
+      "detail": "scrollY 200 → 200"
+    },
+    {
+      "width": 768,
+      "view": "gc-missing",
+      "input": "touch",
+      "check": "unknown-game-alert",
+      "status": "pass",
+      "detail": "alert + Back, no rink"
+    },
+    {
+      "width": 768,
+      "view": "gc-missing",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-gc-missing.png"
+    },
+    {
+      "width": 768,
+      "view": "myteam",
+      "input": "touch",
+      "check": "game-link-and-back",
+      "status": "pass",
+      "detail": "/my-team → /games/2026020601 → ← My Team"
+    },
+    {
+      "width": 768,
+      "view": "rail",
+      "input": "touch",
+      "check": "rail-hidden",
+      "status": "pass",
+      "detail": "no rail below 1280px"
+    },
+    {
+      "width": 768,
+      "view": "standings",
+      "input": "touch",
+      "check": "scope-and-team-back",
+      "status": "pass",
+      "detail": "League pressed, /teams/NJD, Back → /standings"
+    },
+    {
+      "width": 768,
+      "view": "players-dna",
+      "input": "touch",
+      "check": "profile-to-dna-and-back",
+      "status": "pass",
+      "detail": "/players → /players/1 → /explore/player-impact?player=1"
+    },
+    {
+      "width": 768,
+      "view": "players-dna",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-players-dna.png"
+    },
+    {
+      "width": 768,
+      "view": "players-dna",
+      "input": "touch",
+      "check": "back-to-profile",
+      "status": "pass",
+      "detail": "/players/1"
+    },
+    {
+      "width": 768,
+      "view": "page",
+      "input": "touch",
+      "check": "no-page-errors",
+      "status": "pass",
+      "detail": "none"
+    },
+    {
+      "width": 768,
+      "view": "gc-nogame",
+      "input": "touch",
+      "check": "state-shown-truthfully",
+      "status": "pass",
+      "detail": "off-day panel with a next/last game link"
+    },
+    {
+      "width": 768,
+      "view": "gc-nogame",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-gc-nogame.png"
+    },
+    {
+      "width": 768,
+      "view": "schedule-missing",
+      "input": "touch",
+      "check": "state-shown-truthfully",
+      "status": "pass",
+      "detail": "alert + Retry, no 'No games' claim"
+    },
+    {
+      "width": 768,
+      "view": "schedule-missing",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-schedule-missing.png"
+    },
+    {
+      "width": 768,
+      "view": "schedule-stale",
+      "input": "touch",
+      "check": "state-shown-truthfully",
+      "status": "pass",
+      "detail": "last verified 3 games + timestamped status, no 'No games' claim"
+    },
+    {
+      "width": 768,
+      "view": "schedule-stale",
+      "input": "touch",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "768-schedule-stale.png"
+    },
+    {
+      "width": 1440,
+      "view": "launch",
+      "input": "keyboard",
+      "check": "bare-root-with-last-tab-scores",
+      "status": "pass",
+      "detail": "3 games listed"
+    },
+    {
+      "width": 1440,
+      "view": "tab-myteam",
+      "input": "keyboard",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/my-team, aria-current=My Team"
+    },
+    {
+      "width": 1440,
+      "view": "tab-myteam",
+      "input": "keyboard",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 1440,
+      "view": "tab-myteam",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-tab-myteam.png"
+    },
+    {
+      "width": 1440,
+      "view": "tab-scores",
+      "input": "keyboard",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/, aria-current=Scores"
+    },
+    {
+      "width": 1440,
+      "view": "tab-scores",
+      "input": "keyboard",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 1440,
+      "view": "tab-scores",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-tab-scores.png"
+    },
+    {
+      "width": 1440,
+      "view": "tab-standings",
+      "input": "keyboard",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/standings, aria-current=Standings"
+    },
+    {
+      "width": 1440,
+      "view": "tab-standings",
+      "input": "keyboard",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 1440,
+      "view": "tab-standings",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-tab-standings.png"
+    },
+    {
+      "width": 1440,
+      "view": "tab-players",
+      "input": "keyboard",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/players, aria-current=Players"
+    },
+    {
+      "width": 1440,
+      "view": "tab-players",
+      "input": "keyboard",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 1440,
+      "view": "tab-players",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-tab-players.png"
+    },
+    {
+      "width": 1440,
+      "view": "tab-explore",
+      "input": "keyboard",
+      "check": "nav-to-destination",
+      "status": "pass",
+      "detail": "/explore, aria-current=Explore"
+    },
+    {
+      "width": 1440,
+      "view": "tab-explore",
+      "input": "keyboard",
+      "check": "one-main-landmark",
+      "status": "pass",
+      "detail": "1 <main>"
+    },
+    {
+      "width": 1440,
+      "view": "tab-explore",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-tab-explore.png"
+    },
+    {
+      "width": 1440,
+      "view": "nav",
+      "input": "keyboard",
+      "check": "keyboard-order-and-focus",
+      "status": "pass",
+      "detail": "My Team → Scores → Standings → Players → Explore"
+    },
+    {
+      "width": 1440,
+      "view": "scores",
+      "input": "keyboard",
+      "check": "full-slate-and-date-bar",
+      "status": "pass",
+      "detail": "Legacy live link → 3 rows, Next day → ?date=2026-12-28"
+    },
+    {
+      "width": 1440,
+      "view": "gc-pregame",
+      "input": "keyboard",
+      "check": "open-from-scores",
+      "status": "pass",
+      "detail": "/games/2026020601"
+    },
+    {
+      "width": 1440,
+      "view": "gc-pregame",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-gc-pregame.png"
+    },
+    {
+      "width": 1440,
+      "view": "gc-pregame",
+      "input": "keyboard",
+      "check": "back-to-scores-keeps-selection",
+      "status": "pass",
+      "detail": "BUF at NJD marked current after Back"
+    },
+    {
+      "width": 1440,
+      "view": "gc-live",
+      "input": "keyboard",
+      "check": "open-from-scores",
+      "status": "pass",
+      "detail": "/games/2026020602"
+    },
+    {
+      "width": 1440,
+      "view": "gc-live",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-gc-live.png"
+    },
+    {
+      "width": 1440,
+      "view": "gc-live",
+      "input": "keyboard",
+      "check": "back-to-scores-keeps-selection",
+      "status": "pass",
+      "detail": "OTT at CHI marked current after Back"
+    },
+    {
+      "width": 1440,
+      "view": "gc-final",
+      "input": "keyboard",
+      "check": "open-from-scores",
+      "status": "pass",
+      "detail": "/games/2026020573"
+    },
+    {
+      "width": 1440,
+      "view": "gc-final",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-gc-final.png"
+    },
+    {
+      "width": 1440,
+      "view": "gc-final",
+      "input": "keyboard",
+      "check": "danger-map-toggle",
+      "status": "pass",
+      "detail": "Danger map ↔ Shot map"
+    },
+    {
+      "width": 1440,
+      "view": "gc-final",
+      "input": "keyboard",
+      "check": "back-to-scores-keeps-selection",
+      "status": "pass",
+      "detail": "MTL at MIN marked current after Back"
+    },
+    {
+      "width": 1440,
+      "view": "gc-history-back",
+      "input": "keyboard",
+      "check": "browser-back-restores-scroll",
+      "status": "pass",
+      "detail": "scrollY 200 → 200"
+    },
+    {
+      "width": 1440,
+      "view": "gc-missing",
+      "input": "keyboard",
+      "check": "unknown-game-alert",
+      "status": "pass",
+      "detail": "alert + Back, no rink"
+    },
+    {
+      "width": 1440,
+      "view": "gc-missing",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-gc-missing.png"
+    },
+    {
+      "width": 1440,
+      "view": "myteam",
+      "input": "keyboard",
+      "check": "game-link-and-back",
+      "status": "pass",
+      "detail": "/my-team → /games/2026020601 → ← My Team"
+    },
+    {
+      "width": 1440,
+      "view": "rail",
+      "input": "keyboard",
+      "check": "rail-game-and-back",
+      "status": "pass",
+      "detail": "Explore rail → live game → ← Explore"
+    },
+    {
+      "width": 1440,
+      "view": "standings",
+      "input": "keyboard",
+      "check": "scope-and-team-back",
+      "status": "pass",
+      "detail": "League pressed, /teams/NJD, Back → /standings"
+    },
+    {
+      "width": 1440,
+      "view": "players-dna",
+      "input": "keyboard",
+      "check": "profile-to-dna-and-back",
+      "status": "pass",
+      "detail": "/players → /players/1 → /explore/player-impact?player=1"
+    },
+    {
+      "width": 1440,
+      "view": "players-dna",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-players-dna.png"
+    },
+    {
+      "width": 1440,
+      "view": "players-dna",
+      "input": "keyboard",
+      "check": "back-to-profile",
+      "status": "pass",
+      "detail": "/players/1"
+    },
+    {
+      "width": 1440,
+      "view": "explore",
+      "input": "keyboard",
+      "check": "feature-links-route",
+      "status": "pass",
+      "detail": "11 links: /pickem /explore/player-impact /compare /time-machine /playoffs /news /draft-lottery /track-record /bets /my-bets /report-card"
+    },
+    {
+      "width": 1440,
+      "view": "page",
+      "input": "keyboard",
+      "check": "no-page-errors",
+      "status": "pass",
+      "detail": "none"
+    },
+    {
+      "width": 1440,
+      "view": "gc-nogame",
+      "input": "keyboard",
+      "check": "state-shown-truthfully",
+      "status": "pass",
+      "detail": "off-day panel with a next/last game link"
+    },
+    {
+      "width": 1440,
+      "view": "gc-nogame",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-gc-nogame.png"
+    },
+    {
+      "width": 1440,
+      "view": "schedule-missing",
+      "input": "keyboard",
+      "check": "state-shown-truthfully",
+      "status": "pass",
+      "detail": "alert + Retry, no 'No games' claim"
+    },
+    {
+      "width": 1440,
+      "view": "schedule-missing",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-schedule-missing.png"
+    },
+    {
+      "width": 1440,
+      "view": "schedule-stale",
+      "input": "keyboard",
+      "check": "state-shown-truthfully",
+      "status": "pass",
+      "detail": "last verified 3 games + timestamped status, no 'No games' claim"
+    },
+    {
+      "width": 1440,
+      "view": "schedule-stale",
+      "input": "keyboard",
+      "check": "capture-no-overflow",
+      "status": "pass",
+      "detail": "1440-schedule-stale.png"
+    }
+  ],
+  "captures": [
+    "1440-gc-final.png",
+    "1440-gc-live.png",
+    "1440-gc-missing.png",
+    "1440-gc-nogame.png",
+    "1440-gc-pregame.png",
+    "1440-players-dna.png",
+    "1440-schedule-missing.png",
+    "1440-schedule-stale.png",
+    "1440-tab-explore.png",
+    "1440-tab-myteam.png",
+    "1440-tab-players.png",
+    "1440-tab-scores.png",
+    "1440-tab-standings.png",
+    "768-gc-final.png",
+    "768-gc-live.png",
+    "768-gc-missing.png",
+    "768-gc-nogame.png",
+    "768-gc-pregame.png",
+    "768-players-dna.png",
+    "768-schedule-missing.png",
+    "768-schedule-stale.png",
+    "768-tab-explore.png",
+    "768-tab-myteam.png",
+    "768-tab-players.png",
+    "768-tab-scores.png",
+    "768-tab-standings.png"
+  ],
+  "externalOriginsAborted": [],
+  "limitations": [
+    "Synthetic fixtures only (frontend/src/test plus inline shapes); endpoints listed under walkthrough[width].unfixtured answered 503, so those panels show their unavailable state.",
+    "Chromium only, headless, emulated touch; no Safari/WebKit, physical device, screen reader or real network latency.",
+    "Timings are local loopback medians of a cold context with service workers blocked; PWA precache and CDN/compression behavior are not measured.",
+    "Refresh traffic uses Playwright's fake clock (fastForward 61 s); it shows request counts, not real-time behavior over a full game.",
+    "The baseline gets metrics only, no UI assertions, because its screens predate PP-021/031/032/033.",
+    "The launch gate is evaluated on synthetic inputs here; it never fetched a live schedule."
+  ]
+}

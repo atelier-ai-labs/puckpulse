@@ -1,15 +1,17 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import ScoresPage from "./ScoresPage.jsx";
-import { shiftDate, todayISO } from "../utils/dates.js";
+import TopNav from "../components/TopNav.jsx";
+import TabBar from "../components/TabBar.jsx";
+import { shiftDate, shortDateLabel, todayISO } from "../utils/dates.js";
 
 function LocationProbe() {
   const location = useLocation();
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderAt(path, props = {}) {
+function renderAt(path, props = {}, navigation = null) {
   globalThis.fetch = vi.fn().mockImplementation((url) =>
     Promise.resolve({
       ok: true,
@@ -18,8 +20,10 @@ function renderAt(path, props = {}) {
   );
   return render(
     <MemoryRouter initialEntries={[path]}>
+      {navigation}
       <Routes>
         <Route path="/" element={<><ScoresPage {...props} /><LocationProbe /></>} />
+        <Route path="/explore" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>
   );
@@ -29,10 +33,56 @@ function renderAt(path, props = {}) {
 const fetchedUrl = () => globalThis.fetch.mock.calls.map(([url]) => String(url)).filter((u) => u.includes("/games/date/")).at(-1);
 
 describe("ScoresPage", () => {
+  it.each([["desktop", TopNav], ["phone", TabBar]])("keeps the day across %s tab changes and clears it on Today", async (_, Nav) => {
+    renderAt("/", {}, <Nav />);
+    const tab = (name) => screen.getByRole("link", { name });
+    await userEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    const day = "/?date=" + shiftDate(todayISO(), -1);
+    expect(tab("Scores")).toHaveAttribute("href", day);
+    await userEvent.click(tab("Explore"));
+    await userEvent.click(tab("Scores"));
+    expect(screen.getByTestId("location").textContent).toBe(day);
+    await userEvent.click(within(screen.getByRole("group", { name: "Choose a day" })).getByRole("button", { name: "Today" }));
+    await userEvent.click(tab("Explore"));
+    expect(tab("Scores")).toHaveAttribute("href", "/");
+  });
+
+  it("shows the full slate for a legacy ?filter=live link, with a quiet live/upcoming/final tally", async () => {
+    const day = shiftDate(todayISO(), -1);
+    globalThis.fetch = vi.fn().mockImplementation((url) =>
+      Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(String(url).includes("/games/date/")
+          ? { games: [
+              { id: 1, gameState: "LIVE", startTimeUTC: "2026-01-01T00:00:00Z", awayTeam: { abbrev: "AAA", score: 1 }, homeTeam: { abbrev: "BBB", score: 2 } },
+              { id: 2, gameState: "FINAL", startTimeUTC: "2026-01-01T00:00:00Z", awayTeam: { abbrev: "CCC", score: 1 }, homeTeam: { abbrev: "DDD", score: 2 } },
+            ] }
+          : { live: null, recent: [], upcoming: [] }),
+      })
+    );
+    render(
+      <MemoryRouter initialEntries={["/?date=" + day + "&filter=live"]}>
+        <Routes><Route path="/" element={<><ScoresPage /><LocationProbe /></>} /></Routes>
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${day}$`)));
+    expect(await screen.findByRole("button", { name: /^AAA at BBB/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^CCC at DDD/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(All|Live)/ })).toBeNull();
+    const tally = document.querySelector(".scores-count");
+    expect(tally).toHaveTextContent(/^1 live · 1 final/);
+    expect(tally).toHaveTextContent(shortDateLabel(day));
+    expect(tally).not.toHaveTextContent(/upcoming/);
+    expect(tally.querySelector("button, a")).toBeNull(); // nothing to press
+    expect(tally.querySelector("abbr")).toHaveAttribute("title", expect.stringMatching(/^Times in /));
+  });
+
   it("shows today's games by default", async () => {
     renderAt("/");
 
-    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Quick days" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Today, open calendar" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Around the NHL" })).not.toBeInTheDocument();
     await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${todayISO()}$`)));
     expect(screen.queryByRole("button", { name: "Today" })).not.toBeInTheDocument();
   });
@@ -44,7 +94,7 @@ describe("ScoresPage", () => {
 
     const yesterday = shiftDate(todayISO(), -1);
     expect(screen.getByTestId("location")).toHaveTextContent(`/?date=${yesterday}`);
-    expect(screen.getByText("Yesterday")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yesterday, open calendar" })).toBeInTheDocument();
     await waitFor(() => expect(fetchedUrl()).toMatch(new RegExp(`/games/date/${yesterday}$`)));
     expect(await screen.findByText("No games on this day.")).toBeInTheDocument();
   });
@@ -53,7 +103,7 @@ describe("ScoresPage", () => {
     renderAt("/?date=2026-10-06");
 
     await waitFor(() => expect(fetchedUrl()).toMatch(/\/games\/date\/2026-10-06$/));
-    await userEvent.click(screen.getByRole("button", { name: "Today" }));
+    await userEvent.click(within(screen.getByRole("group", { name: "Choose a day" })).getByRole("button", { name: "Today" }));
 
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
   });

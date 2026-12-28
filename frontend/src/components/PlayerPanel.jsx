@@ -1,10 +1,14 @@
 import { formatSigned, formatToi } from "../utils/format.js";
+import { teamColors } from "../utils/teamColors.js";
+import { HIGH, LOW } from "../utils/playerImpact.js";
 import { ordinal } from "../utils/ordinal.js";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatSeasonLabel } from "../utils/formatSeasonLabel.js";
 import { teamLogo } from "../utils/teamLogo.js";
+import { WAR_PARTS } from "../utils/warParts.js";
 import StatAbbr from "./StatAbbr.jsx";
+import PlayerGameLog from "./PlayerGameLog.jsx";
 import StatGlossary from "./StatGlossary.jsx";
 
 const POSITION_LABELS = { C: "Center", L: "Left Wing", R: "Right Wing", D: "Defense", G: "Goalie" };
@@ -84,14 +88,13 @@ function StatStrip({ stats, columns, label }) {
 }
 
 // The 5-on-5 numbers as plain-language bars: what each means, his number,
-// and where it ranks among his position this season ("better than 94% of
-// forwards"), instead of raw totals like xGF-xGA that mean little alone.
+// and where it ranks among his position this season, with half credit for ties.
 const ADVANCED_ROWS = [
-  { key: "corsi", label: "Controls play", hint: "Shot attempts for vs. against with him on the ice",
+  { key: "corsi", label: "Shot attempt share", hint: "Shot attempts for vs. against with him on the ice",
     value: (s) => formatPct(s.corsi_for_pct), term: "CORSI%", short: "Corsi %" },
-  { key: "xg", label: "Wins the chance battle", hint: "Expected goals for vs. against with him on the ice",
+  { key: "xg", label: "On-ice chance share", hint: "Expected goals for vs. against with him on the ice",
     value: (s) => formatPct(s.xgoals_for_pct), term: "xG%", short: "xG %" },
-  { key: "ixg60", label: "Creates his own chances", hint: "Expected goals from his own shots, per 60 minutes",
+  { key: "ixg60", label: "Individual shot threat", hint: "Expected goals from his own shots, per 60 minutes",
     value: (s, r) => (r?.ixg60_value != null ? formatDecimal(r.ixg60_value, 2) : "—"), term: "IND_XG", short: "ixG/60" },
 ];
 
@@ -103,49 +106,56 @@ function luck(pdo) {
   return `PDO ${formatDecimal(value, 1)}: about normal luck.`;
 }
 
-function AdvancedRanks({ stats, ranks }) {
+function impactSummary(name, stats, ranks) {
+  if (!ranks || ranks.too_few_minutes || !Number.isFinite(stats.xgoals_for_pct) ||
+      !Number.isFinite(ranks.ixg60) || ranks.ixg60_value == null || !ranks.group) return null;
+  const share = formatPct(stats.xgoals_for_pct);
+  const band = ranks.ixg60 >= HIGH ? "top" : ranks.ixg60 <= LOW ? "bottom" : "middle";
+  return `With ${name} on the ice, his team gets ${share} of expected goals. His individual xG per hour ranks in the ${band} third of ${ranks.group}.`;
+}
+
+function AdvancedRanks({ name, stats, ranks, playerId }) {
   const ranked = ranks && !ranks.too_few_minutes;
+  const summary = impactSummary(name, stats, ranks);
+  function bar(row) {
+    const pct = ranked ? ranks[row.key] : null;
+    return (
+      <li key={row.key} className="adv-rank">
+        <div className="adv-rank-head">
+          <span className="adv-rank-label">{row.label}</span>
+          <span className="adv-rank-value"><StatAbbr term={row.term}>{row.short}</StatAbbr> {row.value(stats, ranks)}</span>
+        </div>
+        {pct != null ? (
+          <div className="impact-meter">
+            <div className="adv-rank-bar" role="img" aria-label={`${ordinal(pct)} percentile among ${ranks.group}`}>
+              <span style={{ width: `${pct}%` }} className={pct >= HIGH ? "adv-high" : pct <= LOW ? "adv-low" : undefined} />
+            </div>
+            <strong>{ordinal(pct)}</strong>
+          </div>
+        ) : <span className="adv-rank-hint">{row.hint}</span>}
+      </li>
+    );
+  }
   return (
     <>
-      <ul className="adv-ranks">
-        {ADVANCED_ROWS.map((row) => {
-          const pct = ranked ? ranks[row.key] : null;
-          return (
-            <li key={row.key} className="adv-rank">
-              <div className="adv-rank-head">
-                <span className="adv-rank-label">{row.label}</span>
-                <span className="adv-rank-value"><StatAbbr term={row.term}>{row.short}</StatAbbr> {row.value(stats, ranks)}</span>
-              </div>
-              {pct != null && (
-                <>
-                  <div className="adv-rank-bar" role="img" aria-label={`Better than ${pct}% of ${ranks.group}`}>
-                    <span style={{ width: `${Math.max(pct, 2)}%` }} className={pct >= 67 ? "adv-high" : pct <= 33 ? "adv-low" : undefined} />
-                  </div>
-                  <span className="adv-rank-hint">Better than <strong>{pct}%</strong> of {ranks.group} · {row.hint}</span>
-                </>
-              )}
-              {pct == null && <span className="adv-rank-hint">{row.hint}</span>}
-            </li>
-          );
-        })}
-      </ul>
+      {summary && <p className="impact-summary">{summary}</p>}
+      <ul className="adv-ranks">{ADVANCED_ROWS.slice(1).map(bar)}</ul>
+      {ranked && ranks.group && (
+        <p className="impact-caption">Percentiles among {ranks.peers ? `${ranks.peers} ` : ""}NHL {ranks.group}</p>
+      )}
       {ranks?.too_few_minutes && <p className="player-card-note">Not enough 5-on-5 minutes yet to rank him against the league.</p>}
-      {luck(stats.pdo) && <p className="adv-luck">{luck(stats.pdo)}</p>}
+      <Link className="profile-dna-link" to={`/explore/player-impact?player=${playerId}${stats.season_id ? "&season=" + stats.season_id : ""}`}>
+        Open Player DNA <span>Linemates · Shot map · Share ›</span>
+      </Link>
+      <details className="impact-extra">
+        <summary>Shot attempts and PDO</summary>
+        <ul className="adv-ranks">{bar(ADVANCED_ROWS[0])}</ul>
+        {luck(stats.pdo) && <p className="adv-luck">{luck(stats.pdo)}</p>}
+      </details>
     </>
   );
 }
 
-const WAR_PARTS = [
-  ["ev_offense", "5-on-5 offense"],
-  ["ev_defense", "5-on-5 defense"],
-  ["finishing", "Finishing"],
-  ["power_play", "Power play"],
-  ["penalty_kill", "Penalty kill"],
-  ["penalties", "Penalties drawn vs. taken"],
-];
-
-// "WAR +0.77 · 1st of 459 forwards": this season's wins above replacement, ranked within the position.
-// Skaters can open "What makes it up": the goals each part added (WAR v2's breakdown), hidden by default.
 function WarLine({ war }) {
   const [open, setOpen] = useState(false);
   if (!war) return null;
@@ -225,7 +235,7 @@ function StatsTable({ rows, columns, firstColumn, label, showTeams = false }) {
   );
 }
 
-function PlayerPanel({ player, onBack, backLabel }) {
+function PlayerPanel({ player, onBack, backLabel, compareState }) {
   const [showAllSeasons, setShowAllSeasons] = useState(false);
   const [seasonHistoryTab, setSeasonHistoryTab] = useState("regular_season");
 
@@ -238,6 +248,8 @@ function PlayerPanel({ player, onBack, backLabel }) {
   const columns = isGoalie ? GOALIE_COLUMNS : SKATER_COLUMNS;
   const seasonColumns = isGoalie ? GOALIE_COLUMNS : [...SKATER_COLUMNS, SEASON_TOI];
   const seasonStats = player.season_stats?.[0];
+  // The game log follows the season the profile shows: this season's line, else a former player's last NHL season.
+  const logSeasonId = seasonStats?.season_id ?? (former ? player.last_season_id : undefined);
   const advancedStats = player.advanced_stats;
   const goalieAdvanced = player.goalie_advanced_stats;
 
@@ -278,88 +290,96 @@ function PlayerPanel({ player, onBack, backLabel }) {
         <button className="back-link" onClick={onBack}>&larr; {backLabel}</button>
         <span className="player-topbar-links">
           {!isGoalie && <Link className="player-compare-link" to={`/time-machine?player=${player.player_id}`}>Time machine</Link>}
-          <Link className="player-compare-link" to={`/compare?a=${player.player_id}`}>Compare</Link>
+          <Link className="player-compare-link" to={`/compare?a=${player.player_id}`} state={compareState}>Compare</Link>
         </span>
       </div>
 
-      <section className="player-hero" aria-label={`${player.first_name} ${player.last_name}`}>
-        <div className="player-hero-identity">
-          {player.headshot_url && <img className="player-headshot" src={player.headshot_url} alt="" />}
-          <div className="player-hero-title">
-            <h1>{player.first_name} {player.last_name}</h1>
-            <p className="player-hero-sub">
-              {player.team_abbrev && (
-                <Link className="player-team-link" to={`/teams/${player.team_abbrev}`}>
-                  {player.team_logo_url && <img className="player-team-logo" src={teamLogo(player.team_logo_url)} alt="" />}
-                  {player.team_abbrev}
-                </Link>
-              )}
-              <span>#{player.sweater_number ?? "—"}</span>
-              <span>{POSITION_LABELS[player.position_code] ?? player.position_code}</span>
-              {player.in_hall_of_fame && <span className="player-hof">Hall of Fame</span>}
-            </p>
-            {bio.length > 0 && <p className="player-hero-bio">{bio.join(" · ")}</p>}
-          </div>
-        </div>
-
-        <div className="player-hero-season">
-          <div className="player-hero-season-label">
-            {seasonStats ? `${formatSeasonLabel(seasonStats.season_id)} season` : former ? "NHL career" : "This season"}
-          </div>
-          {!seasonStats && former && careerRegular ? (
-            <>
-              <StatStrip stats={careerRegular} columns={columns} label="NHL career" />
-              <p className="player-former">
-                {player.status === "retired" ? "Retired" : "Not on an NHL roster"} · last NHL season{" "}
-                {formatSeasonLabel(player.last_season_id)}{player.last_team_name ? `, ${player.last_team_name}` : ""}
+      <div className="profile-overview">
+        <section className="player-hero" style={{ "--club": teamColors(player.team_abbrev).accent }} aria-label={`${player.first_name} ${player.last_name}`}>
+          <div className="player-hero-identity">
+            {player.headshot_url && <img className="player-headshot" src={player.headshot_url} alt="" />}
+            <div className="player-hero-title">
+              <h1>{player.first_name} {player.last_name}</h1>
+              <p className="player-hero-sub">
+                {player.team_abbrev && (
+                  <Link className="player-team-link" to={`/teams/${player.team_abbrev}`}>
+                    {player.team_logo_url && <img className="player-team-logo" src={teamLogo(player.team_logo_url)} alt="" />}
+                    {player.team_abbrev}
+                  </Link>
+                )}
+                <span>#{player.sweater_number ?? "—"}</span>
+                <span>{POSITION_LABELS[player.position_code] ?? player.position_code}</span>
+                {player.in_hall_of_fame && <span className="player-hof">Hall of Fame</span>}
               </p>
-            </>
-          ) : seasonStats ? (
-            <>
-              <StatStrip stats={seasonStats} columns={seasonColumns} label="This season" />
-              <WarLine war={player.war} />
-            </>
-          ) : (
-            <p className="muted">No current-season stats are available yet.</p>
-          )}
-        </div>
-      </section>
-
-      {isGoalie && goalieAdvanced && (
-        <Section title="Advanced (all situations)">
-          <div className="player-card">
-            <dl className="stat-strip">
-              {[
-                ["GSAx", formatSigned(goalieAdvanced.gsax), "GSAX"],
-                ["GSAx/60", formatSigned(goalieAdvanced.gsax_per_60, 2), "GSAX60"],
-                ["High-danger GSAx", formatSigned(goalieAdvanced.high_danger_gsax), "HD_GSAX"],
-              ].map(([label, value, term]) => (
-                <div key={label} className="stat-strip-item">
-                  <dt><StatAbbr term={term}>{label}</StatAbbr></dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="player-card-note">
-              {goalieAdvanced.goals_allowed != null && goalieAdvanced.xgoals_against != null
-                ? `${goalieAdvanced.goals_allowed} goals allowed on shots worth ${formatDecimal(goalieAdvanced.xgoals_against, 1)} expected. `
-                : ""}
-              PuckPulse xG, {formatSeasonLabel(goalieAdvanced.season_id)} season
-              {goalieAdvanced.games_played != null ? ` (${goalieAdvanced.games_played} GP)` : ""}.
-            </p>
+              {bio.length > 0 && <p className="player-hero-bio">{bio.join(" · ")}</p>}
+            </div>
           </div>
-        </Section>
+
+          <div className="player-hero-season">
+            <div className="player-hero-season-label">
+              {seasonStats ? `${formatSeasonLabel(seasonStats.season_id)} season` : former ? "NHL career" : "This season"}
+            </div>
+            {!seasonStats && former && careerRegular ? (
+              <>
+                <StatStrip stats={careerRegular} columns={columns} label="NHL career" />
+                <p className="player-former">
+                  {player.status === "retired" ? "Retired" : "Not on an NHL roster"} · last NHL season{" "}
+                  {formatSeasonLabel(player.last_season_id)}{player.last_team_name ? `, ${player.last_team_name}` : ""}
+                </p>
+              </>
+            ) : seasonStats ? (
+              <>
+                <StatStrip stats={seasonStats} columns={seasonColumns} label="This season" />
+                <WarLine war={player.war} />
+              </>
+            ) : (
+              <p className="muted">No current-season stats are available yet.</p>
+            )}
+          </div>
+        </section>
+
+        {isGoalie && goalieAdvanced && (
+          <Section title="Advanced (all situations)">
+            <div className="player-card">
+              <dl className="stat-strip">
+                {[
+                  ["GSAx", formatSigned(goalieAdvanced.gsax), "GSAX"],
+                  ["GSAx/60", formatSigned(goalieAdvanced.gsax_per_60, 2), "GSAX60"],
+                  ["High-danger GSAx", formatSigned(goalieAdvanced.high_danger_gsax), "HD_GSAX"],
+                ].map(([label, value, term]) => (
+                  <div key={label} className="stat-strip-item">
+                    <dt><StatAbbr term={term}>{label}</StatAbbr></dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="player-card-note">
+                {goalieAdvanced.goals_allowed != null && goalieAdvanced.xgoals_against != null
+                  ? `${goalieAdvanced.goals_allowed} goals allowed on shots worth ${formatDecimal(goalieAdvanced.xgoals_against, 1)} expected. `
+                  : ""}
+                PuckPulse xG, {formatSeasonLabel(goalieAdvanced.season_id)} season
+                {goalieAdvanced.games_played != null ? ` (${goalieAdvanced.games_played} GP)` : ""}.
+              </p>
+            </div>
+          </Section>
+        )}
+
+        {!isGoalie && advancedStats && (
+          <Section title="5-on-5 impact" aside={<small>{formatSeasonLabel(advancedStats.season_id)}{advancedStats.games_played != null ? ` · ${advancedStats.games_played} GP` : ""}</small>}>
+            <div className="player-card">
+              <AdvancedRanks playerId={player.player_id} name={player.last_name} stats={advancedStats} ranks={player.advanced_percentiles} />
+            </div>
+          </Section>
+        )}
+      </div>
+
+      {!isGoalie && seasonStats && !advancedStats && (
+        <p className="status-line">5-on-5 impact is unavailable for this season.</p>
       )}
 
-      {!isGoalie && advancedStats && (
-        <Section title="Advanced (5-on-5)">
-          <div className="player-card">
-            <AdvancedRanks stats={advancedStats} ranks={player.advanced_percentiles} />
-            <p className="player-card-note">
-              At 5-on-5. PuckPulse xG and NHL stats, {formatSeasonLabel(advancedStats.season_id)} season
-              {advancedStats.games_played != null ? ` (${advancedStats.games_played} GP)` : ""}.
-            </p>
-          </div>
+      {(seasonStats || former) && (
+        <Section title={`Recent form and game log${logSeasonId ? ` · ${formatSeasonLabel(logSeasonId)}` : ""}`}>
+          <PlayerGameLog player={player} seasonId={logSeasonId} />
         </Section>
       )}
 

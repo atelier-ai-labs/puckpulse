@@ -233,6 +233,89 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
 
 ---
 
+## 2026-12-27 — The agent that taught itself to be boring
+
+**What happened:** The morning post drafter picks one of last night's stories and learns from what I post, edit or
+skip. It felt bland. I had already asked it for variety in its instructions (PP-006) and it had an eval for that. The
+production data said otherwise: 50 of its 52 drafts were Swing of the Night.
+
+**Why:** A feedback loop. It almost always drafted swings, so swings were all I could post, so my history told it I
+liked swings. The history never recorded that I'd had no other choice.
+
+**The fix:** Code, not another instruction. A kind of story drafted two nights running sits the next one out. The new
+`story_finder.py` also gives it more to choose from: finishers far from their expected goals, teams whose record and
+play disagree, and pairs who are better together. Replaying 24 real nights with an agent that takes the swing whenever
+it can, 8 nights now go to something else.
+
+**Statistics worth explaining:**
+- "Unusual" is measured against chance. Each shot is a coin with its own expected-goals value, so the spread is the sum
+  of p(1 - p), and a story needs to be 2 standard deviations out. A flat "3 goals short" would mostly flag volume shooters.
+- With hundreds of players, some will be 2 deviations out by luck alone. So the facts say what happened and tell the
+  agent not to claim why.
+- A player's on-ice share can't show he makes a team better. The pair story needs both players' numbers with and
+  without each other, from the same games.
+
+**Part two, her voice (Mika):** The other half of "boring" was imitation. The drafter was shown its own last two weeks of
+posts as examples, so it copied its own sentence for weeks, typo included ("to ties it for"). Telling it "don't reuse
+these" didn't help while they were still in view. Now it never sees them: it gets only the words I added myself, and code
+rejects any 7 words in a row from a past draft. The small model could state facts but not be funny about them, so this
+one daily call uses a bigger free model, with the small one behind it. In rehearsal both bigger models were unavailable
+and the post still came out, in 9 seconds.
+
+**In an interview:** "My agent learned from my choices, but it had chosen what I could choose from. I found it by
+counting its outputs in production instead of trusting the eval, and moved the rule from the prompt into code."
+
+## 2026-12-27 — A true number in a false sentence
+
+**What happened:** Astra reviewed Mika and got wrong posts past her fact check: one player with another story's goal
+total, one with a teammate's numbers, and 5-on-5 goals called power-play goals. I reproduced 8 of 8.
+
+**Why:** The check asked "does this number appear in the sources?" Every number in those posts did. It never asked what
+the number was. With 8 stories in one prompt, there's nearly always a match somewhere.
+
+**The fix:** `post_claims.py` turns the chosen story into facts that carry their meaning: the value, what it counts,
+whose it is, 5-on-5 or all situations, and which games. A number in the post has to fit one fact on all of them. Other
+stories no longer count as sources, and a lookup counts only if it's about someone in the story. A failed check tells
+the writer what the number really is, so the one rewrite has something to work with.
+
+**Two more changes:**
+- She can say "nothing worth posting". Without that, a dull night gave her two choices: dress up a dull story, or fail.
+  A pass is saved separately from a failure, because they mean different things.
+- She follows up on what she said. The database remembers, not the model: code finds a story I posted, measures only the
+  games since, and hands her "then" and "since" as separate facts.
+
+**Found on the way:** In a live trial she wrote that the Blues' odds fell "without even playing a game". They had lost 8-4
+that night. No number was wrong, so no number check could see it. The real fault was mine: her facts had the odds and
+not the game. Now they include it, and "didn't play" is rejected unless the facts say so.
+
+**The trade-off:** The wording rules are patterns, so they can miss a claim phrased in a new way, and they sometimes
+reject a fair post. I measured both sides: wrong posts it must catch, and posts I had already approved that it must not.
+
+**In an interview:** "Grounding isn't 'the number is in the context'. It's 'this claim matches this fact'. I tested the
+checker against posts I'd approved as well as wrong ones, because a guardrail that rejects good work gets switched off."
+
+## 2026-12-25 — The alert that didn't know about Christmas
+
+**What happened:** The morning data check said the digest failed two days in a
+row. The digest was fine: the NHL was on its Christmas break, so there was
+nothing to write about and it skipped itself on purpose. The check expected a
+new digest every single day.
+
+**Fix:** The check only expects a digest when games finished last night or are
+on today's schedule. A digest that's really missing still raises the alert, and
+the other nightly tables are still checked every day.
+
+**What I learned:**
+- A monitor has to share the job's idea of "nothing to do". Otherwise a correct
+  skip looks exactly like a failure.
+- False alarms cost more than noise: they teach you to ignore the real ones.
+- "The alert fired" and "the job failed" are two claims. Check the job's own log
+  before fixing the job.
+
+**Interview angle:** "Tell me about a false positive in your monitoring."
+
+---
+
 ## 2026-12-08 — Why Google called every player page a copy
 
 **What happened.** The Nov 15 canonical fix worked: Search Console now lists 427 copies

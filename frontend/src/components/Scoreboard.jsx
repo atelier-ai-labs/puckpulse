@@ -1,31 +1,12 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_BASE } from "../config.js";
-import { phase, sortGames, statusLabel } from "./gameStatus.js";
+import { phase, sortGames, stateKey, statusLabel, statusParts } from "./gameStatus.js";
 import { teamLogo } from "../utils/teamLogo.js";
-import { todayISO } from "../utils/dates.js";
-import { cachedResponse, rememberResponse } from "../utils/responseCache.js";
+import { useSchedule } from "../hooks/useSchedule.js";
 import { nhlVideoUrl } from "../utils/highlights.js";
 import { pregameChance } from "../utils/seasonSim.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
-import FavoriteStar from "./FavoriteStar.jsx";
-import GameHero from "./GameHero.jsx";
-import GameLineups from "./GameLineups.jsx";
-import PregameWinBar from "./PregameWinBar.jsx";
-import ShotMap from "./ShotMap.jsx";
-import WhatToWatch from "./WhatToWatch.jsx";
-import { whatToWatch } from "../utils/whatToWatch.js";
-
-const wide = () => window.matchMedia?.("(min-width: 800px)");
-function watchWidth(notify) {
-  const media = wide();
-  media?.addEventListener("change", notify);
-  return () => media?.removeEventListener("change", notify);
-}
-const isWide = () => wide()?.matches ?? false;
-
-const scoresUrl = (date) => `${API_BASE}/games/date/${date || todayISO()}`;
-const gamesIn = (response) => (Array.isArray(response?.games) ? response.games : undefined);
+import { teamColors } from "../utils/teamColors.js";
 
 // Every card shows a US network (ESPN+/HULU/Disney+ -> ESPN+, TNT/HBO MAX -> TNT, ESPN+ when there's no
 // US national), then the Canadian national one (SN family preferred over TVAS) if any.
@@ -42,14 +23,30 @@ function networks(game, usOnly = false) {
   return caName ? `${usName} · ${caName}` : usName;
 }
 
+// The row's status column: period over clock, with a small green dot while the puck is in play.
+// Intermission and finals stay neutral (no red); upcoming shows the puck-drop time.
+export function StatusStack({ game, tv = "", className = "game-card-status" }) {
+  const p = phase(game);
+  const [top, bottom] = statusParts(game);
+  const playing = p === "live" && !game.clock?.inIntermission;
+  return (
+    <span className={`${className} status-${stateKey(game)}`}>
+      <span className="status-top">{playing && <span className="live-dot" aria-hidden="true" />}{top}</span>
+      {bottom && <span className="status-bottom">{bottom}</span>}
+      {tv && <span className="game-card-tv">{tv}</span>}
+    </span>
+  );
+}
+
+const nickname = (team) => team?.commonName?.default || team?.name?.default || team?.abbrev || "—";
+
 // chance: PuckPulse's pregame chance for this team (upcoming games only).
-function TeamLine({ team, phase: gamePhase, isWinner, isLoser, chance }) {
+function TeamLine({ side, team, phase: gamePhase, isWinner, isLoser, chance }) {
   const showScore = gamePhase !== "upcoming";
   return (
-    <span className={`game-card-team${isWinner ? " is-winner" : ""}${isLoser ? " is-loser" : ""}`}>
+    <span className={`game-card-team game-card-team-${side}${isWinner ? " is-winner" : ""}${isLoser ? " is-loser" : ""}`}>
       {team?.logo ? <img className="game-card-logo" src={teamLogo(team.logo)} alt="" /> : <span className="game-card-logo" />}
-      <span className="game-card-abbrev">{team?.abbrev || "—"}</span>
-      <span className="gc-nickname">{team?.name?.default || team?.commonName?.default || team?.abbrev}</span>
+      <span className="gc-nickname">{nickname(team)}</span>
       {gamePhase === "upcoming" && team?.record && <span className="game-card-record">{team.record}</span>}
       {showScore && <strong className="game-card-score">{team?.score ?? 0}</strong>}
       {!showScore && chance != null && <span className="game-card-chance">{Math.round(chance * 100)}%</span>}
@@ -57,6 +54,7 @@ function TeamLine({ team, phase: gamePhase, isWinner, isLoser, chance }) {
   );
 }
 
+// mine: the followed team in this game (main team first), whose color runs down the row's left edge.
 function GameCard({ game, onOpen, mine, inputs, selected }) {
   const p = phase(game);
   const away = game.awayTeam;
@@ -67,7 +65,9 @@ function GameCard({ game, onOpen, mine, inputs, selected }) {
   const tv = p === "final" ? "" : networks(game, p === "live");
   const recap = p === "final" ? nhlVideoUrl(game.threeMinRecap) : null;
   const chance = p === "upcoming" ? pregameChance(inputs, game.gameDate, home?.abbrev, away?.abbrev) : null;
+  const result = p !== "upcoming" && away?.score != null && home?.score != null ? ", " + away.score + " to " + home.score : "";
   const odds = chance ? `, PuckPulse: ${away?.abbrev} ${Math.round((1 - chance.home) * 100)}%, ${home?.abbrev} ${Math.round(chance.home * 100)}%` : "";
+  const colors = mine ? teamColors(mine) : null;
 
   return (
     <div className="game-card-wrap">
@@ -75,17 +75,16 @@ function GameCard({ game, onOpen, mine, inputs, selected }) {
         className={`scoreboard-game game-card-${p}${mine ? " game-card-mine" : ""}`}
         type="button"
         onClick={onOpen}
-        aria-pressed={selected}
-        aria-label={`${away?.abbrev} at ${home?.abbrev}, ${statusLabel(game)}${odds}`}
+        style={colors ? { "--team-accent": colors.accent, "--team-panel": colors.panel } : undefined}
+        aria-current={selected ? "true" : undefined}
+        aria-label={`${away?.abbrev} at ${home?.abbrev}, ${statusLabel(game)}${result}${odds}${mine ? ", your team" : ""}`}
       >
-        <span className="game-card-status">
-          {p === "live" && <span className="live-dot" />}
-          {statusLabel(game)}
-          {tv && <span className="game-card-tv">{tv}</span>}
-          {mine && <FavoriteStar />}
+        <span className="game-card-teams">
+          <TeamLine side="away" team={away} phase={p} isWinner={decided && awayWon} isLoser={decided && !awayWon} chance={chance && 1 - chance.home} />
+          <TeamLine side="home" team={home} phase={p} isWinner={decided && !awayWon} isLoser={decided && awayWon} chance={chance?.home} />
         </span>
-        <TeamLine team={away} phase={p} isWinner={decided && awayWon} isLoser={decided && !awayWon} chance={chance && 1 - chance.home} />
-        <TeamLine team={home} phase={p} isWinner={decided && !awayWon} isLoser={decided && awayWon} chance={chance?.home} />
+        <StatusStack game={game} tv={tv} />
+        <svg className="game-card-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" /></svg>
       </button>
       {/* A sibling, not inside the button: links can't nest in buttons. */}
       {recap && (
@@ -105,6 +104,12 @@ const pinRank = (game, pinTeams) => {
   return ranks.length ? Math.min(...ranks) : -1;
 };
 
+// The followed team playing in this game (the higher-ranked one if both are followed), or null.
+const pinnedTeam = (game, pinTeams) => {
+  const rank = pinRank(game, pinTeams);
+  return rank >= 0 ? pinTeams[rank] : null;
+};
+
 function orderGames(games, pinTeams) {
   const sorted = sortGames(games);
   if (!pinTeams.length) return sorted;
@@ -118,38 +123,16 @@ function orderGames(games, pinTeams) {
 // keeps showing last night's games until late morning, which put
 // yesterday's finals under today's date.
 // pinTeams: the followed teams, main first; their games lead the list.
-export default function Scoreboard({ date = null, pinTeams = [] }) {
+// empty: what to show once the day has answered with no games (PP-021's off day).
+export default function Scoreboard({ date = null, pinTeams = [], aside = null, empty = null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const desktop = useSyncExternalStore(watchWidth, isWide);
-  const [selection, setSelection] = useState(location.state?.gameId);
-  // Coming back from a box score: show the scores we just had, then refresh.
-  // The cache holds the API's response as-is ({games: [...]}), the same as
-  // useFetchWithStatus, since the pick'em page fetches this URL too.
-  const [games, setGames] = useState(() => gamesIn(cachedResponse(scoresUrl(date))) ?? []);
-  const [status, setStatus] = useState(() => (gamesIn(cachedResponse(scoresUrl(date))) ? "ready" : "loading"));
-  useEffect(() => {
-    let active = true;
-    // Re-read "today" on each refresh, so a page left open past midnight moves on.
-    const load = () => {
-      const url = scoresUrl(date);
-      return fetch(url)
-        .then((response) => {
-          if (!response.ok) throw new Error("scoreboard unavailable");
-          return response.json();
-        })
-        .then((data) => {
-          if (!active) return;
-          rememberResponse(url, data);
-          setGames(gamesIn(data) ?? []);
-          setStatus("ready");
-        })
-        .catch(() => active && setStatus("error"));
-    };
-    load();
-    const timer = date ? null : window.setInterval(load, 60_000);
-    return () => { active = false; if (timer) window.clearInterval(timer); };
-  }, [date]);
+  // The game we came back from stays marked, by ID, through clock updates and re-sorting.
+  const selection = location.state?.gameId;
+  // The shell and this page share one subscription per day (PP-026), so
+  // switching tabs never starts a second request or timer. Coming back from a
+  // box score shows the scores we just had, then refreshes.
+  const { games, status, updatedAt, retry } = useSchedule(date);
 
   // PuckPulse's pregame chances for upcoming games: the same model inputs the
   // game page and pick'em use (small, and cached), fetched only when needed.
@@ -157,59 +140,42 @@ export default function Scoreboard({ date = null, pinTeams = [] }) {
   const { data: inputs } = useFetchWithStatus(anyUpcoming ? `${API_BASE}/season-sim` : null);
 
   // Remember which day we came from, so the box score's back link returns there.
-  // Tonight's games that haven't started open their section of Tonight (PP-011):
-  // the facts for tonight's decision, with a link on to the full preview.
   const openGame = (game) => {
     const from = `${location.pathname}${location.search}`;
-    if (!date && phase(game) === "upcoming") navigate(`/tonight#game-${game.id}`, { state: { from, via: "scoreboard" } });
-    else navigate(`/games/${game.id}`, { state: { from } });
+    navigate(`/games/${game.id}`, { state: { from } });
   };
 
   const ordered = orderGames(games, pinTeams);
-  const current = ordered.find((g) => g.id === selection) || ordered[0];
-  // On phones the compact cards still take you straight to the full game.
-  const split = desktop && Boolean(current);
-  const scheduled = current && phase(current) === "upcoming";
-  const chance = scheduled && pregameChance(inputs, current.gameDate, current.homeTeam?.abbrev, current.awayTeam?.abbrev);
-  // The selected upcoming game's Tonight facts, for its "What to watch" line (PP-016). Only fetched for the
-  // desktop pregame surface; a missing board just hides the insight.
-  const { data: tonight } = useFetchWithStatus(split && scheduled ? `${API_BASE}/tonight?date=${date || todayISO()}` : null);
-  const insight = split && scheduled
-    ? whatToWatch(tonight?.games?.[String(current.id)], { away: current.awayTeam?.abbrev, home: current.homeTeam?.abbrev })
-    : null;
+  // Every row opens its game directly, at every width; the side column (desktop) holds Beat the Pulse + swing.
+  const split = ordered.length > 0;
 
   return (
     <section className={split ? "scoreboard gc-split" : "scoreboard"} aria-label="Today's NHL scoreboard">
       {status === "loading" && <p className="scoreboard-empty">Loading games…</p>}
-      {status === "error" && <p className="scoreboard-empty status-error">Scores are unavailable right now.</p>}
-      {status === "ready" && games.length === 0 && (
+      {status === "error" && (
+        <p className="scoreboard-empty status-error" role="alert">
+          Scores are unavailable right now. <button type="button" className="link-button" onClick={retry}>Retry</button>
+        </p>
+      )}
+      {status === "stale" && (
+        <p className="scoreboard-empty status-error" role="status">
+          Showing the last scores we had{updatedAt ? `, from ${new Date(updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.{" "}
+          <button type="button" className="link-button" onClick={retry}>Retry</button>
+        </p>
+      )}
+      {status === "ready" && games.length === 0 && !empty && (
         <p className="scoreboard-empty">{date ? "No games on this day." : "No games scheduled today."}</p>
       )}
       <div className="scoreboard-games">
         {ordered.map((game) => (
-          <GameCard key={game.id} game={game} mine={pinRank(game, pinTeams) >= 0} inputs={inputs}
-            selected={split ? current.id === game.id : undefined}
-            onOpen={() => split ? setSelection(game.id) : openGame(game)} />
+          <GameCard key={game.id} game={game} mine={pinnedTeam(game, pinTeams)} inputs={inputs}
+            selected={game.id === selection}
+            onOpen={() => openGame(game)} />
         ))}
       </div>
-      {split && (
-        <div className="gc gc-feature" key={current.id}>
-          <GameHero game={current} awayRecord={current.awayTeam.record} homeRecord={current.homeTeam.record} />
-          {scheduled ? (
-            <div className="gc-preview">
-              <strong>{networks(current)}</strong>
-              <PregameWinBar away={current.awayTeam.abbrev} home={current.homeTeam.abbrev} chance={chance} />
-              <WhatToWatch insight={insight} />
-              <GameLineups gameId={current.id} away={current.awayTeam} home={current.homeTeam} projectedOnly />
-            </div>
-          ) : (
-            <ShotMap game={current} live={phase(current) === "live"} compact />
-          )}
-          <button type="button" className="gc-open" onClick={() => openGame(current)}>
-            {scheduled ? "Game preview" : "Full game center"} →
-          </button>
-        </div>
-      )}
+      {status === "ready" && games.length === 0 && empty}
+      {/* Beside the list on desktop (Beat the Pulse, then the swing); under it on a phone. */}
+      {split ? <div className="scores-side">{aside}</div> : aside}
     </section>
   );
 }

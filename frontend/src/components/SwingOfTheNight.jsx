@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import GameLink from "./GameLink.jsx";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import ShareButton from "./ShareButton.jsx";
@@ -38,14 +38,14 @@ export default function SwingOfTheNight() {
   const headline = `${goal.scorer || goal.team} ${goal.effect} with ${goal.when}`;
   return (
     <section className="swing-card" aria-label="Swing of the Night">
-      <Link className="swing-main" to={`/games/${game.id}`}>
+      <GameLink className="swing-main" gameId={game.id}>
         <Sparkline points={data.points} goal={goal} />
         <span className="swing-text">
           <span className="swing-eyebrow">Swing of the Night <span className="nowrap">· {day}</span></span>
           <strong>{headline}</strong>
           <span className="swing-detail">{goal.team} {pct(goal.before)} → {pct(goal.after)} to win · Final {final}</span>
         </span>
-      </Link>
+      </GameLink>
       <ShareButton url={`https://puckpulse.io/s/${data.date}`} title={`Swing of the Night: ${headline}`}
                    image={`${API_BASE}/og/swing/${data.date}.png`}
                    event="share-swing" label="Share Swing of the Night" />

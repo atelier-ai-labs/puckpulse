@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import GameLink from "../components/GameLink.jsx";
 import { API_BASE } from "../config.js";
 import { useFetchWithStatus } from "../hooks/useFetchWithStatus.js";
 import { useMyBets } from "../hooks/useMyBets.js";
@@ -93,9 +94,9 @@ function BetCard({ game, board, tracked, onTrack }) {
   return (
     <li className={open ? "bets-card" : "bets-card bets-card-closed"}>
       <div className="bets-head">
-        <Link to={`/games/${game.id}`} className="bets-matchup">
+        <GameLink gameId={game.id} className="bets-matchup">
           {away} <span className="bets-at">@</span> {home}
-        </Link>
+        </GameLink>
         <span className="bets-time">{open ? startTime(game.startTimeUTC) : game.gameState === "LIVE" || game.gameState === "CRIT" ? "Live" : "Final"}</span>
       </div>
       <WinChance away={away} home={home} chance={board.moneyline.away.model ?? board.moneyline.away.ours} />

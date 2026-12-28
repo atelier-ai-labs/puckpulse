@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Scoreboard from "./Scoreboard.jsx";
-import { sortGames, statusLabel } from "./gameStatus.js";
+import { sortGames, statusLabel, statusParts } from "./gameStatus.js";
 import { rememberResponse } from "../utils/responseCache.js";
 import { API_BASE } from "../config.js";
 import { todayISO } from "../utils/dates.js";
@@ -116,7 +116,7 @@ describe("Scoreboard", () => {
   it("shows live games first, with scores and the clock", async () => {
     const cards = await renderWith([upcoming, finalOT, live]);
 
-    expect(cards[0]).toHaveAccessibleName("PIT at WSH, 2nd · 12:34");
+    expect(cards[0]).toHaveAccessibleName("PIT at WSH, 2nd · 12:34, 1 to 2");
     expect(cards[0]).toHaveClass("game-card-live");
     expect(within(cards[0]).getByText("2")).toBeInTheDocument();
   });
@@ -174,7 +174,7 @@ describe("Scoreboard", () => {
 describe("Scoreboard with a favorite team", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("pins your team's game first and stars it", async () => {
+  it("pins your team's game first and marks it", async () => {
     const { render, screen } = await import("@testing-library/react");
     const { MemoryRouter } = await import("react-router-dom");
     const game = (id, away, home, start) => ({ id, gameState: "FUT", startTimeUTC: start, awayTeam: { abbrev: away }, homeTeam: { abbrev: home } });
@@ -213,9 +213,9 @@ describe("Scoreboard with a favorite team", () => {
 });
 
 describe("Scoreboard taps (PP-011)", () => {
-  // These are phone taps. In the desktop split view a click selects the game in place.
+  // Rows navigate directly at every width; run these at the desktop width.
   beforeEach(() => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -238,8 +238,8 @@ describe("Scoreboard taps (PP-011)", () => {
     return screen.getByTestId("where").textContent;
   }
 
-  it("opens a game that hasn't started in its section of Tonight", async () => {
-    expect(await tap(/UTA at BOS/)).toBe("/tonight#game-1");
+  it("opens a game that hasn't started straight in Game Center", async () => {
+    expect(await tap(/UTA at BOS/)).toBe("/games/1");
   });
 
   it("still opens a live game's box score", async () => {
@@ -248,5 +248,67 @@ describe("Scoreboard taps (PP-011)", () => {
 
   it("opens the game page for another day's games", async () => {
     expect(await tap(/UTA at BOS/, { date: "2026-10-08" })).toBe("/games/1");
+  });
+
+  it("lists the whole slate with no All/Live control or section heading", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ games: [upcoming, live, finalOT] }) });
+    render(<MemoryRouter><Scoreboard date="2026-10-07" /></MemoryRouter>);
+    expect(await screen.findAllByRole("button", { name: / at / })).toHaveLength(3);
+    expect(screen.queryByRole("group", { name: "Filter games" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(All|Live)/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Around the NHL" })).toBeNull();
+  });
+});
+
+describe("Scoreboard stacked rows", () => {
+  async function renderWith(games, props = {}) {
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ games }) });
+    render(<MemoryRouter><Scoreboard {...props} /></MemoryRouter>);
+    return screen.findAllByRole("button", { name: / at / });
+  }
+
+  it("stacks away over home with nicknames, aligned scores, and period over clock with a green dot", async () => {
+    const [card] = await renderWith([{
+      ...live, periodDescriptor: REG(3), clock: { timeRemaining: "14:45" },
+      awayTeam: { abbrev: "TBL", name: { default: "Lightning" }, score: 1 },
+      homeTeam: { abbrev: "FLA", name: { default: "Panthers" }, score: 3 },
+    }]);
+    expect(card).toHaveAccessibleName("TBL at FLA, 3rd · 14:45, 1 to 3");
+    const [away, home] = card.querySelectorAll(".game-card-team");
+    expect(away).toHaveTextContent("Lightning1");
+    expect(home).toHaveTextContent("Panthers3");
+    expect(card.querySelector(".status-top")).toHaveTextContent("3rd");
+    expect(card.querySelector(".status-top .live-dot")).not.toBeNull();
+    expect(card.querySelector(".status-bottom")).toHaveTextContent("14:45");
+  });
+
+  it("shows intermission as period over INT, with no live dot", async () => {
+    const [card] = await renderWith([{ ...live, periodDescriptor: REG(1), clock: { inIntermission: true } }]);
+    expect(card.querySelector(".game-card-status")).toHaveClass("status-intermission");
+    expect(card.querySelector(".status-top")).toHaveTextContent("1st");
+    expect(card.querySelector(".status-bottom")).toHaveTextContent("INT");
+    expect(card.querySelector(".live-dot")).toBeNull();
+  });
+
+  it("falls back to the abbreviation when a nickname is missing", async () => {
+    const [card] = await renderWith([live]);
+    expect(card.querySelector(".gc-nickname")).toHaveTextContent("PIT");
+  });
+
+  it("runs the followed team's color down the left edge and says so in the name", async () => {
+    const [card] = await renderWith([live], { pinTeams: ["WSH"] });
+    expect(card).toHaveClass("game-card-mine");
+    expect(card).toHaveAccessibleName("PIT at WSH, 2nd · 12:34, 1 to 2, your team");
+    expect(card.style.getPropertyValue("--team-accent")).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe("statusParts", () => {
+  it("splits the status into two short lines", () => {
+    expect(statusParts(live)).toEqual(["2nd", "12:34"]);
+    expect(statusParts({ ...live, clock: { inIntermission: true } })).toEqual(["2nd", "INT"]);
+    expect(statusParts(finalOT)).toEqual(["Final", "OT"]);
+    expect(statusParts({ ...finalOT, gameOutcome: { lastPeriodType: "REG" } })).toEqual(["Final", ""]);
+    expect(statusParts(upcoming)[1]).toBe("");
   });
 });

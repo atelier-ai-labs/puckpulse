@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import ComparePage from "./ComparePage.jsx";
 import { clearResponseCache } from "../utils/responseCache.js";
@@ -31,6 +32,45 @@ function renderAt(search) {
     </MemoryRouter>,
   );
 }
+
+describe("ComparePage return and compatibility", () => {
+  beforeEach(() => clearResponseCache());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("offers a way back to the profile it was opened from, and keeps it after picking", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).includes("/players/search")) {
+        return { ok: true, json: async () => ({ players: [
+          { player_id: 8451033, name: "Patrick Roy", position_code: "G", active: false, last_season_id: 20022003 },
+          { player_id: 8447400, name: "Wayne Gretzky", position_code: "C", active: false, last_season_id: 19981999 }] }) };
+      }
+      const id = String(url).match(/\/players\/(\d+)$/)?.[1];
+      return { ok: Boolean(PLAYERS[id]), json: async () => PLAYERS[id] };
+    });
+    // History: roster -> profile -> compare. Back must land on the profile, and one more back on the roster.
+    render(
+      <MemoryRouter initialEntries={["/teams/EDM", "/players/8478402",
+        { pathname: "/compare", search: "?a=8478402",
+          state: { returnTo: { pathname: "/players/8478402", state: { from: "roster" } }, backLabel: "Back to McDavid" } }]}
+                    initialIndex={2}>
+        <Routes>
+          <Route path="/compare" element={<ComparePage />} />
+          <Route path="/players/:id" element={<p>Profile page</p>} />
+          <Route path="/teams/:abbrev" element={<p>Roster page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: /Back to McDavid/ })).toBeInTheDocument();
+    await userEvent.type(await screen.findByLabelText("Player 2"), "roy");
+    // A goalie can't be compared with a skater: shown, but not selectable.
+    expect(await screen.findByRole("button", { name: /Patrick Roy/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Wayne Gretzky/ })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: /Wayne Gretzky/ }));
+    const back = await screen.findByRole("button", { name: /Back to McDavid/ });
+    await userEvent.click(back);
+    expect(await screen.findByText("Profile page")).toBeInTheDocument();
+  });
+});
 
 describe("ComparePage", () => {
   beforeEach(() => clearResponseCache());

@@ -3,13 +3,22 @@ import { useSearchParams } from "react-router-dom";
 import GameCalendar from "../components/GameCalendar.jsx";
 import Scoreboard from "../components/Scoreboard.jsx";
 import MyTeamCard, { TeamPicker } from "../components/MyTeamCard.jsx";
+import OffDay from "../components/OffDay.jsx";
 import PickemCard from "../components/PickemCard.jsx";
 import SwingOfTheNight from "../components/SwingOfTheNight.jsx";
 import TopHeadlines from "../components/TopHeadlines.jsx";
+import { phase } from "../components/gameStatus.js";
+import { useSchedule } from "../hooks/useSchedule.js";
 import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
-import { isValidISODate, longDateLabel, relativeDayLabel, shiftDate, todayISO } from "../utils/dates.js";
+import { setSelectedDate } from "../utils/selectedDate.js";
+import { isValidISODate, longDateLabel, relativeDayLabel, shiftDate, shortDateLabel, todayISO } from "../utils/dates.js";
 
 const UNDO_MS = 8000;
+const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone?.replace(/_/g, " ") || "your local time";
+// "EST", "PST", or "GMT+1" where there's no common abbreviation.
+const timeZoneShort = () =>
+  new Intl.DateTimeFormat([], { timeZoneName: "short" }).formatToParts(new Date()).find((part) => part.type === "timeZoneName")?.value
+  || "Local";
 
 // The selected day lives in the URL (/?date=2026-10-06), so the back
 // button, refreshes, and shared links all keep it. No date = today.
@@ -28,6 +37,13 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
   const param = searchParams.get("date");
   const date = isValidISODate(param) ? param : today;
   const isToday = date === today;
+  useEffect(() => { setSelectedDate(isToday ? null : date); }, [date, isToday]);
+  const { games: dayGames, status: dayStatus } = useSchedule(isToday ? null : date);
+  // One quiet, non-interactive line: "● 8 live · 3 upcoming · 2 final". The whole slate is always
+  // listed (an old ?filter=live link is simply ignored); live games already sort first.
+  const counts = dayStatus === "ready" || dayStatus === "stale"
+    ? ["live", "upcoming", "final"].map((p) => [p, dayGames.filter((g) => phase(g) === p).length]).filter(([, n]) => n > 0)
+    : [];
   const [calendarOpen, setCalendarOpen] = useState(false);
   const closeCalendar = useCallback(() => setCalendarOpen(false), []);
 
@@ -38,38 +54,55 @@ function ScoresPage({ standings = [], playoffOddsByTeam = {} }) {
 
   return (
     <main className="page">
-      <div className="page-header scores-header">
-        <h1>Scores</h1>
-        <div className="date-bar" role="group" aria-label="Choose a day">
-          <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, -1))} aria-label="Previous day">‹</button>
-          <div className="date-bar-picker-wrap">
-            <button
-              type="button"
-              className="date-bar-picker"
-              aria-haspopup="dialog"
-              aria-expanded={calendarOpen}
-              aria-label={`${relativeDayLabel(date, today)}, open calendar`}
-              onClick={() => setCalendarOpen((open) => !open)}
-            >
-              {relativeDayLabel(date, today)}
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
-            </button>
-            {calendarOpen && (
-              <GameCalendar value={date} today={today} onSelect={goTo} onClose={closeCalendar} />
+      <div className="scores-intro">
+        <div className="page-header scores-header">
+          <h1>Scores</h1>
+          <div className="date-bar" role="group" aria-label="Choose a day">
+            <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, -1))} aria-label="Previous day">‹</button>
+            <div className="date-bar-picker-wrap">
+              <button
+                type="button"
+                className="date-bar-picker"
+                aria-haspopup="dialog"
+                aria-expanded={calendarOpen}
+                aria-label={`${relativeDayLabel(date, today)}, open calendar`}
+                onClick={() => setCalendarOpen((open) => !open)}
+              >
+                {relativeDayLabel(date, today)}
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+              </button>
+              {calendarOpen && (
+                <GameCalendar value={date} today={today} onSelect={goTo} onClose={closeCalendar} />
+              )}
+            </div>
+            <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, 1))} aria-label="Next day">›</button>
+            {!isToday && (
+              <button type="button" className="date-bar-today" onClick={() => goTo(today)}>Today</button>
             )}
           </div>
-          <button type="button" className="date-bar-step" onClick={() => goTo(shiftDate(date, 1))} aria-label="Next day">›</button>
-          {!isToday && (
-            <button type="button" className="date-bar-today" onClick={() => goTo(today)}>Today</button>
-          )}
         </div>
+        {isToday && <PickemCard />}
+        {/* Scores first: the games lead, with your team's game pinned to the top.
+            Your team's card and the headlines follow; the morning digest lives on News. */}
+        <p className="scores-count">
+          <span className="scores-count-tally">
+            {counts.map(([p, n], i) => (
+              <span key={p} className={`scores-count-${p}`}>
+                {i > 0 && <span aria-hidden="true"> · </span>}
+                {p === "live" && <span className="live-dot" aria-hidden="true" />}
+                <strong>{n}</strong> {p}
+              </span>
+            ))}
+          </span>
+          <span className="scores-count-when" title={`${longDateLabel(date)} · times in ${timeZoneName()}`}>
+            {shortDateLabel(date)} · <abbr title={`Times in ${timeZoneName()}`}>{timeZoneShort()}</abbr>
+          </span>
+        </p>
       </div>
-      {/* Scores first: the games lead, with your team's game pinned to the top.
-          Your team's card and the headlines follow; the morning digest lives on News. */}
-      <p className="page-subtitle scores-date">{longDateLabel(date)}</p>
-      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following} />
-      {isToday && <PickemCard />}
-      {isToday && <SwingOfTheNight />}
+      <Scoreboard key={date} date={isToday ? null : date} pinTeams={following}
+        aside={isToday ? <div className="scores-aside"><SwingOfTheNight /></div> : null}
+        empty={<OffDay date={date} boardDate={isToday ? null : date} today={today} following={following}
+          teams={standings} />} />
       {myTeams.length > 0 ? (
         <MyTeamCard followed={myTeams} oddsByTeam={playoffOddsByTeam} teams={standings}
                     onUnfollow={(team, before) => setUndo({ team, before })} />

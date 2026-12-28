@@ -55,6 +55,10 @@
 .player-section-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 var(--gutter) 10px; }
 .player-section-header h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .player-card { margin: 0 var(--gutter); padding: 16px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.player-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 var(--gutter) 10px; }
+.player-form-line { margin: 0; font-size: 13px; color: var(--text-dim); }
+.player-form-line strong { color: var(--text); }
+.player-log-empty { margin: 0 var(--gutter); }
 .player-card-note { margin: 12px 0 0; color: var(--text-dim); font-size: 12px; }
 .player-stats-table tbody tr { cursor: default; }
 .player-stats-table tbody tr:hover { background: none; }
@@ -96,7 +100,6 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.leaderboard-mobile-list { display: none; }
 .sortable-col { cursor: pointer; user-select: none; }
 .sortable-col:hover { color: var(--text); }
 .sortable-col-active { color: var(--accent); }
@@ -144,3 +147,53 @@
 .player-hof { padding: 2px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
 .player-former { margin: 10px 0 0; color: var(--text-dim); font-size: 13px; }
 .player-war .player-card-note { margin-top: 6px; }
+.players-heading { display: flex; align-items: center; justify-content: space-between; }
+.players-heading small { color: var(--text-dim); font-size: 13px; }
+.players-phone { display: none; }
+.player-count { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 0 var(--gutter) 8px; }
+.player-count .status-line { padding: 0; margin: 0; overflow-wrap: anywhere; }
+.goalie-minimum { flex: none; min-height: 40px; color: var(--text-dim); background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 0 10px; font-size: 12px; cursor: pointer; }
+.goalie-minimum[aria-pressed=true] { color: var(--accent); border-color: currentColor; background: var(--accent-soft); }
+.leaderboard-table-card .team-name { color: var(--text); font-size: 13px; font-weight: 600; }
+.leaderboard-group-tabs .division-tab { text-transform: lowercase; }
+.leaderboard-group-tabs .division-tab::first-letter { text-transform: uppercase; }
+.leaderboard-table-card .leaderboard-team-logo { transform: scale(1.4); }
+@media (max-width: 640px) {
+  .leaderboard-group-tabs .division-tab, .leaderboard-panel .leaderboard-search, .player-form .view-toggle-btn { min-height: 42px; }
+}
+.player-stats-table a { color: var(--accent); text-underline-offset: 3px; }
+
+.profile-overview { margin: 0 var(--gutter) 18px; display: grid; gap: 16px; }
+.profile-overview > *, .profile-overview .player-card { margin: 0; min-width: 0; }
+.profile-overview .player-hero { background: linear-gradient(115deg, color-mix(in srgb, var(--club) 12%, transparent), transparent 65%), var(--card); }
+.profile-overview .player-hero-title h1 { font: 800 32px/1.06 var(--font-display); }
+.profile-overview .player-team-logo { transform: scale(1.35); }
+.profile-overview .player-hero-season { padding-top: 12px; margin-top: 12px; }
+.profile-overview .player-section-header { margin: 0 0 8px; }
+.profile-overview .player-section-header h2 { font: 700 22px/1.1 var(--font-display); text-transform: none; letter-spacing: 0; }
+.profile-overview .player-section-header small, .impact-caption { color: var(--text-dim); font-size: 12px; }
+.impact-summary { font-size: 14px; line-height: 1.45; margin: 0 0 14px; }
+.impact-meter { display: grid; align-items: center; grid-template-columns: 1fr 36px; gap: 8px; font-size: 13px; text-align: right; }
+.impact-caption { margin: 10px 0 0; }
+.impact-extra { margin: 10px 0 0; border-top: 1px solid var(--border); }
+.impact-extra summary { cursor: pointer; padding-block: 12px; color: var(--text-dim); font-size: 13px; }
+.impact-extra[open] { padding-bottom: 12px; }
+.profile-dna-link { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; padding: 10px; min-height: 44px; color: var(--accent); background: var(--accent-soft); border-radius: 9px; text-decoration: none; font-size: 13px; font-weight: 700; }
+.profile-dna-link span { font-size: 12px; font-weight: 500; }
+.player-panel > .status-line { margin-bottom: 16px; }
+@media (min-width: 800px) {
+  .profile-overview:has(.player-section) { grid-template-columns: 1fr 1.1fr; align-items: start; }
+  .profile-overview:has(.player-section) .player-hero { align-self: stretch; display: grid; align-content: center; }
+  .profile-overview .player-hero .stat-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .profile-overview .player-section { border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 20px; }
+  .profile-overview .player-card { padding: 0; border: 0; }
+}
+@media (max-width: 640px) {
+  .profile-overview .player-hero-title h1 { font-size: 27px; }
+  .profile-overview .stat-strip { gap: 8px 6px; }
+  .profile-overview .player-card .stat-strip { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .profile-overview .adv-ranks { gap: 10px; }
+  .profile-overview .adv-rank { gap: 2px; }
+  .profile-overview .player-war { font-size: 12px; }
+  .profile-overview .player-hero { padding: 12px; }
+}

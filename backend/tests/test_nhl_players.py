@@ -108,6 +108,37 @@ class TestApi:
         assert client.get("/players/search?q=a").status_code == 422
 
 
+class TestGameLog:
+    SKATER = {"seasonId": 20262027, "gameLog": [
+        {"gameId": 1, "gameDate": "2026-12-20", "teamAbbrev": "OTT", "homeRoadFlag": "R", "opponentAbbrev": "CHI",
+         "goals": 0, "assists": 1, "points": 1, "plusMinus": -1, "shots": 1, "pim": 0, "toi": "16:55"}]}
+    GOALIE = {"seasonId": 20262027, "gameLog": [
+        {"gameId": 2, "gameDate": "2026-10-09", "teamAbbrev": "NYR", "homeRoadFlag": "H", "opponentAbbrev": "WSH",
+         "gamesStarted": 1, "shotsAgainst": 14, "goalsAgainst": 1, "savePctg": 0.928571, "shutouts": 0, "toi": "28:20"}]}
+
+    def test_skater_and_goalie_rows_keep_their_own_metrics(self):
+        skater = nhl_players.game_log(self.SKATER)["games"][0]
+        goalie = nhl_players.game_log(self.GOALIE)["games"][0]
+        assert skater["points"] == 1 and "save_pctg" not in skater and skater["home"] is False
+        assert goalie["save_pctg"] == 0.928571 and "points" not in goalie and goalie["home"] is True
+
+    def test_empty_log(self):
+        assert nhl_players.game_log({"seasonId": 20262027}) == {"season_id": 20262027, "games": []}
+
+    def test_endpoint_uses_the_requested_season_and_returns_empty_for_unknown(self, client, monkeypatch):
+        seen = []
+
+        def fake(player_id, season=None):
+            seen.append(season)
+            if player_id == 1:
+                raise nhl_players.PlayerNotFound(player_id)
+            return self.SKATER
+        monkeypatch.setattr(nhl_players, "fetch_game_log", fake)
+        assert client.get("/players/8477492/game-log?season=20242025").json()["games"][0]["game_id"] == 1
+        assert seen == [20242025]
+        assert client.get("/players/1/game-log").json() == {"season_id": None, "games": []}
+
+
 def test_imports_without_a_database_setting():
     """The API runs without DATABASE_URL (it has its own read-only setting); importing this must not need it."""
     import os

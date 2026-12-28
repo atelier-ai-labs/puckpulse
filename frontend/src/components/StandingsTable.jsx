@@ -1,9 +1,16 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
+import { teamColors } from "../utils/teamColors.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { formatOdds } from "../utils/playoffRace.js";
 import { useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 import FavoriteStar from "./FavoriteStar.jsx";
 import StatAbbr from "./StatAbbr.jsx";
+
+// Keep multi-word nicknames intact on narrow screens.
+function shortName(row) {
+  const words = row.team_name.split(" ");
+  return words.slice(["CBJ", "DET", "TOR", "VGK"].includes(row.team_abbrev) ? -2 : -1).join(" ");
+}
 
 function StreakBadge({ code, count }) {
   if (!code) return <span className="streak streak-none">—</span>;
@@ -12,7 +19,7 @@ function StreakBadge({ code, count }) {
 }
 
 function PlayoffOddsCell({ pct }) {
-  if (pct == null) return <td className="col-po">—</td>;
+  if (pct == null) return <td className="col-po" aria-label="Playoff odds unavailable" title="Playoff odds unavailable">—</td>;
   const value = Number(pct) * 100;
   return (
     <td className={value >= 50 ? "col-po po-in" : "col-po po-out"}>
@@ -58,46 +65,49 @@ function sortRows(rows, sortBy, sortDir, playoffOddsByTeam) {
   });
 }
 
-// Phones have no column headers, so they sort from this menu. It offers the
-// same stats as the desktop headers, in both views.
-const MOBILE_SORT_OPTIONS = [
-  { key: "points", label: "PTS" },
+const PHONE_COLUMNS = [
   { key: "games_played", label: "GP" },
+  { key: "points", label: "PTS" },
+  { key: "goal_differential", label: "DIFF" },
+  { key: "playoff_odds", label: "PO%" },
+];
+
+const EXTRA_COLUMNS = [
   { key: "wins", label: "W" },
   { key: "losses", label: "L" },
   { key: "ot_losses", label: "OT" },
   { key: "goal_for", label: "GF" },
   { key: "goal_against", label: "GA" },
-  { key: "goal_differential", label: "DIFF" },
-  { key: "playoff_odds", label: "PO%" },
   ...ADVANCED_SORT_COLUMNS,
 ];
 
-function MobileSortMenu({ sortBy, sortDir, onSort, onClearSort }) {
+function PhoneColumns({ sortBy, sortDir, onSort, onClearSort }) {
+  const [expanded, setExpanded] = useState(false);
+  const extra = EXTRA_COLUMNS.find((col) => col.key === sortBy);
+  const direction = sortDir === "asc" ? "Ascending" : "Descending";
+  const stat = ({ key, label }) => (
+    <button type="button" key={key} aria-pressed={sortBy === key}
+            aria-label={`Sort by ${label}${sortBy === key ? ", " + direction : ""}`}
+            onClick={() => onSort(key)}>
+      {label}{sortBy === key && <span className="sort-indicator">{sortDir === "asc" ? "▲" : "▼"}</span>}
+    </button>
+  );
   return (
-    <div className="standings-sort-menu">
-      <label htmlFor="standings-sort-by">Sort by</label>
-      <select
-        id="standings-sort-by"
-        value={sortBy ?? ""}
-        onChange={(e) => (e.target.value ? onSort(e.target.value) : onClearSort())}
-      >
-        <option value="">Standings order</option>
-        {MOBILE_SORT_OPTIONS.map((o) => (
-          <option key={o.key} value={o.key}>{o.label}</option>
-        ))}
-      </select>
-      {sortBy && (
-        <button
-          type="button"
-          className="standings-sort-dir"
-          aria-label={sortDir === "asc" ? "Ascending, switch to descending" : "Descending, switch to ascending"}
-          onClick={() => onSort(sortBy)}
-        >
-          {sortDir === "asc" ? "▲" : "▼"}
+    <>
+      <div className="standings-columns">
+        <button type="button" aria-label="Restore standings order" aria-pressed={!sortBy} onClick={onClearSort}>#</button>
+        <button type="button" className="standings-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {extra ? extra.label + (sortDir === "asc" ? " ▲" : " ▼") : "Team"} <span>{expanded ? "−" : "+ Stats"}</span>
         </button>
+        {PHONE_COLUMNS.map(stat)}
+      </div>
+      {expanded && (
+        <div className="standings-extra" role="group" aria-label="More sorting options">
+          {EXTRA_COLUMNS.map(stat)}
+          <button type="button" onClick={onClearSort}>Reset</button>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -109,18 +119,33 @@ function SortHeader({ sortKey, sortBy, sortDir, onSort, className = "", children
       aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
       onClick={() => onSort(sortKey)}
     >
-      {children}{active ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+      {/* The button gives keyboard users focus; its click bubbles to the header. */}
+      <button type="button" className="sort-header-btn">
+        {children}{active ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
+      </button>
     </th>
   );
 }
 
-function TeamCell({ row, following }) {
+function TeamCell({ row, following, onSelectTeam }) {
   return (
     <td className="col-team">
       <span className="team-cell">
         {row.logo_url ? <img className="team-cell-logo" src={teamLogo(row.logo_url)} alt="" /> : <span className="team-cell-logo" />}
-        <span className="team-abbrev">{row.team_abbrev}</span>
-        <span className="team-name">{row.team_name}</span>
+        <a
+          className="team-link"
+          href={`/teams/${row.team_abbrev}`}
+          aria-label={`Open ${row.team_name} roster`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            onSelectTeam(row.team_abbrev);
+          }}
+        >
+          <span className="team-abbrev">{row.team_abbrev}</span>
+          <span className="team-name">{row.team_name}</span>
+        </a>
         {following.includes(row.team_abbrev) && <FavoriteStar />}
       </span>
     </td>
@@ -129,16 +154,23 @@ function TeamCell({ row, following }) {
 
 // cutoff: mark where the division's guaranteed playoff spots end (a
 // division tab, not searching): the top 3 are in, the rest race for the wild cards.
-function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir, onSort, onClearSort, view = "standard", rankBy = "division_sequence", cutoff = false }) {
+function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir, onSort, onClearSort, view = "standard", rankBy = "division_sequence", cutoff = false, cutoffMode = "division" }) {
   const [following] = useFollowedTeams();
+  const extra = EXTRA_COLUMNS.find((col) => col.key === sortBy);
+  const accent = (row) => following.includes(row.team_abbrev)
+    ? { "--club": teamColors(row.team_abbrev).accent } : undefined;
   // Copy before sorting so this never mutates the rows prop in place.
-  const displayRows = sortBy ? sortRows(rows, sortBy, sortDir, playoffOddsByTeam) : [...rows].sort((a, b) => a[rankBy] - b[rankBy]);
+  const displayRows = sortBy ? sortRows(rows, sortBy, sortDir, playoffOddsByTeam) : [...rows].sort((a, b) => (rankBy === "wildcard_sequence" ? String(a.conference).localeCompare(String(b.conference)) : 0) || a[rankBy] - b[rankBy]);
   // While sorted by a stat, the rank is the place in that stat.
   const rank = (row, i) => (sortBy ? i + 1 : row[rankBy]);
+  // Teams level on points keep the source order; mark the tie, never call it a clinch.
+  const level = (a, b) => a && b && a.points === b.points && (rankBy !== "wildcard_sequence" || a.conference === b.conference);
+  const tied = (i) => !sortBy && (level(displayRows[i - 1], displayRows[i]) || level(displayRows[i], displayRows[i + 1]));
+  const tieMark = (i) => tied(i) && <abbr className="tie-mark" title="Tied on points">T</abbr>;
   const sort = { sortBy, sortDir, onSort };
   const advanced = view === "advanced";
   // rank + team + the view's stat columns
-  const columnCount = 2 + (advanced ? 2 + ADVANCED_SORT_COLUMNS.length : 12);
+  const columnCount = 2 + (advanced ? 2 + ADVANCED_SORT_COLUMNS.length : 11);
 
   return (
     <>
@@ -181,9 +213,12 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
             </tr>
           )}
           {displayRows.map((row, i) => (
-            <tr key={row.team_abbrev} onClick={() => onSelectTeam(row.team_abbrev)}>
-              <td className="col-rank">{rank(row, i)}</td>
-              <TeamCell row={row} following={following} />
+            <Fragment key={row.team_abbrev}>
+            {cutoff && cutoffMode === "division" && i === 3 && <tr className="standings-cutoff-row"><td colSpan={columnCount}>Wild-card race</td></tr>}
+            {cutoff && cutoffMode === "wildcard" && row.wildcard_sequence === 3 && <tr className="standings-cutoff-row"><td colSpan={columnCount}>Wild card cutoff</td></tr>}
+            <tr style={accent(row)} className={following.includes(row.team_abbrev) ? "standings-followed" : undefined} onClick={() => onSelectTeam(row.team_abbrev)}>
+              <td className="col-rank">{rank(row, i)}{tieMark(i)}</td>
+              <TeamCell row={row} following={following} onSelectTeam={onSelectTeam} />
               <td>{row.games_played}</td>
               {advanced ? (
                 <>
@@ -211,35 +246,42 @@ function StandingsTable({ rows, onSelectTeam, playoffOddsByTeam, sortBy, sortDir
                 </>
               )}
             </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>
     </div>
-    <MobileSortMenu sortBy={sortBy} sortDir={sortDir} onSort={onSort} onClearSort={onClearSort} />
     <div className="standings-mobile-list" aria-label="Team standings">
+      {displayRows.length > 0 && <PhoneColumns {...sort} onClearSort={onClearSort} />}
       {displayRows.length === 0 && <div className="standings-mobile-empty">No teams match your search.</div>}
       {displayRows.map((row, i) => {
         const odds = playoffOddsByTeam?.[row.team_abbrev];
         const streak = row.streak_code ? ` · ${row.streak_code}${row.streak_count}` : "";
         return (
           <Fragment key={row.team_abbrev}>
-            {cutoff && i === 3 && <div className="standings-cutoff" role="separator">Wild-card race</div>}
+            {cutoff && cutoffMode === "division" && i === 3 && <div className="standings-cutoff" role="separator">Wild-card race</div>}
+            {cutoff && cutoffMode === "wildcard" && row.wildcard_sequence === 3 && <div className="standings-cutoff" role="separator">Wild card cutoff</div>}
             <button
-              className="standings-row"
+              className={following.includes(row.team_abbrev) ? "standings-row standings-followed" : "standings-row"}
+              style={accent(row)}
+              aria-description={`Rank ${rank(row, i)}, ${row.games_played} games, ${row.points} points, goal difference ${row.goal_differential ?? "unavailable"}, playoff odds ${odds == null ? "unavailable" : formatOdds(odds)}`}
               type="button"
               aria-label={`Open ${row.team_name} team page`}
               onClick={() => onSelectTeam(row.team_abbrev)}
             >
-              <span className="standings-row-rank">{rank(row, i)}</span>
+              <span className="standings-row-rank">{rank(row, i)}{tieMark(i)}</span>
               {row.logo_url ? <img className="standings-row-logo" src={teamLogo(row.logo_url)} alt="" /> : <span className="standings-row-logo" />}
               <span className="standings-row-team">
-                <strong>{row.team_name}{following.includes(row.team_abbrev) && <FavoriteStar />}</strong>
-                <small>{row.wins}-{row.losses}-{row.ot_losses} · L10 {row.l10_wins}-{row.l10_losses}-{row.l10_ot_losses}{streak}</small>
+                <strong>{shortName(row)}{following.includes(row.team_abbrev) && <FavoriteStar />}</strong>
+                {extra ? <small>{extra.label} {formatAdvancedValue(extra.key, row[extra.key])}</small> :
+                  <small>{row.wins}-{row.losses}-{row.ot_losses}<span className="standings-form"> · L10 {row.l10_wins}-{row.l10_losses}-{row.l10_ot_losses}{streak}</span></small>}
               </span>
+              <span className="standings-num">{row.games_played ?? "—"}</span>
+              <span className="standings-row-pts"><strong>{row.points}</strong></span>
+              <span className="standings-num">{row.goal_differential > 0 ? "+" : ""}{row.goal_differential ?? "—"}</span>
               <span className={odds != null && Number(odds) >= 0.5 ? "standings-row-po po-in" : "standings-row-po"}>
-                <strong>{formatOdds(odds)}</strong><small>PO%</small>
+                <strong aria-label={odds == null ? "Playoff odds unavailable" : undefined}>{formatOdds(odds)}</strong>
               </span>
-              <span className="standings-row-pts"><strong>{row.points}</strong><small>PTS</small></span>
             </button>
           </Fragment>
         );

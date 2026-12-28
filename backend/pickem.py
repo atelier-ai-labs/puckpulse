@@ -185,6 +185,135 @@ def player_record(cur, player_id):
     return cur.fetchone()
 
 
+# Beat the Pulse (PP-033): the fan against the model's stored pregame pick,
+# on the same games. Read-only: nothing here writes or changes a record.
+#
+# A game is "paired" only when the fan saved a pick (the server lock already
+# refused late ones) and game_predictions holds the model's pregame row for
+# the same game ID, matchup and date. That table is written before puck drop
+# and never updated (game_predictions.py), so no later or live probability
+# can leak in. A 50/50 prediction is no pick, as in the track record
+# (prediction_record.py). Results come from RESULTS_CTE, so a corrected
+# result re-scores every request: corrections flow through, nothing is cached.
+#
+# Nights are the NHL game dates. A night counts once each of its paired games
+# has a result; until then it is "open" and never shown as won. A paired game
+# still without a result two days later is "unresolved" (postponed, cancelled
+# or just ungraded: no result is not proof of any of them). Its night stays
+# undecided too, with the count kept separate: never won, lost or tied, no
+# result card, and the streak left unchanged, until a result arrives and the
+# night is scored like any correction.
+# Streak (proposed convention, BEAT_THE_PULSE_SPEC.md): nights won in a row;
+# a lost night resets it; tied, idle and unresolved nights leave it unchanged.
+# Counting stops at the first open night, so a later night can't jump one
+# that is still being played. The totals are all-time (every saved pick).
+PAIRED_SQL = f"""
+    WITH {RESULTS_CTE}
+    SELECT p.game_id, p.game_date, p.home_abbrev, p.away_abbrev, p.pick, r.home_won,
+           gp.home_win_prob, gp.game_date AS model_date, gp.home_abbrev AS model_home, gp.away_abbrev AS model_away
+    FROM pickem_picks p
+    LEFT JOIN results r ON r.game_id = p.game_id
+    LEFT JOIN game_predictions gp ON gp.game_id = p.game_id
+    WHERE p.player_id = %s
+    ORDER BY p.game_date, p.game_id
+"""
+UNRESOLVED_AFTER_DAYS = 2
+RECENT_NIGHTS = 14
+
+
+def model_pick(row):
+    """The model's stored pregame pick for this pick'em row, or None if there isn't a valid one."""
+    prob = row.get("home_win_prob")
+    if prob is None or float(prob) == 0.5:
+        return None
+    if (row.get("model_home"), row.get("model_away")) != (row["home_abbrev"], row["away_abbrev"]):
+        return None  # a different matchup under this game ID: never pair it
+    if row.get("model_date") is not None and str(row["model_date"]) != str(row["game_date"]):
+        return None  # logged for another date (e.g. before a postponement): not this game's pregame pick
+    return row["home_abbrev"] if float(prob) > 0.5 else row["away_abbrev"]
+
+
+def paired_summary(rows, today):
+    """Paired record, nights, streak and recent nights from PAIRED_SQL rows. today: a date (Eastern)."""
+    from datetime import date, timedelta
+
+    cutoff = today - timedelta(days=UNRESOLVED_AFTER_DAYS)
+    nights = {}
+    unpaired = pending = unresolved = you = model = games = 0
+    for row in rows:
+        day = row["game_date"] if isinstance(row["game_date"], date) else date.fromisoformat(str(row["game_date"]))
+        pulse = model_pick(row)
+        if pulse is None:
+            unpaired += 1
+            continue
+        night = nights.setdefault(day, {"date": day.isoformat(), "games": 0, "you": 0, "puckpulse": 0,
+                                        "pending": 0, "unresolved": 0})
+        if row.get("home_won") is None:
+            if day < cutoff:
+                night["unresolved"] += 1
+                unresolved += 1
+            else:
+                night["pending"] += 1
+                pending += 1
+            continue
+        winner = row["home_abbrev"] if row["home_won"] else row["away_abbrev"]
+        night["games"] += 1
+        night["you"] += row["pick"] == winner
+        night["puckpulse"] += pulse == winner
+        games += 1
+        you += row["pick"] == winner
+        model += pulse == winner
+
+    won = lost = tied = incomplete = streak = best = 0
+    counting = True
+    history = []
+    for day in sorted(nights):
+        night = nights[day]
+        if night["pending"]:
+            night["outcome"] = "open"
+            incomplete += 1
+            counting = False
+        elif night["unresolved"]:
+            # A missing result is not evidence the game was cancelled: the night
+            # stays undecided (never won, lost or tied) and doesn't move the streak.
+            night["outcome"] = "unresolved"
+            incomplete += 1
+        else:
+            night["outcome"] = "won" if night["you"] > night["puckpulse"] else "lost" if night["you"] < night["puckpulse"] else "tied"
+            won += night["outcome"] == "won"
+            lost += night["outcome"] == "lost"
+            tied += night["outcome"] == "tied"
+            if counting:
+                streak = streak + 1 if night["outcome"] == "won" else 0 if night["outcome"] == "lost" else streak
+                best = max(best, streak)
+        decided = night["outcome"] in ("won", "lost", "tied")
+        night["streak"] = streak if counting and decided else None  # unknown past an open night; none for undecided ones
+        history.append(night)
+    settled = [n for n in history if n["outcome"] in ("won", "lost", "tied") and n["streak"] is not None]
+    return {
+        "scope": "all-time",  # PAIRED_SQL covers every saved pick, not one season
+        "games": games, "you": you, "puckpulse": model,
+        "pending": pending, "unresolved": unresolved, "unpaired": unpaired,
+        "nights": {"won": won, "lost": lost, "tied": tied, "incomplete": incomplete},
+        "streak": {"current": streak, "best": best},
+        "last_night": settled[-1] if settled else None,
+        "history": list(reversed(history[-RECENT_NIGHTS:])),
+    }
+
+
+def paired_record(cur, player_id, today, day):
+    """(paired_summary, {game_id: model pick} for the player's saved picks on day). Only picked games are revealed."""
+    cur.execute(PAIRED_SQL, (player_id,))
+    rows = cur.fetchall()
+    reveals = {}
+    for row in rows:
+        if str(row["game_date"]) == str(day):
+            pulse = model_pick(row)
+            reveals[str(row["game_id"])] = None if pulse is None else {
+                "pick": pulse, "home_win_prob": round(float(row["home_win_prob"]), 4)}
+    return paired_summary(rows, today), reveals
+
+
 def leaderboard(cur, limit=50):
     """Players by correct picks (then accuracy), and PuckPulse's record on every graded game."""
     cur.execute(

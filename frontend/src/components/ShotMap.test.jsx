@@ -87,19 +87,11 @@ it("refreshes the selected live game, retaining the last good response on a tran
   expect(globalThis.fetch).toHaveBeenCalledTimes(2);
 });
 
-it("switches desktop games without leaking a prior map into an unavailable matchup", async () => {
+it("does not load shot maps from the Scores list (rows open Game Center instead)", async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  const other = { ...game, id: 456, awayTeam: { abbrev: "ANA" }, homeTeam: { abbrev: "SJS" } };
-  globalThis.fetch.mockImplementation((url) => {
-    if (url.includes("/games/date/")) return response({ games: [game, other] });
-    if (url.endsWith("/123/shot-map")) return response(feed);
-    return response({ available: false });
-  });
+  globalThis.fetch.mockImplementation((url) => response(url.includes("/games/date/") ? { games: [game] } : feed));
   render(<MemoryRouter><Scoreboard /></MemoryRouter>);
-  await screen.findByText("Shot map");
-  expect(globalThis.fetch).toHaveBeenCalledTimes(2);
-  await userEvent.click(screen.getByRole("button", { name: /ANA at SJS/ }));
-  expect(await screen.findByText(/No shot locations/)).toBeInTheDocument();
-  expect(screen.queryByText("Noesen")).not.toBeInTheDocument();
-  expect(screen.getByText(/Full game center/)).toBeInTheDocument();
+  await screen.findByRole("button", { name: /at / });
+  expect(screen.queryByText("Shot map")).not.toBeInTheDocument();
+  expect(globalThis.fetch.mock.calls.some(([url]) => url.includes("/shot-map"))).toBe(false);
 });

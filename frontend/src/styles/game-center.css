@@ -243,40 +243,6 @@
 .gc .gc-inline .gc-mapbox { border-radius: 0; border: 0; }
 
 /* Desktop scoreboard */
-.gc-nickname { display: none; }
-.gc-split { display: grid; grid-template-columns: minmax(268px, 32%) minmax(0, 1fr); gap: 20px; align-items: start; }
-.gc-split .scoreboard-games { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-.gc-split .scoreboard-game {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 102px;
-  grid-template-rows: auto auto;
-  gap: 3px 14px;
-  padding: 12px;
-  border: none;
-  border-radius: 0;
-}
-.gc-split .game-card-wrap + .game-card-wrap { border-top: 1px solid var(--border); }
-.gc-split .scoreboard-game:hover { background: var(--card-raised); }
-.gc-split .scoreboard-game[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
-.gc-split .game-card-status {
-  grid-area: 1 / 2 / 3;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  text-align: right;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.gc-split .game-card-tv { width: 100%; margin: 0; color: var(--text-dim); font-size: 11px; }
-.gc-split .game-card-wrap:has(.game-card-recap) .game-card-status { padding-bottom: 23px; }
-.gc-split .game-card-recap { top: auto; bottom: 13px; right: 12px; }
-.gc-split .game-card-logo { width: 38px; height: 29px; flex-basis: 38px; transform: scale(1.18); }
-.gc-split .game-card-record, .gc-split .game-card-abbrev { display: none; }
-.gc-split .gc-nickname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 650; }
-.gc-split .game-card-score { font-size: 23px; }
-.gc-feature { position: sticky; top: 83px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--card); }
-.gc-feature .gc-marquee { margin: 0; border-radius: 0; }
-.gc-feature .gc-open { width: 100%; padding: 12px; color: var(--accent-strong); font-weight: 650; border-top: 1px solid var(--border); }
-.gc-feature .gc-open:hover { background: var(--accent-soft); }
 .gc-preview { padding: 18px; text-align: center; }
 .gc-preview p { margin-bottom: 0; }
 .gc .gc-venue { white-space: normal; text-wrap: balance; }
@@ -357,11 +323,6 @@
   .gc .gc-person { font-size: 13px; }
 }
 
-@media (min-width: 800px) and (max-width: 1010px) {
-  .gc-split .gc-nickname { display: none; }
-  .gc-split .game-card-abbrev { display: block; }
-}
-
 @media (max-width: 640px) {
   .gc-date { font-size: 11px; }
 }
@@ -430,4 +391,35 @@
 @container board (max-width: 425px) {
   .gc .gc-explain { padding: 10px 12px; }
   .gc-explain-line { font-size: 14px; }
+}
+
+/* PP-020 postgame takeaway: one sentence under the final score, evidence
+   behind a native disclosure. One column on every width; each evidence item
+   links to its Game Center view. The tag text carries the meaning (NHL
+   record, PuckPulse model, Our reading); color only supports it. */
+.gc-takeaway { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 12px 0 0; padding: 12px 20px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
+.gc-takeaway-loading { color: var(--text-dim); }
+.gc-takeaway-title { margin: 0; color: var(--accent-strong); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.gc-takeaway-line { margin: 0; max-width: 72ch; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.gc-takeaway .pp-disclosure { margin-top: 2px; padding-top: 0; border-top: 0; }
+.gc-takeaway .pp-disclosure > summary { min-height: 44px; display: flex; align-items: center; color: var(--accent-strong); font-size: 13px; font-weight: 650; cursor: pointer; }
+.gc-tag { display: inline-block; margin-right: 2px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 1px; white-space: nowrap; }
+.gc-tag-record { background: var(--card-raised); color: var(--text-dim); border: 1px solid var(--border); }
+.gc-tag-model { background: var(--accent-soft); color: var(--accent-strong); }
+.gc-tag-reading { background: var(--warn-soft); color: var(--text); }
+.gc-evidence { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.gc-evidence-item { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--border); }
+.gc-evidence-item:first-child { padding-top: 0; border-top: 0; }
+.gc-evidence-item h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--text); }
+.gc-evidence-facts { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--text); line-height: 1.45; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gc-evidence-reading { margin: 0; color: var(--text); line-height: 1.45; }
+.gc-evidence-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--accent-strong); font-weight: 650; text-decoration: none; justify-self: start; }
+.gc-evidence-link:hover { text-decoration: underline; }
+.gc-evidence-link:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.gc-takeaway-notes { margin: 12px 0 0; padding-left: 18px; color: var(--text-dim); font-size: 12px; line-height: 1.45; }
+.gc-takeaway-source { margin: 10px 0 0; color: var(--text-dim); font-size: 12px; line-height: 1.45; }
+#shot-map, #win-probability, #scoring, #player-stats { scroll-margin-top: 72px; }
+@media (max-width: 640px) {
+  .gc-takeaway { padding: 12px; }
+  .gc-takeaway-line { font-size: 15px; }
 }

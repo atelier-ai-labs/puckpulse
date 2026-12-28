@@ -83,12 +83,21 @@ HISTORY = [
 ]
 
 
-def test_learned_tallies_and_lists_each_day():
-    text = posts.learned(HISTORY)
-    assert "Posted by kind of story: Swing of the Night 1 of 1; Upset 0 of 1." in text
-    assert '- 2026-10-29 Swing of the Night (over Upset): edited. Draft: "Long draft with 7 numbers." Posted: "Short one."' in text
-    assert '- 2026-10-30 Upset: skipped. Draft: "Upset draft."' in text
+def test_learned_shows_the_owners_words_and_never_the_drafts():
+    old = "islanders pull off another one lol V. Eklund scored with 0:03 left in the 3rd to ties it for NYI"
+    text = posts.learned([*HISTORY, {"day": "2026-11-25", "story": "Swing of the Night", "passed_over": [], "draft": old,
+                                     "outcome": "edited", "posted": old.replace("islanders pull off another one lol",
+                                                                                "shoulda been a penguin, not theirs")}])
+    assert "Posted by kind of story: Swing of the Night 2 of 2; Upset 0 of 1." in text
+    assert '- 2026-11-25: "shoulda been a penguin, not theirs"' in text
+    assert "to ties it" not in text and "Upset draft." not in text
     assert posts.learned([]) == ""
+
+
+def test_a_recycled_sentence_is_sent_back():
+    past = [{"draft": "ducks steal one. L. Carlsson scored with 6:09 left to ties it for ANA against TOR, moving the odds"}]
+    assert posts.repeated("N. Roy scored with 0:41 left to ties it for ANA and won", past) is None  # 6 in a row
+    assert posts.repeated("Wow. Scored with 6:09 left to ties it for BOS", past) == "scored with 6 09 left to ties"
 
 
 @pytest.mark.asyncio
@@ -96,7 +105,7 @@ async def test_history_goes_in_the_instructions_not_the_sources():
     calls = []
     post, draft = await draft_post(chain((GOOD,), calls), Runner(), "2026-10-27", CANDIDATES, HISTORY)
     system, prompt = calls[0][1]["messages"][0]["content"], calls[0][1]["messages"][1]["content"]
-    assert "Short one." in system and "Short one." not in prompt
+    assert "Swing of the Night 1 of 1" in system and "Swing of the Night 1 of 1" not in prompt
     # A number only in a past post isn't a source for tonight's.
     assert any("7" in p for p in check(GOOD.replace("from 1% to 50%", "from 7% to 50%"), SOURCES))
 
@@ -209,3 +218,69 @@ async def test_a_review_finding_gets_one_rewrite():
     post, draft = await draft_post(chain(turns, calls), Runner(), "2026-12-17", TBL_CANDS)
     assert post["x"] == parse(fixed)["x"] and "says TBL lost" in draft.first_problems[0]
     assert "says TBL lost" in calls[2][1]["messages"][-1]["content"]  # the rewrite was told what the review found
+
+
+CARRIER = [{"id": "cold-8477478", "kind": "Cold finisher", "facts": {"player": "William Carrier", "team": "CAR",
+            "goals_5_on_5": 2, "expected_goals_5_on_5": 9.4}}]
+
+
+def carrier(x):
+    return check_post(CARRIER)(f"PICK: cold-8477478\nX: {x}\nREDDIT: William Carrier has 2 goals on 9.4 expected", str(CARRIER))
+
+
+def test_a_team_the_story_isnt_about_is_caught():
+    assert carrier("Carolina keeps getting Carrier chances worth 9.4 goals. He has 2.") == []
+    assert any("isn't about Panthers" in p for p in carrier("The Panthers keep feeding Carrier. He has 2 goals."))
+    assert carrier("The stars and the kings of this list can wait. He has 2 goals.") == []  # words, not teams
+
+
+@pytest.mark.parametrize("claim", ["He's due for a goal.", "The unluckiest man in hockey.", "Regression is coming."])
+def test_a_finishing_gap_doesnt_say_why(claim):
+    assert any("claims why it happened" in p for p in carrier(f"2 goals on 9.4 expected. {claim}"))
+
+
+def test_the_team_a_line_only_played_isnt_its_subject():
+    facts = {"result": {"winner": "CBJ", "loser": "TBL", "score": "3-2 (SO)"}}
+    assert posts.outcome_problem("Columbus had a 38% chance. Against Tampa Bay and still won", facts) is None
+    assert posts.outcome_problem("38% against the Lightning and somehow won 3-2", facts) is None
+    assert "TBL won" in posts.outcome_problem("Tampa Bay won it in Columbus", facts)
+
+
+UPSET_ONLY = [CANDIDATES[1]]
+
+
+@pytest.mark.asyncio
+async def test_passing_on_a_night_is_an_answer_not_a_failed_draft():
+    calls = []
+    post, draft = await draft_post(chain(("PICK: none\nWHY: Every story was routine.",), calls), Runner(), "2026-10-27", UPSET_ONLY)
+    assert post == {"pick": None, "x": None, "reddit": None, "why": "Every story was routine."}
+    assert len(calls) == 1 and draft.problems == [] and draft.first_problems == []  # no rewrite, no review
+
+
+@pytest.mark.asyncio
+async def test_she_may_pass_instead_of_fixing_a_draft():
+    turns = ("PICK: upset-2026020197\nX: VAN won 9-5.\nREDDIT: VAN wins", "PICK: none\nWHY: Nothing here.")
+    post, draft = await draft_post(chain(turns, []), Runner(), "2026-10-27", UPSET_ONLY)
+    assert post["pick"] is None and draft.first_problems and not draft.problems
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("why", ["", "Nobody scored more than 7.", "x" * 200, "No lock tonight."])
+async def test_a_bad_reason_doesnt_cost_the_pass(why):
+    post, _ = await draft_post(chain((f"PICK: none\nWHY: {why}",), []), Runner(), "2026-10-27", UPSET_ONLY)
+    assert post["pick"] is None and post["why"] == ""
+
+
+def test_only_the_latest_of_the_owners_words_are_shown():
+    days = [{"day": f"2026-11-{i:02d}", "story": "Upset", "draft": "d", "outcome": "edited", "posted": f"d reaction number {i}"}
+            for i in range(1, 21)]
+    text = posts.learned(days)
+    assert "2026-11-20" in text and "2026-11-11" in text and "2026-11-10" not in text and "Upset 20 of 20" in text
+
+
+@pytest.mark.parametrize("facts, ok", [({}, False), ({"played_last_night": True}, False), ({"played_last_night": False}, True)])
+def test_only_a_team_without_a_game_can_be_idle(facts, ok):
+    """2026-12-27: "The Blues dropped to 41% playoff odds without even playing a game", and nothing in the facts said so."""
+    cands = [{**KINGS[0], "facts": {**KINGS[0]["facts"], **facts}}]
+    found = check_post(cands)("PICK: odds-LAK\nX: LAK rose to 50% playoff odds without even playing a game\nREDDIT: LAK's odds rise", str(cands))
+    assert (found == []) is ok

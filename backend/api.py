@@ -64,6 +64,8 @@ import draft_board
 import lottery
 import report_card
 import og_image
+import player_dna
+import player_impact
 import projected_lineups
 import push
 from daily_cache import cache as daily_cache, daily_cached, nightly_cached, nightly_ttl
@@ -1882,11 +1884,21 @@ def pickem_rename(request: Request, body: PickemRenameIn):
 @app.post("/pickem/me")
 @limiter.limit(PICKEM_RATE_LIMIT)
 def pickem_me(request: Request, body: PickemMeIn):
-    """A player's name, record (and PuckPulse's on the same games), and picks for a day."""
+    """
+    A player's name, record (and PuckPulse's on the same games), and picks for a day.
+
+    Beat the Pulse (PP-033) adds, read-only and alongside the original fields:
+    "puckpulse_picks", the model's stored pregame pick for each game the player
+    has a saved pick on that day (null when there's no valid stored pick; games
+    without a saved pick are never revealed), and "paired", the head-to-head on
+    games with both picks (pickem.paired_summary). "vs_puckpulse" stays as it
+    was for older clients: its "you" counts every graded pick, paired or not.
+    """
     import pickem
     from daily_digest import today_eastern
 
-    day = body.day or today_eastern()
+    today = today_eastern()
+    day = body.day or today
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -1895,12 +1907,15 @@ def pickem_me(request: Request, body: PickemMeIn):
             cur.execute("SELECT game_id, pick FROM pickem_picks WHERE player_id = %s AND game_date = %s",
                         (player["player_id"], day))
             picks = {str(r["game_id"]): r["pick"] for r in cur.fetchall()}
+            paired, reveals = pickem.paired_record(cur, player["player_id"], today, day)
         return {
             "name": player["display_name"],
             "record": {"correct": record["correct"], "graded": record["graded"], "pending": record["pending"]},
             "vs_puckpulse": {"you": record["correct"], "puckpulse": record["model_correct"], "games": record["model_games"]},
             "date": str(day),
             "picks": picks,
+            "puckpulse_picks": {gid: reveals.get(gid) for gid in picks},
+            "paired": paired,
         }
     except psycopg2.Error as exc:
         conn.rollback()
@@ -2379,16 +2394,6 @@ def market_odds_for_day(day: date = Query(..., alias="date")):
         conn.close()
 
 
-POSITION_ORDER = {"L": 0, "C": 1, "R": 2}
-
-
-def _wing_center_wing(line, positions):
-    """A forward line in the usual left wing, center, right wing order (shift charts don't know positions)."""
-    pairs = sorted(zip(line.get("players", []), line.get("player_ids", [])),
-                   key=lambda pair: POSITION_ORDER.get(positions.get(pair[1]), 1))
-    return {**line, "players": [p for p, _ in pairs], "player_ids": [i for _, i in pairs]}
-
-
 @app.get("/teams/{team_abbrev}/lines")
 @nightly_cached
 def team_lines_today(team_abbrev: str = Path(..., pattern=r"^[A-Za-z]{3}$")):
@@ -2418,14 +2423,9 @@ def team_lines_today(team_abbrev: str = Path(..., pattern=r"^[A-Za-z]{3}$")):
             return {"team": abbrev, "game": None, "lines": [], "pairs": []}
         payload = row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])
         game = {"id": row["game_id"], "date": str(row["game_date"]), "opponent": row["opponent"], "home": row["home"]}
-        lines = payload.get("lines", [])
-        ids = [pid for line in lines for pid in line.get("player_ids", [])]
-        positions = {}
-        if ids:
-            with conn.cursor() as cur:
-                cur.execute("SELECT player_id, position_code FROM players WHERE player_id = ANY(%s)", (ids,))
-                positions = {r["player_id"]: r["position_code"] for r in cur.fetchall()}
-        return {"team": abbrev, "game": game, "lines": [_wing_center_wing(line, positions) for line in lines],
+        # Shifts identify teammates, not their on-ice positions. Preserve each
+        # name/ID pair without turning roster positions into game assignments.
+        return {"team": abbrev, "game": game, "lines": payload.get("lines", []),
                 "pairs": payload.get("pairs", [])}
     except HTTPException:
         raise
@@ -2607,6 +2607,54 @@ def war_leaders(position: Optional[Literal["F", "D", "G"]] = None, limit: int = 
     finally:
         conn.close()
     return {"players": [{**r, "gar": float(r["gar"]), "war": float(r["war"])} for r in rows]}
+
+
+@app.get("/players/impact")
+@daily_cached
+def players_impact(season: Optional[int] = Query(None, ge=19171918, le=99999999)):
+    """
+    PP-023: every skater's 5-on-5 on-ice xG share and individual xG per 60,
+    with his percentile among NHL forwards or defensemen and his rank among
+    teammates, worked out once in player_impact.build. Defaults to the
+    season the player pages show (the latest standings season). Rows from
+    any other season are never mixed in. An empty `players` list means no
+    5-on-5 numbers are stored for that season yet; a database failure is a
+    503 so the page can say the numbers are unavailable.
+    Registered before /players/{player_id} so the literal path wins.
+    """
+    unavailable = HTTPException(status_code=503, detail="Player impact numbers are unavailable right now.")
+    try:
+        conn = get_connection()
+    except psycopg2.Error as exc:
+        logger.error("Failed to connect for player impact", exc_info=True)
+        raise unavailable from exc
+    try:
+        with conn.cursor() as cur:
+            if season is None:
+                cur.execute("SELECT MAX(season_id) AS season_id FROM standings_snapshots")
+                season = (cur.fetchone() or {}).get("season_id")
+            if season is None:
+                return player_impact.build([], None)
+            try:
+                cur.execute(
+                    """
+                    SELECT a.player_id, a.season_id, a.games_played, a.icetime_seconds, a.xgoals_for,
+                           a.xgoals_against, a.individual_xgoals, a.updated_at,
+                           p.first_name, p.last_name, p.team_abbrev, p.position_code
+                    FROM player_advanced_stats a JOIN players p ON p.player_id = a.player_id
+                    WHERE a.season_id = %s
+                    """,
+                    (season,),
+                )
+                rows = cur.fetchall()
+            except psycopg2.errors.UndefinedTable:
+                rows = []
+    except psycopg2.Error as exc:
+        logger.error("Failed to load player impact", exc_info=True)
+        raise unavailable from exc
+    finally:
+        conn.close()
+    return player_impact.build(rows, season)
 
 
 def _goalie_advanced(cur, player_id):
@@ -2832,6 +2880,83 @@ def player_search(request: Request, q: str = Query(..., min_length=2, max_length
         raise HTTPException(status_code=503, detail="The NHL's player search is unavailable right now.") from exc
 
 
+@app.get("/players/{player_id}/game-log")
+def player_game_log(player_id: int, season: Optional[int] = Query(None, ge=19171918, le=21002101)):
+    """
+    One regular season of a player's games, newest first (the NHL's game log). `season` is a season id such as
+    20252026; omitted, the current one. A season with no games is an empty list, not a 404, so a profile can say
+    "no game log" without losing the rest of the page.
+    """
+    import nhl_players
+
+    def fetch():
+        return nhl_players.game_log(nhl_players.fetch_game_log(player_id, season))
+    try:
+        return daily_cache.get_or_compute(("player_game_log", player_id, season), fetch)
+    except nhl_players.PlayerNotFound:
+        return {"season_id": season, "games": []}
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=503, detail="The NHL's game log is unavailable right now.") from exc
+
+
+def _rows_or_none(cur, sql, params):
+    """fetchall(), or None when the table isn't there yet (the daily job creates it)."""
+    try:
+        cur.execute(sql, params)
+        return cur.fetchall()
+    except psycopg2.errors.UndefinedTable:
+        connection = getattr(cur, "connection", None)
+        if connection is not None:
+            connection.rollback()
+        return None
+
+
+@app.get("/players/{player_id}/dna")
+@daily_cached
+def player_dna_detail(player_id: int = Path(..., gt=0), season: Optional[int] = Query(None, ge=19171918, le=99999999)):
+    """
+    PP-031: one skater's matched linemate splits and his own 5-on-5 shot
+    locations for one regular season (default: the latest standings season,
+    as /players/impact). ingest_player_dna.py stores both nightly; the rules
+    are in player_dna.py. Each part has `available` and, when it's false, a
+    `reason`: a missing input is said, never filled in.
+    """
+    unavailable = HTTPException(status_code=503, detail="Player DNA is unavailable right now.")
+    try:
+        conn = get_connection()
+    except psycopg2.Error as exc:
+        logger.error("Failed to connect for player DNA", exc_info=True)
+        raise unavailable from exc
+    try:
+        with conn.cursor() as cur:
+            if season is None:
+                cur.execute("SELECT MAX(season_id) AS season_id FROM standings_snapshots")
+                season = (cur.fetchone() or {}).get("season_id")
+            linemates = _rows_or_none(
+                cur, "SELECT payload FROM player_linemates WHERE season_id = %s AND player_id = %s", (season, player_id))
+            shots = _rows_or_none(
+                cur,
+                """
+                SELECT game_id, shot_number, game_date, team_abbrev, opponent, period, time_in_period, event, shot_type, x, y, xg
+                FROM player_shots_5v5 WHERE season_id = %s AND player_id = %s
+                ORDER BY game_date DESC, game_id DESC, shot_number DESC
+                """,
+                (season, player_id))
+            credited = _rows_or_none(
+                cur, "SELECT COUNT(*) AS games FROM player_game_5v5 WHERE season_id = %s AND player_id = %s AND game_type = 2 AND ixg > 0",
+                (season, player_id))
+    except psycopg2.Error as exc:
+        logger.error("Failed to load player DNA", exc_info=True)
+        raise unavailable from exc
+    finally:
+        conn.close()
+    return {
+        "player_id": player_id, "season_id": season,
+        "linemates": player_dna.serve_linemates(linemates[0]["payload"] if linemates else None),
+        "shots": player_dna.serve_shots(shots or [], credited[0]["games"] if credited else 0),
+    }
+
+
 @app.get("/players/{player_id}", response_model=PlayerDetail)
 @nightly_cached
 def player_detail(player_id: int):
@@ -2917,9 +3042,8 @@ def player_detail(player_id: int):
 
 
 def _ixg60(row):
-    """Individual expected goals per 60 minutes at 5-on-5."""
-    seconds = row.get("icetime_seconds") or 0
-    return float(row["individual_xgoals"]) * 3600 / seconds if seconds and row.get("individual_xgoals") is not None else None
+    """Individual expected goals per 60 minutes at 5-on-5 (player_impact.ixg_per_60)."""
+    return player_impact.ixg_per_60(row.get("individual_xgoals"), row.get("icetime_seconds"))
 
 
 def _peer_stats(season_id):
@@ -2934,7 +3058,7 @@ def _peer_stats(season_id):
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT a.corsi_for_pct, a.xgoals_for_pct, a.individual_xgoals, a.icetime_seconds, p.position_code
+                    SELECT a.corsi_for_pct, a.xgoals_for, a.xgoals_against, a.individual_xgoals, a.icetime_seconds, p.position_code
                     FROM player_advanced_stats a JOIN players p ON p.player_id = a.player_id
                     WHERE a.season_id = %s AND p.position_code <> 'G' AND a.icetime_seconds > 0
                     """,
@@ -2943,25 +3067,24 @@ def _peer_stats(season_id):
                 rows = cur.fetchall()
         finally:
             conn.close()
-        times = sorted(r["icetime_seconds"] for r in rows)
-        floor = times[len(times) // 2] / 3 if times else 0
+        rows = [r for r in rows if r["position_code"] in player_impact.SKATER_POSITIONS]
+        floor = player_impact.qualification_floor(r["icetime_seconds"] for r in rows)
         groups = {"F": [], "D": []}
         for r in rows:
             if r["icetime_seconds"] >= floor:
-                groups["D" if r["position_code"] == "D" else "F"].append(
-                    {"corsi": r["corsi_for_pct"], "xg": r["xgoals_for_pct"], "ixg60": _ixg60(r)})
+                groups[player_impact.group_of(r["position_code"])].append({
+                    "corsi": r["corsi_for_pct"],
+                    "xg": player_impact.xg_share(r.get("xgoals_for"), r.get("xgoals_against")),
+                    "ixg60": _ixg60(r),
+                })
         return {"floor_seconds": floor, **groups}
     return daily_cache.get_or_compute(("peer_stats", season_id), load, nightly_ttl)
 
 
 def _percentile(value, values):
-    """Share of values below this one (ties count half), 0-100."""
-    values = [v for v in values if v is not None]
-    if value is None or not values:
-        return None
-    below = sum(v < value for v in values)
-    ties = sum(v == value for v in values)
-    return round(100 * (below + 0.5 * ties) / len(values))
+    """Share of values below this one (ties count half), 0-100, rounded (player_impact.percentile)."""
+    pct = player_impact.percentile(value, values)
+    return round(pct) if pct is not None else None
 
 
 def _advanced_percentiles(stats, position_code):
@@ -2970,18 +3093,27 @@ def _advanced_percentiles(stats, position_code):
     season: {"group", "peers", "corsi", "xg", "ixg60", "ixg60_value"}, or
     {"too_few_minutes": True} below the ice-time floor.
     """
+    if position_code not in player_impact.SKATER_POSITIONS:
+        return None
     peers = _peer_stats(stats["season_id"])
-    if (stats.get("icetime_seconds") or 0) < peers["floor_seconds"]:
+    if not stats.get("icetime_seconds") or stats["icetime_seconds"] < peers["floor_seconds"]:
         return {"too_few_minutes": True}
-    group = "D" if position_code == "D" else "F"
+    group = player_impact.group_of(position_code)
     pool = peers[group]
     ixg60 = _ixg60(stats)
+    share = player_impact.xg_share(stats.get("xgoals_for"), stats.get("xgoals_against"))
+
+    def impact_rank(value, key):
+        pct = player_impact.league_percentile(value, (p[key] for p in pool))
+        # Match Math.round on the impact card, including half-percentiles.
+        return int(pct + 0.5) if pct is not None else None
+
     return {
         "group": "defensemen" if group == "D" else "forwards",
         "peers": len(pool),
         "corsi": _percentile(stats.get("corsi_for_pct"), [p["corsi"] for p in pool]),
-        "xg": _percentile(stats.get("xgoals_for_pct"), [p["xg"] for p in pool]),
-        "ixg60": _percentile(ixg60, [p["ixg60"] for p in pool]),
+        "xg": impact_rank(share, "xg"),
+        "ixg60": impact_rank(ixg60, "ixg60"),
         "ixg60_value": round(ixg60, 2) if ixg60 is not None else None,
     }
 

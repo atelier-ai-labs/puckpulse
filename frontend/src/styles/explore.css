@@ -1,0 +1,116 @@
+.explore-page { display: grid; gap: 18px; max-width: 900px; }
+.explore-page .page-header { margin-bottom: 0; }
+.explore-feature {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  padding: 14px 6px;
+  border: 1px solid var(--pp-rule);
+  border-radius: var(--pp-radius);
+  background:
+    radial-gradient(65% 130% at 100% 35%, color-mix(in srgb, var(--pp-hot) 22%, transparent), transparent 60%),
+    radial-gradient(65% 130% at 0% 35%, color-mix(in srgb, var(--pp-gold) 18%, transparent), transparent 60%),
+    var(--pp-rail);
+  color: var(--pp-ink);
+  text-decoration: none;
+}
+.explore-feature:hover { border-color: var(--border-strong); }
+.explore-feature:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
+.explore-duel { display: grid; grid-template-columns: 1fr 1fr; }
+.explore-side { display: grid; justify-items: center; position: relative; gap: 3px; }
+.explore-vs { position: absolute; top: 30%; right: 0; transform: translateX(50%); font: 700 20px var(--pp-font-display); color: var(--pp-dim); }
+.explore-pulse { border-radius: var(--pp-radius); border: 1px solid color-mix(in srgb, var(--pp-ice) 35%, var(--pp-rule)); background: linear-gradient(105deg, color-mix(in srgb, var(--pp-ice) 14%, var(--pp-surface)), var(--pp-surface)); }
+.explore-pulse .explore-row-icon { width: 30px; height: 30px; }
+.explore-pulse .explore-row-arrow { color: var(--pp-ice); }
+.explore-group { align-content: start; }
+.explore-feature-title {
+  font-family: var(--pp-font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+.explore-feature-stats { color: var(--pp-dim); font-size: var(--pp-text-sm); }
+.explore-feature-cta { color: var(--pp-ice); font-size: var(--pp-text-sm); font-weight: 700; }
+
+/* Initials sit under the headshot, so a missing, slow or broken image still reads. */
+.explore-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 2px solid var(--pp-rule);
+  border-radius: 50%;
+  background: var(--pp-surface);
+  overflow: hidden;
+}
+
+.explore-avatar-initials {
+  color: var(--pp-ink);
+  font-family: var(--pp-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.explore-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.explore-group { display: grid; gap: var(--pp-space-3); min-width: 0; }
+.explore-group-title {
+  margin: 0;
+  color: var(--pp-ink);
+  font-family: var(--pp-font-display);
+  font-size: var(--pp-text-lg);
+  font-weight: 700;
+}
+.explore-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--pp-rule);
+  border-radius: var(--pp-radius);
+  background: var(--pp-surface);
+  overflow: hidden;
+}
+.explore-list li + li { border-top: 1px solid var(--pp-rule); }
+.explore-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pp-space-3);
+  min-height: 60px;
+  padding: 10px var(--pp-space-4);
+  color: var(--pp-ink);
+  text-decoration: none;
+}
+.explore-row:hover { background: var(--pp-rail); }
+.explore-row:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: -2px; border-radius: var(--pp-radius); }
+.explore-row-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--pp-ice);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.explore-row-text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.explore-row-label { font-size: var(--pp-text-md); font-weight: 700; }
+.explore-row-hint { color: var(--pp-dim); font-size: var(--pp-text-sm); }
+.explore-row-arrow { flex: none; color: var(--pp-dim); font-size: 20px; }
+
+@media (max-width: 640px) {
+  .explore-page { gap: 14px; }
+  .explore-feature-title { font-size: 24px; }
+  .explore-feature-stats { font-size: clamp(11px, 3.2vw, 13px); }
+  .explore-avatar { width: 62px; height: 62px; }
+}
+@media (min-width: 1024px) {
+  .explore-page { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .explore-page > :is(.page-header, .explore-feature, .explore-pulse, .explore-group:last-child) { grid-column: 1 / -1; }
+  .explore-feature { gap: 6px; }
+  .explore-duel { width: min(100%, 580px); margin: auto; }
+  .explore-side { grid-template-columns: auto auto; align-items: center; justify-content: center; column-gap: 12px; }
+  .explore-side > :first-child { grid-row: span 2; }
+  .explore-side:last-child > :first-child { grid-column: 2; grid-row: 1 / 3; }
+}
+.explore-accessible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

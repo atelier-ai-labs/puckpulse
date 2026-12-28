@@ -1,3 +1,5 @@
+import { ordinal } from "../utils/ordinal.js";
+import { teamColors } from "../utils/teamColors.js";
 import { teamLogo } from "../utils/teamLogo.js";
 import { MAX_FOLLOWED, useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 
@@ -5,7 +7,7 @@ import { MAX_FOLLOWED, useFollowedTeams } from "../hooks/useFavoriteTeam.js";
 // glance. Replaces the old TeamCard that sat under the standings table.
 
 function isInPlayoffSpot(team) {
-  return team.division_sequence <= 3 || (team.wildcard_sequence != null && team.wildcard_sequence <= 2);
+  return (team.division_sequence > 0 && team.division_sequence <= 3) || (team.wildcard_sequence > 0 && team.wildcard_sequence <= 2);
 }
 
 function formatPointPct(value) {
@@ -33,13 +35,17 @@ function TeamSummary({ team }) {
   ];
 
   return (
-    <section className="team-summary" aria-label={`${team.team_name} season summary`}>
+    <section className="team-summary" style={{ "--club": teamColors(team.team_abbrev).accent }} aria-label={`${team.team_name} season summary`}>
       <div className="team-summary-identity">
         {team.logo_url && <img className="team-summary-logo" src={teamLogo(team.logo_url)} alt="" />}
         <div className="team-summary-title">
           <h1>{team.team_name}</h1>
           <p>
-            {team.division} Division · #{team.division_sequence} div · #{team.conference_sequence} conf · #{team.league_sequence} NHL
+            {[
+              team.division_sequence && `${ordinal(team.division_sequence)} in ${team.division}`,
+              team.conference_sequence && `${ordinal(team.conference_sequence)} in ${team.conference || "conference"}`,
+              team.league_sequence && `${ordinal(team.league_sequence)} in NHL`,
+            ].filter(Boolean).join(" · ")}
           </p>
         </div>
         <button
@@ -47,7 +53,7 @@ function TeamSummary({ team }) {
           className={isFollowed ? "follow-button follow-button-on" : "follow-button"}
           aria-pressed={isFollowed}
           disabled={full}
-          title={full ? `You're following ${MAX_FOLLOWED} teams. Stop following one on the Scores page to add another.` : undefined}
+          title={full ? `You're following ${MAX_FOLLOWED} teams. Stop following one on My Team to add another.` : undefined}
           onClick={() => (isFollowed ? unfollow(team.team_abbrev) : follow(team.team_abbrev))}
         >
           {isMain ? "★ My team" : isFollowed ? "✓ Following" : "☆ Follow"}

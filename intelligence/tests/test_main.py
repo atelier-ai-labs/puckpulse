@@ -251,7 +251,7 @@ def test_post_draft_endpoint_requires_the_shared_token(monkeypatch):
     client = _digest_client(monkeypatch, "s3cret")
     body = {"date": "2026-10-27", "candidates": [{"id": "swing", "kind": "Swing", "facts": {"scorer": "J. Drysdale"}}]}
     try:
-        client.app.state.intelligence.chain = chain("PICK: swing\nX: J. Drysdale tied it late.\nREDDIT: J. Drysdale ties it late")
+        client.app.state.intelligence.post_chain = client.app.state.intelligence.chain = chain("PICK: swing\nX: J. Drysdale tied it late.\nREDDIT: J. Drysdale ties it late")
         assert client.post("/posts/draft", json=body).status_code == 401
         ok = client.post("/posts/draft", json=body, headers={"X-Digest-Token": "s3cret"}).json()
         assert (ok["pick"], ok["x_text"], ok["reddit_title"]) == ("swing", "J. Drysdale tied it late.", "J. Drysdale ties it late")
@@ -413,3 +413,18 @@ async def test_answer_stream_emits_sse_error_on_unexpected_exception():
         events = [json.loads(e[6:]) async for e in service.answer_stream(ChatRequest(message="Hi", context=ChatContext(page="player", player_id=7)))]
 
     assert events == [{"type": "delta", "text": "Half "}, {"type": "error", "message": MID_ANSWER_FAILURE}]
+
+
+def test_the_post_has_its_own_writer_with_the_usual_chain_behind_it(monkeypatch):
+    from app.config import get_settings
+    from app.main import IntelligenceService
+    for name in ("AI_POST_WRITER", "GROQ_API_KEY", "CLOUDFLARE_API_TOKEN", "OLLAMA_BASE_URL", "OPENAI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AI_PROVIDERS", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    service = IntelligenceService(get_settings())
+    assert [p.model for p in service.post_chain.providers] == ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-flash-lite-latest"]
+    assert [p.model for p in service.chain.providers] == ["gemini-flash-lite-latest"]  # the chat's quota and speed are untouched
+    monkeypatch.delenv("GEMINI_API_KEY")
+    service = IntelligenceService(get_settings())
+    assert service.post_chain is service.chain

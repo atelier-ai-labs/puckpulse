@@ -60,3 +60,78 @@
 .pickem-name .pickem-edit { font-size: 12px; }
 .pickem-rename { margin-bottom: 6px; }
 .pickem-rename .pickem-join-row .link-button { padding: 0 4px; border: 0; background: none; color: var(--text-dim); font-size: 13px; }
+
+/* PP-033 Beat the Pulse: the shared game row, season, history and result card. */
+.pickem-page .pp-section { margin-top: var(--pp-space-4); margin-bottom: 0; }
+.pulse-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.pulse-section-head .pp-heading, .pulse-section-head .pp-eyebrow { margin: 0; }
+.pulse-games { display: grid; gap: var(--pp-space-3); margin: 0; padding: 0; list-style: none; }
+.pulse-off-title { margin: var(--pp-space-3) 0 0; }
+.pulse-game { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--pp-rule); border-radius: var(--pp-radius); background: var(--pp-surface); }
+.pulse-game-compact { padding: 0; border: 0; background: none; }
+.pulse-game-off { opacity: 0.8; }
+.pulse-game-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pulse-game-title { color: var(--pp-ink); font-size: var(--pp-text-md); font-weight: 600; }
+.pulse-game-when { color: var(--pp-dim); font-size: var(--pp-text-sm); white-space: nowrap; }
+.pulse-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pulse-team { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--pp-tap); padding: 8px 10px; border: 1px solid var(--pp-rule); border-radius: 10px; background: var(--pp-bg); color: var(--pp-ink); font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.pulse-team img { width: 28px; height: 28px; object-fit: contain; }
+.pulse-team:hover:not(:disabled) { border-color: var(--pp-ice); }
+.pulse-team:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
+.pulse-team:disabled { cursor: default; }
+.pulse-team:disabled:not(.pulse-team-picked) { opacity: 0.6; }
+.pulse-team-picked { border-color: var(--pp-ice); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--pp-ice); }
+.pulse-team-saving { border-style: dashed; border-color: var(--pp-ice); opacity: 1; }
+.pulse-team-won span:first-of-type { text-decoration: underline; text-decoration-color: var(--good); text-underline-offset: 3px; }
+.pulse-check { color: var(--pp-ice); }
+.pulse-status { margin: 0; font-size: var(--pp-text-sm); line-height: 1.4; }
+.pulse-status-muted { color: var(--pp-dim); }
+.pulse-status-ok { color: var(--pp-ink); }
+.pulse-status-bad { color: var(--bad); }
+.pulse-game-preview { grid-template-columns: 1fr; }
+.pulse-season-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--pp-rule); border-radius: var(--pp-radius); background: var(--pp-rule); }
+.pulse-season-grid > div { display: grid; gap: 2px; padding: 10px 14px; background: var(--pp-surface); }
+.pulse-season-grid dt { color: var(--pp-dim); font-size: var(--pp-text-sm); }
+.pulse-season-grid dd { margin: 0; color: var(--pp-ink); font-size: var(--pp-text-md); font-weight: 700; }
+.pulse-season-grid small { color: var(--pp-dim); font-weight: 500; }
+.pulse-notes { font-size: 12px; }
+.pulse-history { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--pp-rule); border-radius: var(--pp-radius); background: var(--pp-surface); }
+.pulse-night { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 6px 14px; border-top: 1px solid var(--pp-rule); font-size: var(--pp-text-sm); }
+.pulse-night:first-child { border-top: 0; }
+.pulse-night-date { color: var(--pp-dim); }
+.pulse-night small { color: var(--pp-dim); }
+.pulse-night-outcome { padding: 2px 8px; border-radius: var(--pp-radius-pill); background: var(--pp-rail); color: var(--pp-ink); font-size: 12px; font-weight: 700; }
+.pulse-night-won .pulse-night-outcome { background: var(--good-soft); box-shadow: inset 0 0 0 1px var(--good-line); }
+.pulse-night-lost .pulse-night-outcome { background: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-line); }
+.pulse-result { margin-top: var(--pp-space-3); }
+.pulse-result-toggle { min-height: var(--pp-tap); padding: 0; border: 0; background: none; color: var(--pp-ice); font: inherit; font-weight: 700; cursor: pointer; }
+.pulse-result-toggle:focus-visible, .pulse-share:focus-visible { outline: 2px solid var(--pp-ice); outline-offset: 2px; }
+.pulse-card { display: grid; justify-items: center; gap: 6px; margin: 8px 0 0; padding: 22px 16px; border: 1px solid var(--accent-line, var(--pp-rule)); border-radius: var(--pp-radius); background: linear-gradient(160deg, var(--pp-rail), var(--pp-surface)); text-align: center; }
+.pulse-card-brand { color: var(--pp-ice); font-family: var(--pp-font-display); font-size: 20px; font-style: italic; font-weight: 800; }
+.pulse-card-eyebrow { color: var(--pp-dim); font-size: var(--pp-text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pulse-card-headline { color: var(--pp-ink); font-family: var(--pp-font-display); font-size: 30px; line-height: 1.1; }
+.pulse-card-score { color: var(--pp-ink); font-size: 17px; font-weight: 700; }
+.pulse-card-detail { color: var(--pp-gold); font-size: var(--pp-text-sm); font-weight: 700; }
+.pulse-card-text { margin: 10px 0 0; color: var(--pp-dim); font-size: 12px; overflow-wrap: anywhere; }
+.pulse-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.pulse-share { min-height: var(--pp-tap); padding: 0 18px; border: 0; border-radius: var(--pp-radius-pill); background: var(--pp-ice); color: var(--on-accent, #04121f); font: inherit; font-weight: 800; cursor: pointer; }
+.pickem-promo-pulse { color: var(--pp-ink); font-size: 12px; font-weight: 600; }
+.my-team-pulse { display: grid; gap: 10px; margin-top: var(--pp-space-3); }
+.my-team-pulse-join { display: grid; gap: 4px; margin-top: var(--pp-space-3); }
+.explore-row-status { display: block; color: var(--pp-ice); font-size: 12px; font-weight: 600; }
+@media (min-width: 900px) {
+  .pulse-season-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pulse-game-preview .pulse-game-head { align-items: center; flex-wrap: wrap; gap: 5px; }
+.pulse-game-preview .pulse-game-title { display: flex; align-items: center; gap: 6px; }
+.pulse-game-preview .pulse-game-title .pp-muted { font-weight: 400; margin-inline: 3px; }
+.pulse-game-preview { padding: 10px 12px; }
+.pickem-join-row button:not(:disabled) { background: var(--pp-ice); color: var(--pp-surface); }
+@media (max-width: 380px) {
+  .pulse-game-preview .pulse-game-title { gap: 3px; font-size: 13px; }
+  .pulse-game-preview img { width: 23px; height: 23px; }
+  .pulse-game-preview .pulse-game-when { font-size: 11px; }
+}
+@media (min-width: 1024px) {
+  .pickem-page .pulse-games:has(.pulse-game-preview) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

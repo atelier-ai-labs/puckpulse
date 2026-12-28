@@ -61,6 +61,22 @@
 }
 .back-link:hover { color: var(--text); }
 .roster-panel, .player-panel { padding-top: 4px; }
+.roster-panel .team-summary { margin-bottom: 12px; }
+.roster-matchup {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 var(--gutter) 12px;
+  font-size: 14px;
+}
+a.roster-matchup { padding: 12px; color: var(--accent); text-decoration: none; }
+.roster-panel .roster-filters { margin: 0 var(--gutter) 12px; }
+.roster-panel .roster-filters button { min-height: 44px; }
+@media (max-width: 600px) {
+  .roster-panel .roster-filters { display: flex; }
+  .roster-panel .roster-filters button { flex: 1; padding-inline: 4px; }
+}
 .roster-section-label {
   margin: 0 0 8px;
   padding: 0 var(--gutter);
@@ -71,3 +87,45 @@
 }
 .roster-section-count { margin-left: 4px; color: var(--text-dim); font-weight: 500; }
 .roster-section { margin-bottom: 24px; }
+
+.roster-panel .team-summary { background: linear-gradient(115deg, color-mix(in srgb, var(--club) 10%, transparent), transparent 60%), var(--card); }
+.roster-panel .team-summary-logo { transform: scale(1.35); }
+.roster-panel .team-summary-title h1 { font: 800 30px/1.1 var(--font-display); }
+.roster-panel .team-summary-stat dd.is-neg { color: var(--text); }
+.roster-panel .roster-matchup { align-items: center; }
+.roster-matchup strong { color: var(--text); }
+.roster-matchup .live-dot { color: var(--good); display: inline-block; margin-right: 6px; }
+.roster-table .roster-player { display: flex; min-height: 38px; }
+.roster-bio { display: grid; gap: 2px; }
+.roster-bio small { color: var(--text-dim); font-size: 11px; }
+.roster-panel .roster-bio .player-name-cell { font-weight: 650; max-width: none; white-space: normal; overflow-wrap: anywhere; }
+.roster-panel .roster-table th { padding-block: 0; }
+.roster-table th button { position: relative; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; min-height: 40px; width: 100%; text-align: inherit; cursor: pointer; }
+.roster-table th[aria-sort] button { color: var(--accent); }
+.roster-table th[aria-sort] button::after { content: ""; position: absolute; bottom: 4px; right: 4px; border-inline: 4px solid transparent; border-top: 4px solid currentColor; }
+.roster-table th[aria-sort="ascending"] button::after { transform: rotate(180deg); }
+.roster-panel .roster-table td { font-variant-numeric: tabular-nums; }
+.roster-panel .roster-table td.col-pts { color: var(--accent); }
+@media (max-width: 640px) {
+  .roster-panel .team-summary { padding: 12px; }
+  .roster-panel .team-summary-title h1 { font-size: 25px; }
+  .roster-panel .team-summary-title p { font-size: 11px; }
+  .roster-panel .team-summary-stats { padding-top: 10px; margin-top: 10px; gap: 8px 4px; }
+  .roster-panel .team-summary-stat dt { font-size: 11px; }
+  .roster-panel .team-summary-stat dd { margin-top: 2px; }
+  .roster-panel .team-summary-identity .follow-button { margin-left: 0; }
+  .roster-panel .team-summary-identity { gap: 6px 10px; }
+  .roster-panel .team-summary-identity .playoff-badge { font-size: 10px; }
+  .roster-table th[aria-sort] button::after { right: calc(50% - 4px); }
+}
+
+.team-views { display: flex; margin: 0 var(--gutter) 12px; border-bottom: 1px solid var(--border); }
+.team-views button { flex: 1; max-width: 200px; min-height: 44px; cursor: pointer; color: var(--text-dim); background: none; border: none; border-bottom: 2px solid transparent; font: inherit; font-weight: 700; }
+.team-views button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; }
+.team-lines { margin: 0 var(--gutter) 24px; }
+.team-lines .preview-lines-team h3 { font-size: 15px; }
+.team-lines .preview-note { margin: 0 0 6px; font-size: 12px; color: var(--text-dim); }
+.team-lines .lineup-group { min-width: 0; align-content: start; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+@media (min-width: 768px) {
+  .team-lines .lineup-grid { grid-template-columns: 3fr 2fr; align-items: start; }
+}

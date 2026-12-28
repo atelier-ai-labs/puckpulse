@@ -1,5 +1,16 @@
 import { bestSeason, compareRows, eraAdjust, winner } from "./compare.js";
 
+it("only compares current rates for the same season and handles zero games", () => {
+  const skater = (season_id, games_played) => ({
+    position_code: "C", season_stats: [{ season_id, games_played, points: 4 }],
+  });
+  const a = skater(20252026, 5);
+  expect(compareRows(a, skater(20242025, 2)).some((r) => r.section === "This season")).toBe(false);
+  const rate = compareRows(a, skater(20252026, 0)).find((r) =>
+    r.section === "This season" && r.label === "Points per game");
+  expect(rate).toMatchObject({ a: 0.8, b: null });
+});
+
 const season = (id, points, extra = {}) => ({ season_id: id, season_type: "regular_season", points, goals: 10, ...extra });
 const MCDAVID = {
   position_code: "C", career_totals: { regular_season: { games_played: 800, goals: 400, assists: 800, points: 1200, plus_minus: 150 },

@@ -8,7 +8,7 @@ Game Center is the game-day spine. It must make one selected game understandable
 
 ### Desktop
 
-- Scores lists the day's games in a compact rail.
+- Keep the shared [scoreboard](NAVIGATION.md) visible beside Game Center across desktop tabs.
 - Selecting an upcoming game keeps the matchup visible and opens its preview surface.
 - Selecting a live or final game opens the existing interactive Game Center surface.
 - The hero sits above the selected state. Supporting evidence remains beside or below it without hiding the primary score/state.
@@ -16,7 +16,7 @@ Game Center is the game-day spine. It must make one selected game understandable
 ### Mobile
 
 - Use a native sports-app flow. Compact cards remain scannable and stack in schedule order.
-- Tapping an upcoming card opens its existing preview path on Tonight. The selected game identity must survive when supporting betting or brief details are unavailable.
+- Tapping an upcoming game opens its Game Center preview. Preserve existing Tonight deep links to that same preview. The selected game identity must survive when supporting betting or brief details are unavailable.
 - Tapping a live or final card opens the Game Center page with the hero, state, insight and map in reading order.
 - Do not require horizontal scrolling or hover. Keep controls touch-sized and preserve back navigation.
 
@@ -37,7 +37,7 @@ Game Center is the game-day spine. It must make one selected game understandable
 
 The selected upcoming game shows one “What to watch” line of at most 25 words. It uses verified existing data such as recent form, rest, projected goalies or a matchup trend. “See the breakdown” reveals the supporting values, time window, source status and projected/confirmed label.
 
-On desktop this belongs under the selected scoreboard hero. On mobile the compact card preserves its existing path into Tonight, where the same game identity and insight can be continued. This fan-facing block stays separate from the existing betting-oriented three-bullet brief.
+On desktop this belongs under the selected scoreboard hero. On mobile the compact card leads to the same game and insight in the upcoming Game Center state. This fan-facing block stays separate from the existing betting-oriented three-bullet brief.
 
 The first robustness fix is required before polishing copy. The October 8, 2024 local replay found that a selected STL–SEA game could disappear when `/tonight` returned an empty or partial betting board. Use the schedule as the source of game identity and show an explicit unavailable-details state. This was six local browser cases, not a production-incidence claim.
 

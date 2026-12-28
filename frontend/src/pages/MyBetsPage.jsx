@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import GameLink from "../components/GameLink.jsx";
 import { API_BASE } from "../config.js";
 import { useMyBets } from "../hooks/useMyBets.js";
 import { relativeDayLabel, todayISO } from "../utils/dates.js";
@@ -63,7 +64,7 @@ function BetRow({ bet, onRemove }) {
     <li className="my-bets-row">
       <div className="my-bets-main">
         <span className="my-bets-bet">{betLabel(bet)} <span className="my-bets-price">{formatPrice(bet.price)}</span></span>
-        <Link className="my-bets-game" to={`/games/${bet.gameId}`}>{bet.away} @ {bet.home} · {relativeDayLabel(bet.date)}</Link>
+        <GameLink className="my-bets-game" gameId={bet.gameId}>{bet.away} @ {bet.home} · {relativeDayLabel(bet.date)}</GameLink>
         {r?.clv != null && (
           <span className={r.clv > 0 ? "my-bets-clv-line rc-right" : "my-bets-clv-line"}>
             {formatEv(r.clv)} vs. the close{r.closePrice != null ? ` (${formatPrice(r.closePrice)})` : ""}

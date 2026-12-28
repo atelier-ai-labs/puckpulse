@@ -15,7 +15,7 @@ describe("TopNav and TabBar (PP-018)", () => {
     for (const Nav of [TopNav, TabBar]) {
       const { unmount } = renderAt("/", Nav);
       expect(labels(screen.getByRole("navigation", { name: "Sections" }))).toEqual(
-        ["Scores", "Standings", "Playoffs", "Players", "News", "Explore"]
+        ["My Team", "Scores", "Standings", "Players", "Explore"]
       );
       unmount();
     }

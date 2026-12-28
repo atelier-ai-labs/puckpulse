@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useKeepAboveKeyboard } from "../hooks/useKeepAboveKeyboard.js";
 import { INTELLIGENCE_BASE } from "../config.js";
 import ChatMarkdown from "./ChatMarkdown.jsx";
@@ -16,6 +17,9 @@ const STICK_THRESHOLD_PX = 48;
 // The conversation survives page changes and reloads within the tab.
 const STORAGE_KEY = "pp-chat-v1";
 const MAX_SAVED = 30;
+// TopNav renders an empty slot with this id; the Ask button is portaled into it.
+export const ASK_SLOT_ID = "topnav-ask";
+const portalTo = (slot, node) => (slot ? createPortal(node, slot) : node);
 
 function loadSaved() {
   try {
@@ -142,6 +146,11 @@ export default function IntelligencePanel({ context, label, topic, favoriteTeamN
 
   useKeepAboveKeyboard(open, drawerRef);
 
+  // The Ask button lives in the header (TopNav's slot), so it never covers a score row.
+  // Without a header (tests, embeds) it falls back to the floating button.
+  const [headerSlot, setHeaderSlot] = useState(null);
+  useEffect(() => { setHeaderSlot(document.getElementById(ASK_SLOT_ID)); }, []);
+
   const onThreadScroll = (e) => {
     const t = e.currentTarget;
     stickToBottom.current = t.scrollHeight - t.scrollTop - t.clientHeight < STICK_THRESHOLD_PX;
@@ -221,9 +230,9 @@ export default function IntelligencePanel({ context, label, topic, favoriteTeamN
 
   return (
     <aside className="intelligence" aria-label="PuckPulse AI">
-      {!open && (
+      {!open && portalTo(headerSlot,
         <button
-          className="intelligence-toggle"
+          className={headerSlot ? "intelligence-toggle intelligence-toggle-header" : "intelligence-toggle"}
           type="button"
           aria-expanded={false}
           aria-label="Ask PuckPulse"
@@ -236,7 +245,7 @@ export default function IntelligencePanel({ context, label, topic, favoriteTeamN
           onFocus={() => warmUpChat()}
         >
           <span aria-hidden="true">✦ </span>
-          {/* Full label on desktop; just "Ask" on phones so it covers less content. */}
+          {/* Full label on desktop; just "Ask" on phones, where the header is narrow. */}
           <span className="intelligence-toggle-full" aria-hidden="true">Ask PuckPulse</span>
           <span className="intelligence-toggle-short" aria-hidden="true">Ask</span>
         </button>

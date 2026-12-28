@@ -5,36 +5,44 @@
 //
 // PP-018 (from the PP-017 audit): Scores leads as the game-day entry, betting
 // research leaves primary navigation, and Bets, My bets, Report card and
-// Pick'em are reached through Explore instead. Every visible destination
-// carries a one-sentence purpose (shown on Explore and in
-// docs/PP-018-navigation-and-visual-system.md).
+// Pick'em are reached through Explore instead. Every
+// section carries a one-sentence purpose (see
+// docs/PP-018-navigation-and-visual-system.md); Explore rows a short hint.
+//
+// PP-026 (docs/design/NAVIGATION.md): five destinations in one order on both
+// layouts: My Team, Scores, Standings, Players, Explore. Playoffs and News are
+// no longer tabs but stay routable and are listed on Explore.
 export const SECTIONS = [
+  { key: "myteam", label: "My Team", to: "/my-team", purpose: "See what changed for your team: its next game, latest result and standing." },
   { key: "scores", label: "Scores", to: "/", purpose: "See tonight's games, live scores and finals, then open any game for the story behind the score." },
   { key: "standings", label: "Standings", to: "/standings", purpose: "Check where every team sits in its division, conference and the league." },
-  { key: "playoffs", label: "Playoffs", to: "/playoffs", purpose: "Follow each team's playoff odds and why they moved." },
   { key: "players", label: "Players", to: "/players", purpose: "Find league leaders and open any player's numbers, comparisons and history." },
-  { key: "news", label: "News", to: "/news", purpose: "Catch up on headlines, injuries, fantasy notes and transactions." },
-  { key: "explore", label: "Explore", to: "/explore", purpose: "Find the extra tools: Pick'em, model trust pages and optional betting research." },
+  { key: "explore", label: "Explore", to: "/explore", purpose: "Find the extra tools: news, playoff odds, Pick'em, model trust pages and optional betting research." },
 ];
 
-// What Explore lists, in groups. `betting: true` groups carry the
-// responsible-gambling note wherever they are shown.
+// What Explore lists, in groups (PP-032, docs/design/EXPLORE_SPEC.md). Each
+// row is one link with a short action hint and an icon key (ExplorePage).
+// `betting: true` groups carry the responsible-gambling note wherever they
+// are shown. The Pick'em route keeps its URL and is branded Beat the Pulse.
 export const EXPLORE_GROUPS = [
   {
-    key: "play",
-    title: "Play and compare",
+    key: "player-tools",
+    title: "Player tools",
     items: [
-      { to: "/pickem", label: "Pick'em", purpose: "Pick tonight's winners and see how you stack up against PuckPulse." },
-      { to: "/compare", label: "Compare players", purpose: "Put any two skaters or two goalies, today's or all-time, side by side." },
-      { to: "/time-machine", label: "Time machine", purpose: "Replay a player's season in another era, from today back to 1917." },
+      { to: "/explore/player-impact", label: "Player DNA", icon: "dna", hint: "Find any skater's 5-on-5 impact" },
+      { to: "/compare", label: "Compare players", icon: "compare", hint: "Skaters or goalies, side by side" },
+      { to: "/time-machine", label: "Time machine", icon: "history", hint: "How would a player score in another era?" },
     ],
   },
   {
-    key: "trust",
-    title: "How the model is doing",
+    key: "around",
+    title: "Around the NHL",
     items: [
-      { to: "/track-record", label: "Track record", purpose: "Check how PuckPulse's game predictions have done this season." },
-      { to: "/draft-lottery", label: "Draft lottery", purpose: "See each team's chance at the first overall pick in the next NHL Draft." },
+      { to: "/playoffs", label: "Playoff race", icon: "trophy", hint: "All 32 teams by playoff odds" },
+      { to: "/news", label: "News", icon: "news", hint: "Headlines from around the league" },
+      { to: "/pickem", label: "Beat the Pulse", icon: "pick", hint: "Pick'em · You vs. the model" },
+      { to: "/draft-lottery", label: "Draft lottery", icon: "lottery", hint: "Odds of landing the first pick" },
+      { to: "/track-record", label: "Track record", icon: "target", hint: "How accurate are our predictions?" },
     ],
   },
   {
@@ -42,9 +50,9 @@ export const EXPLORE_GROUPS = [
     title: "Betting research",
     betting: true,
     items: [
-      { to: "/bets", label: "Bets", purpose: "Compare tonight's sportsbook lines with PuckPulse's fair odds." },
-      { to: "/my-bets", label: "My bets", purpose: "Track the prices you tapped on Bets and see how they graded." },
-      { to: "/report-card", label: "Report card", purpose: "See how PuckPulse's odds did against the sportsbooks." },
+      { to: "/bets", label: "Bets", icon: "odds", hint: "Compare sportsbook prices with fair odds" },
+      { to: "/my-bets", label: "My Bets", icon: "ticket", hint: "Your saved prices and results" },
+      { to: "/report-card", label: "Report Card", icon: "grade", hint: "Our odds against the closing lines" },
     ],
   },
 ];
@@ -60,11 +68,13 @@ export const EXPLORE_GROUPS = [
 export const ROUTE_MAP = {
   "/": { kind: "section", from: "scores" },
   "/standings": { kind: "section", from: "standings" },
-  "/playoffs": { kind: "section", from: "playoffs" },
+  "/my-team": { kind: "section", from: "myteam" },
   "/players": { kind: "section", from: "players" },
-  "/news": { kind: "section", from: "news" },
   "/explore": { kind: "section", from: "explore" },
+  "/playoffs": { kind: "explore", from: "explore" },
+  "/news": { kind: "explore", from: "explore" },
   "/pickem": { kind: "explore", from: "explore" },
+  "/explore/player-impact": { kind: "explore", from: "explore" },
   "/compare": { kind: "explore", from: "explore" },
   "/time-machine": { kind: "explore", from: "explore" },
   "/track-record": { kind: "explore", from: "explore" },
@@ -89,11 +99,14 @@ export const ROUTE_MAP = {
 
 export function sectionFor(pathname) {
   if (pathname.startsWith("/standings") || pathname.startsWith("/teams")) return "standings";
-  if (pathname.startsWith("/playoffs") || pathname.startsWith("/track-record") || pathname.startsWith("/draft-lottery")) return "playoffs";
+  if (pathname.startsWith("/my-team")) return "myteam";
   if (pathname.startsWith("/players") || pathname.startsWith("/leaderboard") || pathname.startsWith("/compare") || pathname.startsWith("/time-machine")) return "players";
-  if (pathname.startsWith("/news")) return "news";
   if (
     pathname.startsWith("/explore") ||
+    pathname.startsWith("/news") ||
+    pathname.startsWith("/playoffs") ||
+    pathname.startsWith("/track-record") ||
+    pathname.startsWith("/draft-lottery") ||
     pathname.startsWith("/bets") ||
     pathname.startsWith("/my-bets") ||
     pathname.startsWith("/report-card") ||

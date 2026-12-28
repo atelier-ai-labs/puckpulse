@@ -6,6 +6,10 @@ PuckPulse helps casual and hardcore hockey fans understand the story behind the 
 
 A casual fan should get a useful answer in seconds. A curious fan should be able to open the shot map, expected goals, win probability, lineup or player evidence behind that answer. The experience should feel like a clear sports app first and an analytics tool when the fan chooses to go deeper.
 
+## Where fans start
+
+Return to My Team with a favorite or Scores without one. Standings explains the race. Players connects box scores to five-on-five impact and peer comparisons. Explore keeps news, forecasts, tools and optional betting research within reach. Beat the Pulse lets fans test their picks against the model without wagering. A shareable Player DNA card should make sense even outside the app.
+
 ## The game-day loop
 
 1. **Before puck drop** — See what to watch, who is expected in net, what has changed and where the matchup may turn.

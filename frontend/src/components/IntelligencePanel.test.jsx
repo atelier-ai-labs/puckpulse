@@ -43,6 +43,22 @@ describe("IntelligencePanel", () => {
     vi.restoreAllMocks();
   });
 
+  it("puts the Ask button in the header slot beside the theme switch, not floating over rows", async () => {
+    render(
+      <>
+        <header><div id="topnav-ask" data-testid="slot" /><button type="button">Switch to light mode</button></header>
+        <IntelligencePanel context={{ page: "scores" }} label="Scores" />
+      </>
+    );
+    const ask = await within(screen.getByTestId("slot")).findByRole("button", { name: /ask puckpulse/i });
+    expect(ask).toHaveClass("intelligence-toggle-header");
+    expect(screen.getAllByRole("button", { name: /ask puckpulse/i })).toHaveLength(1);
+    expect(await open()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /ask puckpulse/i })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Close chat" }));
+    expect(within(screen.getByTestId("slot")).getByRole("button", { name: /ask puckpulse/i })).toBeInTheDocument();
+  });
+
   it("opens a drawer showing what it's asking about, with page-specific suggestions", async () => {
     render(<IntelligencePanel context={{ page: "game", game_id: 1 }} label="this game" />);
 

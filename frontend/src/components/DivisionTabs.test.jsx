@@ -2,40 +2,27 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DivisionTabs from "./DivisionTabs.jsx";
 
-describe("DivisionTabs", () => {
-  const divisions = ["Atlantic", "Metropolitan"];
+const divisions = ["Atlantic", "Metropolitan", "Central", "Pacific"];
 
-  it("renders one uppercased button per division", () => {
-    render(<DivisionTabs divisions={divisions} active="Atlantic" onSelect={vi.fn()} disabled={false} />);
+it("switches divisions and keeps the conference when entering the wild card race", async () => {
+  const select = vi.fn();
+  render(<DivisionTabs divisions={divisions} active="Central" onSelect={select} />);
+  expect(screen.getByRole("button", { name: "Division", pressed: true })).toBeVisible();
+  await userEvent.selectOptions(screen.getByRole("combobox"), "Pacific");
+  expect(select).toHaveBeenCalledWith("Pacific");
+  await userEvent.click(screen.getByRole("button", { name: "Wild Card" }));
+  expect(select).toHaveBeenLastCalledWith("Wild Card — Western");
+});
 
-    expect(screen.getByRole("button", { name: "ATLANTIC" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "METROPOLITAN" })).toBeInTheDocument();
-  });
-
-  it("marks only the active division's tab as active", () => {
-    render(<DivisionTabs divisions={divisions} active="Metropolitan" onSelect={vi.fn()} disabled={false} />);
-
-    expect(screen.getByRole("button", { name: "ATLANTIC" })).not.toHaveClass("division-tab-active");
-    expect(screen.getByRole("button", { name: "METROPOLITAN" })).toHaveClass("division-tab-active");
-  });
-
-  it("calls onSelect with the clicked division", async () => {
-    const onSelect = vi.fn();
-    render(<DivisionTabs divisions={divisions} active="Atlantic" onSelect={onSelect} disabled={false} />);
-
-    await userEvent.click(screen.getByRole("button", { name: "METROPOLITAN" }));
-
-    expect(onSelect).toHaveBeenCalledWith("Metropolitan");
-  });
-
-  it("disables every tab and cannot be clicked while searching", async () => {
-    const onSelect = vi.fn();
-    render(<DivisionTabs divisions={divisions} active="Atlantic" onSelect={onSelect} disabled={true} />);
-
-    const button = screen.getByRole("button", { name: "ATLANTIC" });
-    expect(button).toBeDisabled();
-
-    await userEvent.click(button);
-    expect(onSelect).not.toHaveBeenCalled();
-  });
+it.each([
+  ["Wild Card — Eastern", "Wild Card", "Eastern"],
+  ["Western", "Conference", "Western"],
+  ["NHL", "League", null],
+])("shows the active mode and scope for %s", (active, mode, scope) => {
+  render(<DivisionTabs divisions={divisions} active={active} onSelect={vi.fn()} disabled />);
+  expect(screen.getByRole("button", { name: mode, pressed: true })).toBeDisabled();
+  if (scope) {
+    expect(screen.getByRole("combobox")).toHaveValue(scope);
+    expect(screen.getByRole("combobox")).toBeDisabled();
+  } else expect(screen.queryByRole("combobox")).toBeNull();
 });

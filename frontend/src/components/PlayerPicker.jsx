@@ -6,7 +6,7 @@ const DEBOUNCE_MS = 300;
 const season = (id) => `${String(id).slice(0, 4)}-${String(id).slice(6)}`;
 
 // Find any NHL player, current or retired (API /players/search), and pick one.
-export default function PlayerPicker({ onPick, label = "Find a player", autoFocus = false }) {
+export default function PlayerPicker({ onPick, label = "Find a player", autoFocus = false, group = null }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null); // {q, players}: tied to the query they answer
   const q = query.trim();
@@ -27,6 +27,8 @@ export default function PlayerPicker({ onPick, label = "Find a player", autoFocu
   }, [q]);
 
   const found = results?.q === q ? results.players : null;
+  // group "goalie" or "skater": the other kind can't be compared, so it shows but can't be chosen.
+  const incompatible = (p) => Boolean(group) && (p.position_code === "G") !== (group === "goalie");
   return (
     <div className="player-picker">
       <input className="search-input" placeholder="Type a name: McDavid, Gretzky…" aria-label={label} value={query}
@@ -36,10 +38,11 @@ export default function PlayerPicker({ onPick, label = "Find a player", autoFocu
         <ul>
           {found.map((p) => (
             <li key={p.player_id}>
-              <button type="button" onClick={() => onPick(p.player_id)}>
+              <button type="button" onClick={() => onPick(p.player_id)} disabled={incompatible(p)}>
                 <strong>{p.name}</strong>
                 <span>
                   {p.position_code} · {p.active ? p.last_team_abbrev || "Active" : `Retired, last played ${season(p.last_season_id)}`}
+                  {incompatible(p) ? ` · pick ${group === "goalie" ? "a goalie" : "a skater"} to compare` : ""}
                 </span>
               </button>
             </li>

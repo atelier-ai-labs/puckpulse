@@ -219,3 +219,32 @@ def player_detail(landing, codes=None):
                           "playoffs": _stats(career["playoffs"]) if career.get("playoffs") else None},
         "season_history": history,
     }
+
+
+GAME_LOG_URL = "https://api-web.nhle.com/v1/player/{player_id}/game-log/{season}/2"  # 2 = regular season
+
+GAME_LOG_KEYS = {  # NHL camelCase -> our snake_case; skater and goalie rows carry different keys
+    "goals": "goals", "assists": "assists", "points": "points", "plusMinus": "plus_minus", "shots": "shots",
+    "pim": "pim", "toi": "toi", "gamesStarted": "games_started", "shotsAgainst": "shots_against",
+    "goalsAgainst": "goals_against", "savePctg": "save_pctg", "shutouts": "shutouts", "decision": "decision",
+}
+
+
+def fetch_game_log(player_id, season_id=None, get=requests.get):
+    """The NHL's regular-season game log for one season ("now" when season_id is None), newest game first."""
+    response = get(GAME_LOG_URL.format(player_id=player_id, season=season_id or "now"), timeout=TIMEOUT)
+    if response.status_code == 404:
+        raise PlayerNotFound(player_id)
+    response.raise_for_status()
+    return response.json()
+
+
+def game_log(raw, limit=82):
+    """{"season_id", "games": [...]}: each game with its date, team, opponent, home/road and the stats the NHL gave."""
+    games = []
+    for g in (raw.get("gameLog") or [])[:limit]:
+        row = {"game_id": g.get("gameId"), "game_date": g.get("gameDate"), "team_abbrev": g.get("teamAbbrev"),
+               "opponent_abbrev": g.get("opponentAbbrev"), "home": g.get("homeRoadFlag") == "H"}
+        row.update({ours: g[theirs] for theirs, ours in GAME_LOG_KEYS.items() if theirs in g})
+        games.append(row)
+    return {"season_id": raw.get("seasonId"), "games": games}

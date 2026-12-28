@@ -1,0 +1,15 @@
+# Scores
+
+Open with the date controls (previous, one day picker, next, Today when off today) and no duplicate day tabs. Keep the full schedule reachable beyond yesterday and tomorrow. Use local dates and a stated timezone. Under them, one quiet non-interactive line counts the slate ("● 8 live · 3 upcoming · 2 final", zero counts left out) with the short date and timezone abbreviation. Always list the full slate: there is no All/Live control and no "Around the NHL" heading. Live games sort first. Old `?filter=live` links still show every game.
+
+- **Main board (row B, stacked, about 107px, at every width from 320 to 1440px):** the away team over the home team. Each line shows a dark-compatible logo of about 30px, the full team nickname (or the abbreviation when the feed has none), and a bold score in one right-aligned column. A divider separates the status column, then a chevron. In-progress games show a small green dot with the period (3RD) over a muted light clock. Intermission shows the period over INT, with no dot and no red. Finals show Final over OT or SO. Upcoming games show the puck-drop time, PuckPulse's pregame chance in place of scores, and records and national TV from 800px. Never show a 0–0 score for an upcoming game.
+- **Persistent desktop rail (ShellRail, row A, compact, about 67px):** logo and code, a bold score, period over clock (same status rules), score, then code and logo, in one bordered list. Hidden on Scores, where the page is the board.
+- Each row has one destination keyed by NHL game ID, and the whole matchup is the target: it opens [Game Center](GAMECENTER_SPEC.md) and restores the original date on Back. A final's Recap link stays a separate sibling link. Accessible names read "AWAY at HOME, status", plus pregame chances, scores (rail) or ", your team".
+- Followed teams' games come first, main team first. They carry a subtle stripe of the club's color (`teamColors`: accent on dark, primary on light) down the left edge, on the board and the rail.
+- Keep upcoming games visible even when odds or preview copy are missing.
+- Use a compact [Beat the Pulse](BEAT_THE_PULSE_SPEC.md) entry with remaining picks when eligible. Keep the first games visible on a phone. Desktop can put supporting content in the second column.
+- Ask PuckPulse sits in the header next to the theme switch, never floating over rows. It reads "Ask" on phones, and the chat drawer works as before.
+- Show one swing with a traceable change in win probability and a game link when supported. Follow with relevant headlines. Do not repeat the same story in the rail.
+- Distinguish no live games, no games on this date, offseason, loading and fetch failure. Offer the next known puck drop and latest recap when available. A missing schedule is never proof that the league is idle.
+
+Verify a mixed slate, a late game crossing midnight, no games, all finals, intermission, a partial preview feed, a legacy `?filter=live` link and refresh during selection, at 320, 390, 800, 1280 and 1440px in both themes. Use the same schedule subscription as [the shell](NAVIGATION.md).
