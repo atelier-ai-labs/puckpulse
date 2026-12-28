@@ -265,6 +265,35 @@ and the post still came out, in 9 seconds.
 **In an interview:** "My agent learned from my choices, but it had chosen what I could choose from. I found it by
 counting its outputs in production instead of trusting the eval, and moved the rule from the prompt into code."
 
+## 2026-12-27 — A true number in a false sentence
+
+**What happened:** Astra reviewed Mika and got wrong posts past her fact check: one player with another story's goal
+total, one with a teammate's numbers, and 5-on-5 goals called power-play goals. I reproduced 8 of 8.
+
+**Why:** The check asked "does this number appear in the sources?" Every number in those posts did. It never asked what
+the number was. With 8 stories in one prompt, there's nearly always a match somewhere.
+
+**The fix:** `post_claims.py` turns the chosen story into facts that carry their meaning: the value, what it counts,
+whose it is, 5-on-5 or all situations, and which games. A number in the post has to fit one fact on all of them. Other
+stories no longer count as sources, and a lookup counts only if it's about someone in the story. A failed check tells
+the writer what the number really is, so the one rewrite has something to work with.
+
+**Two more changes:**
+- She can say "nothing worth posting". Without that, a dull night gave her two choices: dress up a dull story, or fail.
+  A pass is saved separately from a failure, because they mean different things.
+- She follows up on what she said. The database remembers, not the model: code finds a story I posted, measures only the
+  games since, and hands her "then" and "since" as separate facts.
+
+**Found on the way:** In a live trial she wrote that the Blues' odds fell "without even playing a game". They had lost 8-4
+that night. No number was wrong, so no number check could see it. The real fault was mine: her facts had the odds and
+not the game. Now they include it, and "didn't play" is rejected unless the facts say so.
+
+**The trade-off:** The wording rules are patterns, so they can miss a claim phrased in a new way, and they sometimes
+reject a fair post. I measured both sides: wrong posts it must catch, and posts I had already approved that it must not.
+
+**In an interview:** "Grounding isn't 'the number is in the context'. It's 'this claim matches this fact'. I tested the
+checker against posts I'd approved as well as wrong ones, because a guardrail that rejects good work gets switched off."
+
 ## 2026-12-25 — The alert that didn't know about Christmas
 
 **What happened:** The morning data check said the digest failed two days in a

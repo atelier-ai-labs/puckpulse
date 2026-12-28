@@ -127,10 +127,27 @@ def test_a_kind_drafted_twice_running_sits_one_out():
     assert pd.rested([SWING, UPSET], twice[:1]) == [SWING, UPSET]
 
 
+class Memory:
+    """The season's posted stories (told) and the nights she passed on."""
+
+    def __init__(self, posted=(), passes=()):
+        self.posted, self.passes, self.sql = list(posted), list(passes), []
+
+    def execute(self, sql, params=None):
+        self.sql.append((sql, params))
+        self.rows = self.posted if "JOIN post_actions" in sql else self.passes if "FROM post_passes" in sql else []
+
+    def fetchall(self):
+        return self.rows
+
+    def fetchone(self):
+        return None
+
+
 def test_season_stories_arent_told_or_offered_again_too_soon(monkeypatch):
     seen = {}
     monkeypatch.setattr(sf, "find", lambda cur, season, day, skip: seen.update(season=season, skip=skip) or [])
-    pd.season_stories(None, DAY, [drafted(3, "swing", {**NIGHT, "cold-1": "Cold finisher: x"}),
+    pd.season_stories(Memory(), DAY, [drafted(3, "swing", {**NIGHT, "cold-1": "Cold finisher: x"}),
                                   drafted(10, "hot-2", {**NIGHT, "hot-2": "Hot finisher: x", "cold-3": "Cold finisher: x"})])
     assert seen["season"] == SEASON
     assert {"cold-1", "hot-2"} <= seen["skip"] and "cold-3" not in seen["skip"]
@@ -140,7 +157,93 @@ def test_season_stories_favor_kinds_not_told_lately_and_fit_the_agents_limit(mon
     kinds = ["Cold finisher: x", "Hot finisher: x", "Winning anyway: x", "Losing anyway: x", "Better together: x"]
     monkeypatch.setattr(sf, "find", lambda *a: [{"id": f"x-{i}", "kind": k, "path": f"/p/{i}", "facts": {}}
                                                 for i, k in enumerate(kinds)])
-    stories = pd.season_stories(None, DAY, [drafted(8, "cold-1", {"cold-1": "Cold finisher: x"})])
+    stories = pd.season_stories(Memory(), DAY, [drafted(8, "cold-1", {"cold-1": "Cold finisher: x"})])
     assert [s["id"] for s in stories] == ["x-1", "x-2", "x-3", "x-4"]
     assert stories[0]["link"] == "https://puckpulse.io/p/1" and stories[0]["image"] is None
     assert len(stories) + pd.MAX_MOVERS + 2 <= 8  # PostRequest.candidates in intelligence/app/main.py
+
+
+def test_a_posted_story_never_comes_back_as_new_and_a_passed_one_waits(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(sf, "find", lambda cur, season, day, skip: seen.update(skip=skip) or [])
+    posted = {**drafted(80, "cold-7", {"cold-7": "Cold finisher: x"}), "text": "Posted."}  # long past RETELL_AFTER_DAYS
+    passes = [{"day": DAY - timedelta(days=2), "candidates": [{"id": "hot-8", "kind": "Hot finisher: x"}]}]
+    cur = Memory([posted], passes)
+    pd.season_stories(cur, DAY, [])
+    assert {"cold-7", "hot-8"} <= seen["skip"]
+    assert next(p for s, p in cur.sql if "JOIN post_actions" in s) == (date(2026, 9, 1), DAY)  # the whole season
+
+
+class Since:
+    def __init__(self, one=None, many=()):
+        self.one, self.many, self.sql = one, list(many), []
+
+    def execute(self, sql, params=None):
+        self.sql.append(sql)
+        if isinstance(self.one, Exception) and "SAVEPOINT" not in sql:
+            raise self.one
+
+    def fetchone(self):
+        return self.one
+
+    def fetchall(self):
+        return self.many
+
+
+def cold(days_ago=20, facts=None):
+    return {"day": DAY - timedelta(days=days_ago), "id": "cold-9", "post": "He has 1 goal. The net is winning.",
+            "facts": facts or {"player": "Ville Koivunen", "team": "PIT", "goals_5_on_5": 1, "expected_goals_5_on_5": 7.9}}
+
+
+def shots(goals=6, xg=2.3, attempts=34, last=DAY, complete=True):
+    return {"attempts": attempts, "last": last, "goals": goals, "xg": xg, "season_goals": 1 + goals, "season_xg": 7.9 + xg, "complete": complete}
+
+
+def test_a_follow_up_holds_then_and_since_apart():
+    up, = sf.follow_ups(Since(shots()), SEASON, DAY, [cold()])
+    assert up["id"] == "update-9" and up["path"] == "/players/9" and up["facts"]["first_told"] == "Dec 6"
+    assert up["facts"]["then"] == {"goals_5_on_5": 1, "expected_goals_5_on_5": 7.9}
+    assert up["facts"]["since"] == {"goals_5_on_5": 6, "expected_goals_5_on_5": 2.3, "unblocked_shot_attempts_5_on_5": 34}
+    assert up["facts"]["now"]["goals_5_on_5"] == 7 and up["facts"]["what_changed"] == "It turned around."
+    assert sf.follow_ups(Since(shots(0, 2.6)), SEASON, DAY, [cold()])[0]["facts"]["what_changed"] == "It kept going."
+
+
+@pytest.mark.parametrize("since", [shots(3, 2.3), shots(attempts=12), shots(last=DAY - timedelta(days=1)), shots(complete=False), None])
+def test_no_follow_up_without_enough_behind_it(since):
+    """An ordinary stretch, few shots, didn't play last night, a shot without its xG, no shots."""
+    assert sf.follow_ups(Since(since), SEASON, DAY, [cold()]) == []
+
+
+def test_a_story_is_followed_up_once_and_not_right_away():
+    assert sf.follow_ups(Since(shots()), SEASON, DAY, [cold(days_ago=5)]) == []
+    assert sf.follow_ups(Since(shots()), SEASON, DAY, [cold(), {**cold(12), "id": "update-9"}]) == []
+    assert sf.follow_ups(Since(shots()), SEASON, DAY, [cold()], skip={"update-9"}) == []
+
+
+def test_a_follow_up_that_cant_be_measured_costs_only_itself():
+    for cur, story in ((Since(psycopg2.errors.UndefinedTable("no table")), cold()), (Since(shots()), cold(facts={"player": "X"}))):
+        assert sf.follow_ups(cur, SEASON, DAY, [story]) == []
+        assert "ROLLBACK TO SAVEPOINT follow_up" in cur.sql
+
+
+def team_games(wins, n=12):
+    return [{"game_date": DAY - timedelta(days=i), "xg_for": 2.2, "xg_against": 2.8, "won": i < wins} for i in range(n)]
+
+
+def test_a_team_follow_up_counts_only_the_games_since():
+    told = {"day": DAY - timedelta(days=25), "id": "outplayed-STL", "post": "p", "facts": {
+        "team": "STL", "games": 10, "wins": 7, "losses_including_overtime_and_shootouts": 3, "share_of_expected_goals_pct": 46}}
+    up, = sf.follow_ups(Since(many=team_games(4)), SEASON, DAY, [told])
+    assert up["facts"]["since"] == {"games": 12, "wins": 4, "losses_including_overtime_and_shootouts": 8, "share_of_expected_goals_pct": 44}
+    assert up["facts"]["then"]["wins"] == 7 and up["facts"]["what_changed"] == "It turned around."
+    assert sf.follow_ups(Since(many=team_games(6)), SEASON, DAY, [told]) == []  # in between: no story
+    assert sf.follow_ups(Since(many=team_games(1, n=5)), SEASON, DAY, [told]) == []
+
+
+def test_an_odds_follow_up_needs_a_big_change():
+    told = {"day": DAY - timedelta(days=30), "id": "odds-LAK", "post": "p",
+            "facts": {"team": "LAK", "playoff_odds_before_pct": 45, "playoff_odds_after_pct": 50}}
+    up, = sf.follow_ups(Since({"playoff_pct": 0.18}), SEASON, DAY, [told])
+    assert (up["facts"]["then"], up["facts"]["now"]) == ({"playoff_odds_pct": 50}, {"playoff_odds_pct": 18})
+    assert up["facts"]["what_changed"] == "It turned around."
+    assert sf.follow_ups(Since({"playoff_pct": 0.40}), SEASON, DAY, [told]) == []

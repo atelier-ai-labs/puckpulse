@@ -144,11 +144,13 @@ class PastPost(BaseModel):
 class PostRequest(BaseModel):
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     candidates: list[PostCandidate] = Field(min_length=1, max_length=8)
-    history: list[PastPost] = Field(default_factory=list, max_length=21)
+    history: list[PastPost] = Field(default_factory=list, max_length=300)  # a season of nights
 
 
 class PostResponse(BaseModel):
-    pick: str | None  # None: no draft passed the checks
+    pick: str | None  # None: she passed on the night, or no draft passed the checks
+    passed: bool = False  # she read the stories and none was worth posting
+    why: str | None = None  # her reason, when she passed
     x_text: str | None
     reddit_title: str | None
     model: str | None
@@ -508,7 +510,8 @@ class IntelligenceService:
                 trace.update(output=post, metadata={"answered_by": draft.model, "problems": draft.problems})
         except AllProvidersFailed as exc:
             raise HTTPException(status_code=503, detail=ALL_BUSY) from exc
-        return PostResponse(pick=post and post["pick"], x_text=post and post["x"], reddit_title=post and post["reddit"],
+        return PostResponse(pick=post and post["pick"], passed=post is not None and post["pick"] is None,
+                            why=(post or {}).get("why") or None, x_text=post and post["x"], reddit_title=post and post["reddit"],
                             model=draft.model, problems=draft.problems, tools=draft.tools)
 
     async def explain_checks(self, report: CheckReport) -> DraftResponse:

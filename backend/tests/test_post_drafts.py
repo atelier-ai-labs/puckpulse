@@ -3,6 +3,7 @@
 import json
 from datetime import date
 
+import pytest
 import requests
 
 import post_drafts as pd
@@ -58,6 +59,14 @@ class Conn:
 
     def commit(self):
         self.commits += 1
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Odds stories ask the NHL who played; unless a test says otherwise, it can't be reached."""
+    def get(*args, **kwargs):
+        raise requests.ConnectionError("no network in tests")
+    monkeypatch.setattr(pd.requests, "get", get)
 
 
 def test_candidates_link_to_pages_the_site_has():
@@ -130,7 +139,7 @@ def test_a_night_without_games_drafts_nothing():
 def _drafted(day, story, text):
     candidates = [{"id": "swing", "kind": "Swing of the Night: the goal that moved..."},
                   {"id": "upset-1", "kind": "Upset: the night's least likely winner..."}]
-    return {"day": day, "story": story, "x_text": text, "candidates": candidates}
+    return {"day": day, "story": story, "x_text": text, "text": text, "candidates": candidates}
 
 
 def test_history_says_what_the_owner_did_with_each_draft():
@@ -180,3 +189,55 @@ def test_a_playoff_odds_move_says_where_the_team_really_sits():
     wild_card = [{"points": 20, "games_played": 12, "division_sequence": 4, "wildcard_sequence": 2}]
     assert pd.mover_stories(Cursor(standings=wild_card), DAY)[0]["facts"]["in_playoff_spot_now"] is True
     assert "in_playoff_spot_now" not in pd.mover_stories(Cursor(standings=[]), DAY)[0]["facts"]
+
+
+def test_a_pass_is_remembered_and_isnt_a_draft(monkeypatch):
+    monkeypatch.setattr(pd, "INTELLIGENCE_URL", "https://intel.test")
+    monkeypatch.setattr(pd, "DIGEST_TOKEN", "s3cret")
+    cur = Cursor()
+    reply = Response({"pick": None, "passed": True, "why": "All routine.", "model": "Gemini", "problems": []})
+    assert pd.run(Conn(cur), DAY, lambda *a, **k: reply) is None
+    sql, saved = next((s, p) for s, p in cur.sql if "INSERT INTO post_passes" in s)
+    assert saved[:3] == (DAY, "All routine.", "Gemini") and len(json.loads(saved[3])) == 3
+    assert "WHERE NOT EXISTS (SELECT 1 FROM post_drafts" in sql  # a rerun never takes a draft away
+    assert not [s for s, _ in cur.sql if "INSERT INTO post_drafts" in s]
+
+
+def feed(*games, day=DAY):
+    return lambda url, timeout: Response({"currentDate": day.isoformat(), "games": list(games)})
+
+
+def game(away, home, score, state="OFF", ended="REG"):
+    return {"gameState": state, "gameOutcome": {"lastPeriodType": ended}, "awayTeam": {"abbrev": away, "score": score[0]},
+            "homeTeam": {"abbrev": home, "score": score[1]}}
+
+
+def odds_facts(monkeypatch, get, games=GAMES):
+    monkeypatch.setattr(pd.requests, "get", get)
+    return pd.mover_stories(Cursor(games=games), DAY)[0]["facts"]
+
+
+def test_a_playoff_odds_move_says_how_the_teams_own_game_went(monkeypatch):
+    facts = odds_facts(monkeypatch, feed(game("OTT", "VGK", (1, 4))))
+    assert facts["played_last_night"] is True and facts["result"] == {"winner": "VGK", "loser": "OTT", "score": "4-1"}
+    facts = odds_facts(monkeypatch, feed(game("VAN", "ANA", (6, 5))))  # the NHL's list, without them
+    assert facts["played_last_night"] is False and "result" not in facts
+
+
+def test_a_game_the_model_never_predicted_still_counts(monkeypatch):
+    """Astra, 2026-12-27: a missing game_predictions row isn't proof a team didn't play."""
+    facts = odds_facts(monkeypatch, feed(game("OTT", "VGK", (3, 2), ended="SO")), games=[])
+    assert facts["played_last_night"] is True and facts["result"]["score"] == "3-2 (SO)"
+
+
+def down(url, timeout):
+    raise requests.ConnectionError("down")
+
+
+@pytest.mark.parametrize("get", [
+    down, lambda url, timeout: Response({"message": "?"}), feed(day=date(2026, 10, 26)),  # another day's list
+    feed(game("OTT", "VGK", (None, None), state="FUT")), feed(game("OTT", "VGK", (1, 2), state="LIVE")),
+])
+def test_who_played_is_left_out_when_it_isnt_known(monkeypatch, get):
+    facts = odds_facts(monkeypatch, get)
+    assert "played_last_night" not in facts and "result" not in facts and facts["playoff_odds_after_pct"] == 48

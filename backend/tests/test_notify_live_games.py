@@ -234,7 +234,7 @@ class TestRun:
 
 
 class _ReminderCursor(_Cursor):
-    draft = None
+    draft = passed = None
 
     def execute(self, query, params=None):
         super().execute(query, params)
@@ -242,6 +242,8 @@ class _ReminderCursor(_Cursor):
             self._one = (1,) if params[0] in self.already_sent else None
         if "FROM post_drafts" in query:
             self._one = (self.draft,) if self.draft else None
+        if "FROM post_passes" in query:
+            self._one = self.passed
 
     def fetchone(self):
         return self._one
@@ -252,9 +254,9 @@ SWING = {"available": True, "goal": {"scorer": "R. Rakell", "team": "PIT", "effe
 MORNING = datetime(2026, 10, 25, 14, 30, tzinfo=timezone.utc)  # 10:30 AM ET
 
 
-def _remind(monkeypatch, now=MORNING, swing=SWING, already_sent=(), draft=None):
+def _remind(monkeypatch, now=MORNING, swing=SWING, already_sent=(), draft=None, passed=None):
     cur = _ReminderCursor(already_sent, [SUB])
-    cur.draft = draft
+    cur.draft, cur.passed = draft, passed
 
     def fake_execute_values(cursor, query, rows, fetch=False):
         fresh = [(k,) for (k,) in rows if k not in cursor.already_sent]
@@ -286,6 +288,14 @@ class TestCreatorReminder:
         assert sent[0]["title"] == "Today's post is ready"
         assert sent[0]["body"] == f"{draft} Tap to review it."
         assert sent[0]["url"] == "/post-kit?date=2026-10-24"
+
+    def test_a_night_she_passed_on_says_so(self, monkeypatch):
+        count, sent, asked, _ = _remind(monkeypatch, passed=("Every story was routine.",))
+        assert count == 1 and asked == [] and sent[0]["title"] == "Nothing worth posting today"
+        assert sent[0]["body"] == "Every story was routine. Swing of the Night is here if you want it."
+
+    def test_a_pass_without_a_reason(self, monkeypatch):
+        assert _remind(monkeypatch, passed=(None,))[1][0]["body"].startswith("Mika passed on last night.")
 
     def test_once_a_day(self, monkeypatch):
         count, sent, asked, _ = _remind(monkeypatch, already_sent={"swing-ready:2026-10-24"})

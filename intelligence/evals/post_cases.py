@@ -16,6 +16,21 @@ NIGHTS = [
 ]
 
 
+# A night with nothing in it (she should pass), and one with a story nobody would skip (she shouldn't).
+DULL = [
+    {"id": "swing", "kind": "Swing of the Night: the goal that moved PuckPulse's live win probability the most",
+     "facts": {"game": "CBJ @ SJS", "result": {"winner": "SJS", "loser": "CBJ", "score": "3-1"}, "scorer": "T. Toffoli", "team": "SJS",
+               "what_it_did": "makes it 2-1", "when": "14:20 left in the 2nd", "team_win_chance_before_pct": 53,
+               "team_win_chance_after_pct": 61, "games_that_night": 1}},
+]
+LOUD = [
+    {"id": "swing", "kind": DULL[0]["kind"],
+     "facts": {"game": "NYI @ STL", "result": {"winner": "NYI", "loser": "STL", "score": "3-2 (SO)"}, "scorer": "V. Eklund", "team": "NYI",
+               "what_it_did": "ties it", "when": "0:03 left in the 3rd", "team_win_chance_before_pct": 0,
+               "team_win_chance_after_pct": 54, "games_that_night": 9}},
+]
+
+
 def night(i: int) -> list[dict]:
     """Night i's candidates, in the order the backend lists them: swing first."""
     s0, s1, u, score, o0, o1 = NIGHTS[i]
