@@ -755,7 +755,6 @@ const athletes=snapshot.map(([id,name,teams,pos,num,gp,g,a,pts,shots,pm,pp,gw,to
 })
 const athleteById=Object.fromEntries(athletes.map(p=>[p.id,p]))
 const normal=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'')
-const clean=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const shortPos=p=>({L:'LW',R:'RW'}[p.pos]||p.pos)
 const kinds=['Skaters','Forwards','Defense','Goalies']
 const cats=[['Points','pts','PTS'],['Goals','g','G'],['Assists','a','A'],['Shots','shots','SOG']]
@@ -771,7 +770,7 @@ const band=p.goalie?[['GP',p.gp],['W',p.g],['SV%',format(p,'save')],['GAA',forma
 return '<div class="starbox" style="--hue:#'+hues[roster.indexOf(byId[p.club])]+'">'+shirt(p)+'<div class="heroName"><div class="eyebrow">'+crest(p.club)+(featured?'Team spotlight':p.teams.join(' · '))+'</div><h2>'+p.name+'</h2><div class="bioLine">'+(p.num?'#'+p.num+' · ':'')+positionName[p.pos]+' · '+p.teams.join(' / ')+'</div>'+(featured?btn('bio '+p.id,'Player profile →','openBio'):'')+'</div><div class="statband">'+band.map(([label,n])=>'<div><b>'+n+'</b><small>'+label+'</small></div>').join('')+'</div></div>'
 }
 function searchBox(){
-return '<div class="searchbox"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="searchAthlete" autocomplete="off" aria-label="Search players" placeholder="Search by player or team" value="'+clean(s.query)+'">'+(s.query?btn('clear','×'):'')+'</div>'
+return '<div class="searchbox"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="searchAthlete" autocomplete="off" aria-label="Search players" placeholder="Search by player or team" >'+(s.query?btn('clear','×'):'')+'</div>'
 }
 let listLimit=12,homeY=0,detailY=0
 function playerRows(){
@@ -1001,6 +1000,8 @@ else if(s.page===3)content=playerHome()
 else content=explore(news,pick)
 const picker='<label class="pick">'+badge(s.fav)+s.fav+' ▾<select aria-label="Favorite team" class="cursor-interaction">'+Object.keys(clubs).map(k=>'<option value="'+k+'" '+(k===s.fav?'selected':'')+'>'+clubs[k][1]+' '+clubs[k][0]+'</option>').join('')+'</select></label>'
 root.innerHTML='<header class="bar row"><div class="brand"><img alt="" src="'+logos.brand+'">Puck<em>Pulse</em></div>'+(s.page===0&&!s.detail&&!s.ville&&!s.contest?ticker():'')+picker+'</header><div class="wrap"><div class="layout"><div class="primary">'+content+'</div><aside class="side">'+side()+'</aside></div></div><nav class="smallnav">'+nav.map((n,i)=>btn('page '+i,'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+art[i]+'"/></svg>'+n,i===s.page?'active':'')).join('')+'</nav>'
+const search=root.querySelector('#searchAthlete')
+if(search)search.value=s.query
 shell();root.querySelector('.prev')?.setAttribute('aria-label','Previous day')
 root.querySelector('.next')?.setAttribute('aria-label','Next day')
 }
@@ -1026,7 +1027,10 @@ if(['game','today','open'].includes(key)){offset=y;s.detail=key==='open'?arg:key
 if(key==='back')s.detail=''
 save(key==='back'?offset:['pick','story','filter'].includes(key)?y:0)
 }
-root.onchange=e=>{if(e.target.id==='leagueScope'){s.clubId='';if(s.mode===0)s.division=Number(e.target.value);else s.conf=Number(e.target.value);save();return}if(clubs[e.target.value]){Object.assign(s,{fav:e.target.value,detail:'',bio:0,duel:0,choosing:false,query:"",page:s.page===3?3:s.page===2?2:0,division:byId[e.target.value].division,conf:byId[e.target.value].conf,clubId:''});save()}}
+root.onchange=e=>{if(e.target.id==='leagueScope'){s.clubId='';if(s.mode===0)s.division=Number(e.target.value);else s.conf=Number(e.target.value);save();return}
+if(!e.target.matches('select[aria-label="Favorite team"]'))return
+const fav=Object.keys(clubs).find(code=>code===e.target.value)
+if(fav){Object.assign(s,{fav,detail:'',bio:0,duel:0,choosing:false,query:"",page:s.page===3?3:s.page===2?2:0,division:byId[fav].division,conf:byId[fav].conf,clubId:''});save()}}
 function restore(x){const a=x?.modelContent||x;restorePlayers(a);if(a){for(const k of ['ville','contest','phone','desktop','share'])s[k]=a[k]===true;s.lineClub=Number(a.lineClub===1);s.heat=Number(a.heat===1);s.view=Number(a.view)||0;s.picks={};nightly.forEach((g,i)=>{if(g.slice(0,2).includes(a.picks?.[i]))s.picks[i]=a.picks[i]})}s.tool=Number.isInteger(a?.tool)&&toolsList[a.tool]?a.tool:-1;if(a&&Object.hasOwn(clubs,a.fav)&&[0,1,2].includes(a.day)&&Number.isInteger(a.page)&&nav[a.page])Object.assign(s,{mode:[0,1,2,3].includes(a.mode)?a.mode:0,division:[0,1,2,3].includes(a.division)?a.division:0,conf:a.conf===1?1:0,clubId:byId[a.clubId]?.id||'',rosterGroup:[0,1,2,3].includes(a.rosterGroup)?a.rosterGroup:0,rankY:Number(a.rankY)||0,player:Number.isInteger(a.player)?a.player:-1,fav:a.fav,page:a.page,day:a.day,detail:typeof a.detail==='string'&&gameAt(a.detail)?a.detail:'',story:a.story,filter:a.filter===1?1:0,pick:a.pick});render()}
 restore(null)
 
