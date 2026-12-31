@@ -434,7 +434,11 @@ def log_closing(now=None, get=_get, odds_get=None, credits=None):
                 books = log_sportsbooks(cur, day, rows, dict(cur.fetchall()), get=odds_get, captured="close")
             else:
                 logger.warning(f"{left} Odds API credits left; skipping sportsbook closing odds")
-    _closed.update(g["id"] for g in due)
+        # Remember only games that actually saved a closing row; a failed
+        # fetch leaves the game out so the next run retries it.
+        cur.execute("SELECT DISTINCT game_id FROM market_odds WHERE captured = 'close' AND game_id = ANY(%s)",
+                    ([g["id"] for g in due],))
+        _closed.update(row[0] for row in cur.fetchall())
     logger.info(f"Closing odds for {len(rows)} games: Kalshi {kalshi}, sportsbooks {books}")
     return len(rows)
 

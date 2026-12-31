@@ -182,11 +182,14 @@ class ClosingCursor(FakeCursor):
         super().__init__()
         self.have_close = list(have_close)
         self.result = []
+        self.saved = []
 
     def execute(self, sql, params=None):
         super().execute(sql, params)
+        if sql.lstrip().startswith("INSERT") and params and "close" in params:
+            self.saved.append(params[0])
         if "SELECT DISTINCT game_id" in sql:
-            self.result = [(g,) for g in self.have_close]
+            self.result = [(g,) for g in self.have_close + self.saved]
         elif "FROM teams" in sql:
             self.result = [("COL", "Colorado Avalanche"), ("PIT", "Pittsburgh Penguins")]
 
@@ -245,6 +248,13 @@ def test_a_game_already_snapshotted_doesnt_wake_the_database_on_later_runs(monke
     scores = {"games": [_game(2026020120, "2026-10-17T01:00:00Z")]}
     now = datetime(2026, 10, 17, 0, 55, tzinfo=timezone.utc)
     assert mo.log_closing(now=now, get=lambda url: scores) == 0
+
+
+def test_a_game_whose_snapshot_saved_nothing_is_retried_on_the_next_run(monkeypatch):
+    monkeypatch.setattr(mo, "log_games", lambda *a, **k: 0)
+    monkeypatch.setattr(mo, "log_sportsbooks", lambda *a, **k: 0)
+    assert _closing_run(monkeypatch, ClosingCursor()) == 1
+    assert 2026020120 not in mo._closed
 
 
 def test_closing_run_skips_sportsbooks_when_credits_run_low(monkeypatch):
