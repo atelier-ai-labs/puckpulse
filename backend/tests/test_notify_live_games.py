@@ -595,6 +595,17 @@ class TestBreakingNewsAlert:
         monkeypatch.setattr(n.psycopg2, "connect", lambda url: (_ for _ in ()).throw(AssertionError("connected")))
         assert n.breaking_news_alert(now=NOON, fetch=lambda: {"headlines": [item]}) == 0
 
+    def test_database_unavailable_skips_quietly_and_retries_next_run(self, monkeypatch):
+        item = _headline("Oilers sign Leon Draisaitl to 8-year extension", teams=("EDM",))
+
+        def refused(url):
+            raise n.psycopg2.OperationalError("Your account or project has exceeded its quota")
+
+        monkeypatch.setattr(n.psycopg2, "connect", refused)
+        n._claimed.clear()
+        assert n.breaking_news_alert(now=NOON, fetch=lambda: {"headlines": [item]}) == 0
+        assert not n._claimed
+
     def test_api_outage_skips_quietly(self, monkeypatch):
         def down():
             raise n.requests.ConnectionError()
