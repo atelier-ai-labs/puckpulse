@@ -287,6 +287,16 @@ def run(now=None, fetch=None):
     if not candidates or keys <= _claimed:
         return 0
 
+    try:
+        return _send_events(candidates, claim_only, keys)
+    except psycopg2.OperationalError as exc:
+        # Database unreachable or over its quota (e.g. Neon "exceeded ... limits").
+        # Nothing was added to _claimed, so the next minute's run retries.
+        logger.error("Live notifier skipped: database unavailable: %s", " ".join(str(exc).split()))
+        return 0
+
+
+def _send_events(candidates, claim_only, keys):
     sent = 0
     with psycopg2.connect(DATABASE_URL) as conn, conn.cursor() as cur:
         claim(cur, [e["key"] for e in claim_only])

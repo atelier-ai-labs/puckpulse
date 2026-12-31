@@ -206,6 +206,18 @@ class TestRun:
 
         assert n.run(now=NOW, fetch=lambda: {"games": [_game("FUT")]}) == 0
 
+    def test_a_database_over_quota_skips_the_minute_and_retries_next(self, monkeypatch):
+        games = [_game("LIVE", [_goal("PIT", 1, "05:00", 1, 0)])]
+
+        def refuse(url):
+            raise n.psycopg2.OperationalError("ERROR: Your account or project has exceeded the compute time quota")
+
+        monkeypatch.setattr(n.psycopg2, "connect", refuse)
+        assert n.run(now=NOW, fetch=lambda: {"games": games}) == 0
+        assert not n._claimed
+        monkeypatch.undo()
+        assert _run(monkeypatch, games, subs=[SUB])[0] == 1
+
     def test_a_minute_with_nothing_new_doesnt_wake_the_database(self, monkeypatch):
         games = [_game("LIVE", [_goal("PIT", 1, "05:00", 1, 0)])]
         assert _run(monkeypatch, games, subs=[SUB])[0] == 1
