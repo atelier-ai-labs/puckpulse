@@ -232,6 +232,21 @@ def test_closing_run_logs_the_full_sportsbook_snapshot_and_replaces_an_older_one
     assert -1.5 in params and 6.5 in params
 
 
+@pytest.fixture(autouse=True)
+def _fresh_closed():
+    mo._closed.clear()
+    yield
+    mo._closed.clear()
+
+
+def test_a_game_already_snapshotted_doesnt_wake_the_database_on_later_runs(monkeypatch):
+    assert _closing_run(monkeypatch, ClosingCursor()) == 1
+    monkeypatch.setattr(mo.psycopg2, "connect", lambda url: (_ for _ in ()).throw(AssertionError("connected")))
+    scores = {"games": [_game(2026020120, "2026-10-17T01:00:00Z")]}
+    now = datetime(2026, 10, 17, 0, 55, tzinfo=timezone.utc)
+    assert mo.log_closing(now=now, get=lambda url: scores) == 0
+
+
 def test_closing_run_skips_sportsbooks_when_credits_run_low(monkeypatch):
     cur = ClosingCursor()
     assert _closing_run(monkeypatch, cur, credits=mo.CREDIT_FLOOR - 1) == 1

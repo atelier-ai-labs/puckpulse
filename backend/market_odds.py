@@ -394,6 +394,12 @@ def closing_due(games, have_close, now):
     return [g for g, start in upcoming if start - now <= CLOSE_COVER]
 
 
+# Game IDs this instance knows have a closing snapshot. The function app keeps
+# its instance warm across the every-5-minute runs, so a game already
+# snapshotted doesn't wake Neon again while it stays inside CLOSE_LEAD.
+_closed = set()
+
+
 def log_closing(now=None, get=_get, odds_get=None, credits=None):
     """
     The closing snapshot, if one is due. Runs every 5 minutes; most runs
@@ -403,14 +409,15 @@ def log_closing(now=None, get=_get, odds_get=None, credits=None):
     now = now or datetime.now(timezone.utc)
     day = today_eastern(now)
     games = get(NHL_SCORE_URL.format(date=day)).get("games", [])
-    if not closing_due(games, set(), now):
+    if not closing_due(games, _closed, now):
         return 0
     with psycopg2.connect(DATABASE_URL) as conn, conn.cursor() as cur:
         cur.execute(TABLE_SQL)
         cur.execute(COLUMNS_SQL)
         cur.execute("SELECT DISTINCT game_id FROM market_odds WHERE captured = 'close' AND game_id = ANY(%s)",
                     ([g["id"] for g in games],))
-        due = closing_due(games, {row[0] for row in cur.fetchall()}, now)
+        _closed.update(row[0] for row in cur.fetchall())
+        due = closing_due(games, _closed, now)
         if not due:
             return 0
         rows = [(g["id"], g["homeTeam"]["abbrev"], g["awayTeam"]["abbrev"]) for g in due]
@@ -427,6 +434,7 @@ def log_closing(now=None, get=_get, odds_get=None, credits=None):
                 books = log_sportsbooks(cur, day, rows, dict(cur.fetchall()), get=odds_get, captured="close")
             else:
                 logger.warning(f"{left} Odds API credits left; skipping sportsbook closing odds")
+    _closed.update(g["id"] for g in due)
     logger.info(f"Closing odds for {len(rows)} games: Kalshi {kalshi}, sportsbooks {books}")
     return len(rows)
 
