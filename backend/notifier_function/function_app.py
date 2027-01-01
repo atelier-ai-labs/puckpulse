@@ -1,5 +1,5 @@
 """
-Nine timers:
+Ten timers:
 
   - live_notifier: goal and final-score push notifications, every minute
     (UTC hours 16-23 and 0-7, noon-4am ET).
@@ -27,6 +27,8 @@ Nine timers:
   - breaking_news_alert: every 30 minutes; checks NHL headlines for breaking
     news (trades, signings, major injuries) and alerts devices that opted in
     and follow a team in the story (notify_live_games.breaking_news_alert).
+  - neon_usage_check: 13:25 UTC; warns the creator's devices before the
+    database's monthly allowance runs out (neon_usage.py).
 
 It used to be the nhl-live-notifier Container Apps Job, which started a
 fresh container 960 times a day (about 25 s each, almost all startup) and
@@ -44,6 +46,7 @@ import azure.functions as func
 
 import data_checks
 import market_odds
+import neon_usage
 import notify_live_games
 import post_drafts
 import pregame_briefs
@@ -53,7 +56,7 @@ app = func.FunctionApp()
 # The Functions worker forwards log records that reach the root logger to
 # the host (and App Insights). setup_logging gives each module its own
 # console handler and turns propagation off, which would hide every line.
-for module in (notify_live_games, market_odds, pregame_briefs, data_checks, post_drafts):
+for module in (notify_live_games, market_odds, pregame_briefs, data_checks, post_drafts, neon_usage):
     module.logger.handlers.clear()
     module.logger.propagate = True
 
@@ -103,3 +106,8 @@ def value_alert(timer: func.TimerRequest) -> None:
 @app.timer_trigger(arg_name="timer", schedule="0 */30 * * * *", run_on_startup=False, use_monitor=False)
 def breaking_news_alert(timer: func.TimerRequest) -> None:
     notify_live_games.breaking_news_alert()
+
+
+@app.timer_trigger(arg_name="timer", schedule="0 25 13 * * *", run_on_startup=False, use_monitor=False)
+def neon_usage_check(timer: func.TimerRequest) -> None:
+    neon_usage.main()

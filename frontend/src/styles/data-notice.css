@@ -1,0 +1,14 @@
+/* DataNotice.jsx: only there while the database is down */
+.data-notice {
+  margin: 0 24px 16px;  /* in line with the page below it */
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--card-tint);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .data-notice { margin-inline: 12px; }
+}

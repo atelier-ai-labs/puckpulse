@@ -83,7 +83,7 @@ def test_endpoint_returns_the_curve(client, monkeypatch, db_router):
 
     pbp = _game([_play("goal", 1, "05:00", HOME, scoringPlayerId=71), _play("faceoff", 1, "08:00")])
     monkeypatch.setattr(api, "game_play_by_play", lambda game_id: pbp)
-    db_router.when("from game_predictions", {"home_win_prob": 0.6, "home_goals": 3.0, "away_goals": 2.7})
+    db_router.when("from game_predictions", [{"game_id": 2026020001, "home_win_prob": 0.6, "home_goals": 3.0, "away_goals": 2.7}])
 
     body = client.get("/games/2026020001/win-probability").json()
 
