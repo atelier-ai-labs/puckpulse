@@ -68,7 +68,7 @@ import player_dna
 import player_impact
 import projected_lineups
 import push
-from daily_cache import cache as daily_cache, daily_cached, nightly_cached, nightly_ttl
+from daily_cache import INGEST_DONE_UTC, INGEST_HOUR_UTC, cache as daily_cache, daily_cached, nightly_cached, nightly_ttl, player_cached
 import goal_model
 import season_scenarios
 import tonight
@@ -188,7 +188,8 @@ def compute_staleness(last_updated, now, threshold_hours):
 
 
 async def check_ingestion_freshness_loop():
-    last_seen = None
+    global _data_from
+    last_seen = prepared = None
     while True:
         try:
             conn = get_connection()
@@ -199,12 +200,12 @@ async def check_ingestion_freshness_loop():
             finally:
                 conn.close()
 
-            # New standings rows mean the daily ingest has run: drop cached
+            # New standings rows mean the daily ingest has run: expire cached
             # responses now rather than waiting out their TTL.
             if last_seen is not None and last_updated != last_seen:
-                daily_cache.clear()
-                logger.info("New ingest detected -- cleared the daily response cache")
-            last_seen = last_updated
+                daily_cache.expire()
+                logger.info("New ingest detected -- expired the daily response cache")
+            last_seen = _data_from = last_updated
 
             is_stale, hours_old = compute_staleness(
                 last_updated, datetime.now(timezone.utc), INGESTION_STALE_THRESHOLD_HOURS
@@ -218,13 +219,59 @@ async def check_ingestion_freshness_loop():
                 )
             else:
                 logger.info(f"Ingestion freshness check OK -- last standings update {hours_old:.1f}h ago")
+
+            # Once a night, when the ingest is over, and after a restart
+            now = datetime.now(timezone.utc)
+            tonight = (last_updated, (now - timedelta(hours=INGEST_DONE_UTC)).date())
+            if PREPARE_PLAYERS and prepared != tonight and not INGEST_HOUR_UTC <= now.hour < INGEST_DONE_UTC:
+                await asyncio.to_thread(prepare_player_pages)
+                prepared = tonight
         except Exception:
             logger.error("Ingestion freshness check itself failed", exc_info=True)
 
         await asyncio.sleep(next_freshness_check(datetime.now(timezone.utc)))
 
 
+# A crawler walks through every player, all day. Each page it asked for that
+# wasn't cached woke the database for 5 minutes: with PuckPulse 2.0 that alone
+# was 5 hours a day, and the plan pays for about 13. Preparing all of them
+# takes a minute or two, while the database is awake anyway.
+PREPARE_PLAYERS = GIT_SHA != "unknown"  # the deployed API, not a developer's
+PREPARE_WORKERS = 2
+
+
+def prepare_player_pages():
+    """Every player's page and Player DNA into the cache. Returns how many worked."""
+    started = time.monotonic()
+
+    def prepare(player_id):
+        try:
+            player_detail(player_id=player_id)
+            player_dna_detail(player_id=player_id, season=None)
+            return True
+        except Exception as exc:
+            return exc
+
+    try:
+        players = sorted(_player_ids())
+    except psycopg2.Error:
+        logger.warning("Couldn't prepare the player pages: no database")
+        return 0
+    with ThreadPoolExecutor(max_workers=PREPARE_WORKERS) as pool:
+        results = list(pool.map(prepare, players))
+    done = results.count(True)
+    problem = next((f"; the first problem: {type(r).__name__}" for r in results if r is not True), "")
+    logger.info(f"Prepared {done} of {len(players)} player pages in {time.monotonic() - started:.0f}s{problem}")
+    return done
+
+
 FANTASY_POLL_SECONDS = 3 * 60
+# RotoWire posts some 40 updates a day, hours apart. Saving each one as it came
+# woke the database every time (3 hours a day), for a list that only matters
+# after a restart. So they wait until the database is awake for somebody else.
+FANTASY_HOLD_SECONDS = 6 * 60 * 60
+_unsaved_updates: list = []
+_unsaved_since = None
 
 
 FANTASY_UPDATE_COLUMNS = ("id", "player", "title", "summary", "url", "published", "source")
@@ -251,7 +298,7 @@ def load_fantasy_updates():
 
 
 def store_fantasy_updates(updates):
-    """Save new RotoWire updates (fantasy_updates). Best effort: a failure only costs them on the next restart."""
+    """Save RotoWire updates (fantasy_updates). Best effort: a failure only costs them on the next restart."""
     try:
         conn = get_connection()
         try:
@@ -269,6 +316,31 @@ def store_fantasy_updates(updates):
             conn.close()
     except Exception:
         logger.warning("Couldn't save fantasy updates", exc_info=True)
+        return False
+    return True
+
+
+def hold_fantasy_updates(updates):
+    global _unsaved_since
+    if not _unsaved_updates:
+        _unsaved_since = time.monotonic()
+    _unsaved_updates.extend(updates)
+
+
+def save_held_updates(force=False):
+    """Save what's held if the database is awake, or it has waited long enough. Returns how many were saved."""
+    global _db_used_at
+    if not _unsaved_updates:
+        return 0
+    awake = _db_used_at is not None and time.monotonic() - _db_used_at < POOL_IDLE_SECONDS
+    if not (force or awake or time.monotonic() - _unsaved_since > FANTASY_HOLD_SECONDS):
+        return 0
+    used_at, updates = _db_used_at, list(_unsaved_updates)
+    if not store_fantasy_updates(updates):
+        return 0
+    _db_used_at = used_at  # this doesn't count: one save mustn't be the reason for the next
+    del _unsaved_updates[:len(updates)]
+    return len(updates)
 
 
 async def poll_fantasy_updates_loop():
@@ -280,7 +352,8 @@ async def poll_fantasy_updates_loop():
     await asyncio.to_thread(load_fantasy_updates)
     while True:
         try:
-            await asyncio.to_thread(news.poll_fantasy_updates, store=store_fantasy_updates)
+            await asyncio.to_thread(news.poll_fantasy_updates, store=hold_fantasy_updates)
+            await asyncio.to_thread(save_held_updates)
         except Exception:
             logger.error("Fantasy update poll failed", exc_info=True)
         await asyncio.sleep(FANTASY_POLL_SECONDS)
@@ -301,6 +374,7 @@ async def lifespan(app: FastAPI):
     yield
     for task in tasks:
         task.cancel()
+    await asyncio.to_thread(save_held_updates, True)
 
 
 app = FastAPI(
@@ -477,17 +551,68 @@ def _checkout():
     return None
 
 
+# When Neon's monthly allowance is used up, it refuses every connection until
+# the 1st. Asking again on each request only slows the site down and fills the
+# log (a million lines on 2026-12-31), so it's asked at most once a minute.
+QUOTA_RETRY_SECONDS = 60
+QUOTA_LOG_SECONDS = 30 * 60
+_db_used_at = None      # monotonic: when a request last got a connection
+_db_down_since = None   # when connecting first failed, or None while it works
+_quota_until = 0.0      # monotonic: don't ask before this
+_quota_logged = None
+_data_from = None       # the ingest our numbers come from, as the freshness check last saw it
+
+
+class DatabasePaused(psycopg2.OperationalError):
+    """Neon refuses connections: the plan's allowance is used up."""
+
+
 def get_connection():
+    global _db_used_at, _db_down_since, _quota_until, _quota_logged
+    if time.monotonic() < _quota_until:
+        raise DatabasePaused("the database's monthly allowance is used up")
     conn = _checkout()
-    if conn is not None:
-        return PooledConnection(conn)
-    try:
-        conn = psycopg2.connect(API_DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor)
-        conn.autocommit = True
-        return PooledConnection(conn)
-    except Exception:
-        logger.error("Failed to connect to the database", exc_info=True)
-        raise
+    if conn is None:
+        try:
+            conn = psycopg2.connect(API_DATABASE_URL, cursor_factory=psycopg2.extras.RealDictCursor)
+            conn.autocommit = True
+        except Exception as exc:
+            _db_down_since = _db_down_since or datetime.now(timezone.utc)
+            if "quota" not in str(exc):
+                logger.error("Failed to connect to the database", exc_info=True)
+                raise
+            _quota_until = time.monotonic() + QUOTA_RETRY_SECONDS
+            if _quota_logged is None or time.monotonic() - _quota_logged > QUOTA_LOG_SECONDS:
+                _quota_logged = time.monotonic()
+                logger.error("DATABASE_QUOTA: Neon refuses connections, the monthly allowance is used up. Serving saved answers")
+            raise DatabasePaused("the database's monthly allowance is used up") from None
+    _db_down_since = None
+    _db_used_at = time.monotonic()
+    return PooledConnection(conn)
+
+
+@app.exception_handler(psycopg2.OperationalError)
+def database_unavailable(request: Request, exc: psycopg2.OperationalError):
+    """The database isn't answering and there's no saved answer: say so, rather than a bare 500."""
+    if not isinstance(exc, DatabasePaused):
+        logger.error(f"Database error on {request.url.path}", exc_info=exc)
+    return JSONResponse({"detail": "PuckPulse's database isn't available right now."}, status_code=503)
+
+
+@app.get("/data-status")
+def data_status():
+    """
+    Whether the site is showing saved numbers: {"database": "ok" | "down",
+    "since", "data_from"}. For the notice on every page, so it never wakes
+    the database. Only while it's down does it try again, to notice that
+    it's back (get_connection limits how often).
+    """
+    if _db_down_since is not None:
+        try:
+            get_connection().close()
+        except psycopg2.Error:
+            pass
+    return {"database": "ok" if _db_down_since is None else "down", "since": _db_down_since, "data_from": _data_from}
 
 
 @app.get("/", response_model=RootResponse)
@@ -515,6 +640,8 @@ def health():
         conn = get_connection()
         with conn.cursor() as cur:
             cur.execute("SELECT 1")
+    except DatabasePaused:
+        raise HTTPException(status_code=503, detail="Database unreachable")
     except Exception:
         logger.error("Health check failed: database unreachable", exc_info=True)
         raise HTTPException(status_code=503, detail="Database unreachable")
@@ -639,7 +766,7 @@ def game_shot_map(game_id: int = Path(..., gt=0)):
 
 
 def _team_names():
-    return daily_cache.get_or_compute(("team_names",), lambda: _query_team_names())
+    return daily_cache.get_or_compute(("team_names",), lambda: _query_team_names(), nightly_ttl, stale_ok=True)
 
 
 def _query_team_names():
@@ -697,33 +824,52 @@ def game_brief(game_id: int = Path(..., gt=0)):
     agent, every number checked against its research (pregame_briefs.py).
     {"available": false} until one is written, late morning on game day.
     """
+    brief = daily_cache.get_or_compute(("game_briefs",), _query_briefs, briefs_ttl, stale_ok=True).get(game_id)
+    return {"available": True, **brief} if brief else {"available": False}
+
+
+# All of them at once, and likewise the pregame chances below: a crawler opens
+# old games all day, and asking for one at a time woke the database each time.
+def _query_briefs():
+    """{game id: {text, model, written_at}}"""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT text, model, written_at FROM game_briefs WHERE game_id = %s", (game_id,))
-            row = cur.fetchone()
+            cur.execute("SELECT game_id, text, model, written_at FROM game_briefs")
+            return {r["game_id"]: {k: r[k] for k in ("text", "model", "written_at")} for r in cur.fetchall()}
     except psycopg2.errors.UndefinedTable:
-        row = None  # before the first brief run creates the table
+        return {}  # before the first brief run creates the table
     finally:
         conn.close()
-    if not row:
-        return {"available": False}
-    return {"available": True, "text": row["text"], "model": row["model"], "written_at": row["written_at"]}
+
+
+BRIEF_RUNS_UTC = (15, 21)  # the notifier writes briefs at half past (notifier_function/function_app.py)
+
+
+def briefs_ttl(now=None):
+    """Until the next brief run; 5 minutes while one may be writing (half past to the hour)."""
+    now = now or datetime.now(timezone.utc)
+    runs = [now.replace(hour=h, minute=30, second=0, microsecond=0) + timedelta(days=d) for d in (0, 1) for h in BRIEF_RUNS_UTC]
+    if any(run <= now < run + timedelta(minutes=30) for run in runs):
+        return 300
+    return (min(run for run in runs if run > now) - now).total_seconds()
 
 
 def _pregame_goals(game_id):
-    """(home win prob, home goals, away goals) logged before the game, or None."""
+    """(home win prob, home goals, away goals) logged before the game, or None. Only the nightly ingest logs them."""
+    return daily_cache.get_or_compute(("pregame_goals",), _query_pregame_goals, nightly_ttl, stale_ok=True).get(game_id)
+
+
+def _query_pregame_goals():
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT home_win_prob, home_goals, away_goals FROM game_predictions WHERE game_id = %s", (game_id,))
-            row = cur.fetchone()
+            cur.execute("SELECT game_id, home_win_prob, home_goals, away_goals FROM game_predictions")
+            rows = cur.fetchall()
     finally:
         conn.close()
-    if not row:
-        return None
     half = goal_model.LEAGUE_TOTAL / 2
-    return (float(row["home_win_prob"]), float(row["home_goals"] or half), float(row["away_goals"] or half))
+    return {r["game_id"]: (float(r["home_win_prob"]), float(r["home_goals"] or half), float(r["away_goals"] or half)) for r in rows}
 
 
 @app.get("/games/{game_id}/win-probability")
@@ -746,7 +892,7 @@ def _win_curve(game_id):
     pbp = game_play_by_play(game_id)
     if pbp.get("gameState") in ("FUT", "PRE") or not pbp.get("plays"):
         return {"available": False}
-    pregame = daily_cache.get_or_compute(("pregame_goals", game_id), lambda: _pregame_goals(game_id), nightly_ttl)
+    pregame = _pregame_goals(game_id)
     if not pregame:
         return {"available": False}
 
@@ -1209,7 +1355,7 @@ def _fallback_cutline(teams, full_season):
 
 
 @app.get("/playoff-line")
-@daily_cached
+@nightly_cached
 def playoff_line():
     """
     The playoff line (points of the last wild card at season's end) per
@@ -2610,7 +2756,7 @@ def war_leaders(position: Optional[Literal["F", "D", "G"]] = None, limit: int = 
 
 
 @app.get("/players/impact")
-@daily_cached
+@nightly_cached
 def players_impact(season: Optional[int] = Query(None, ge=19171918, le=99999999)):
     """
     PP-023: every skater's 5-on-5 on-ice xG share and individual xG per 60,
@@ -2626,7 +2772,6 @@ def players_impact(season: Optional[int] = Query(None, ge=19171918, le=99999999)
     try:
         conn = get_connection()
     except psycopg2.Error as exc:
-        logger.error("Failed to connect for player impact", exc_info=True)
         raise unavailable from exc
     try:
         with conn.cursor() as cur:
@@ -2911,8 +3056,21 @@ def _rows_or_none(cur, sql, params):
         return None
 
 
+def _player_ids():
+    """Every player we have, so the rest can go straight to the NHL's profile."""
+    def load():
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT player_id FROM players")
+                return frozenset(r["player_id"] for r in cur.fetchall())
+        finally:
+            conn.close()
+    return daily_cache.get_or_compute(("player_ids",), load, nightly_ttl, stale_ok=True)
+
+
 @app.get("/players/{player_id}/dna")
-@daily_cached
+@player_cached
 def player_dna_detail(player_id: int = Path(..., gt=0), season: Optional[int] = Query(None, ge=19171918, le=99999999)):
     """
     PP-031: one skater's matched linemate splits and his own 5-on-5 shot
@@ -2925,7 +3083,6 @@ def player_dna_detail(player_id: int = Path(..., gt=0), season: Optional[int] = 
     try:
         conn = get_connection()
     except psycopg2.Error as exc:
-        logger.error("Failed to connect for player DNA", exc_info=True)
         raise unavailable from exc
     try:
         with conn.cursor() as cur:
@@ -2958,7 +3115,7 @@ def player_dna_detail(player_id: int = Path(..., gt=0), season: Optional[int] = 
 
 
 @app.get("/players/{player_id}", response_model=PlayerDetail)
-@nightly_cached
+@player_cached
 def player_detail(player_id: int):
     """
     Bio plus season-by-season stats for one player. A player who isn't on
@@ -2967,6 +3124,9 @@ def player_detail(player_id: int):
 
     404s (not an empty body) when player_id has never played in the NHL.
     """
+    ours = _player_ids()
+    if ours and player_id not in ours:
+        return _nhl_player(player_id)  # no need to wake the database to hear we don't have him
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -3078,7 +3238,7 @@ def _peer_stats(season_id):
                     "ixg60": _ixg60(r),
                 })
         return {"floor_seconds": floor, **groups}
-    return daily_cache.get_or_compute(("peer_stats", season_id), load, nightly_ttl)
+    return daily_cache.get_or_compute(("peer_stats", season_id), load, nightly_ttl, stale_ok=True)
 
 
 def _percentile(value, values):

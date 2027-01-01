@@ -106,7 +106,7 @@ class TestSharePreview:
                           "periodDescriptor": {"number": 2, "periodType": "REG"}}]}
         monkeypatch.setattr(api, "game_boxscore", lambda game_id: live)
         monkeypatch.setattr(api, "game_play_by_play", lambda game_id: pbp)
-        db_router.when("from game_predictions", {"home_win_prob": 0.52, "home_goals": 2.9, "away_goals": 2.8})
+        db_router.when("from game_predictions", [{"game_id": 2026020153, "home_win_prob": 0.52, "home_goals": 2.9, "away_goals": 2.8}])
         body = client.get("/games/2026020153/share").json()
         assert body["description"].startswith("Biggest swing: OTT (OTT), 2nd 9:34 · OTT")
         assert client.get("/og/game/2026020153.png").status_code == 200
@@ -198,12 +198,23 @@ class TestSwingOfTheNight:
 
 class TestBrief:
     def test_a_written_brief(self, client, db_router):
-        db_router.when("from game_briefs", {"text": "- EDM is -180.", "model": "Google Gemini",
-                                            "written_at": "2026-10-28T21:30:04Z"})
+        db_router.when("from game_briefs", [{"game_id": 2026020200, "text": "- EDM is -180.", "model": "Google Gemini",
+                                             "written_at": "2026-10-28T21:30:04Z"}])
         body = client.get("/games/2026020200/brief").json()
         assert body == {"available": True, "text": "- EDM is -180.", "model": "Google Gemini",
                         "written_at": "2026-10-28T21:30:04Z"}
-        assert db_router.calls[-1][1] == (2026020200,)
+        assert client.get("/games/2026020201/brief").json() == {"available": False}
+        assert len(db_router.calls) == 1  # one read answers for every game
+
+    def test_briefs_are_kept_until_the_next_run(self):
+        from datetime import datetime, timezone
+
+        import api
+        at = lambda h, m: datetime(2027, 1, 2, h, m, tzinfo=timezone.utc)
+        assert api.briefs_ttl(at(15, 0)) == 30 * 60
+        assert api.briefs_ttl(at(15, 31)) == api.briefs_ttl(at(21, 59)) == 300
+        assert api.briefs_ttl(at(16, 0)) == 5.5 * 3600
+        assert api.briefs_ttl(at(22, 0)) == 17.5 * 3600
 
     def test_no_brief_yet(self, client, db_router):
         db_router.when("from game_briefs", None)

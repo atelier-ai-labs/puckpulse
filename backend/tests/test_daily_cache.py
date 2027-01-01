@@ -142,7 +142,7 @@ class TestFreshnessLoopInvalidation:
         db_router.when("MAX(created_at)", lambda params: {"last_updated": next(stamps)})
         monkeypatch.setattr(api, "get_connection", lambda: FakeConnection(db_router))
         cleared = []
-        monkeypatch.setattr(api.daily_cache, "clear", lambda: cleared.append(1))
+        monkeypatch.setattr(api.daily_cache, "expire", lambda: cleared.append(1))
 
         sleeps = []
 
@@ -195,8 +195,8 @@ class TestNightlyCache:
 
     def test_kept_until_the_next_ingest_but_never_through_one(self):
         at = lambda h, m=0: datetime(2026, 12, 26, h, m, tzinfo=timezone.utc)
-        assert nightly_ttl(at(12)) == nightly_ttl(at(23)) == 6 * 3600
-        assert nightly_ttl(at(8)) == 6 * 3600
+        assert nightly_ttl(at(12)) == 18 * 3600
+        assert nightly_ttl(at(8)) == 22 * 3600
         assert nightly_ttl(at(3)) == 3 * 3600             # gone when the ingest starts
         assert nightly_ttl(at(5, 59)) == 60
         for h, m in ((6, 0), (6, 20), (7, 59)):           # it may be half done: standings new, odds still old
@@ -223,9 +223,9 @@ class TestNightlyCache:
         self._ages(monkeypatch, client, "/teams", 5 * 3600)
         assert len(_team_queries(db_router)) == 1
 
-    def test_but_not_six_hours(self, client, db_router, monkeypatch):
+    def test_but_not_past_the_next_ingest(self, client, db_router, monkeypatch):
         db_router.when("FROM teams ORDER BY", [TEAM])
-        self._ages(monkeypatch, client, "/teams", 6 * 3600 + 1)
+        self._ages(monkeypatch, client, "/teams", 18 * 3600 + 1)
         assert len(_team_queries(db_router)) == 2
 
     def test_odds_that_move_during_the_day_still_expire_in_ten_minutes(self, client, db_router, monkeypatch):

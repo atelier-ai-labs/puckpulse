@@ -120,7 +120,9 @@ class FakeConnection:
 @pytest.fixture
 def db_router():
     """A fresh, empty DBRouter for the test to register .when() rules on."""
-    return DBRouter()
+    router = DBRouter()
+    router.when("SELECT player_id FROM players", [])  # api._player_ids: none known means every player is looked up
+    return router
 
 
 @pytest.fixture(autouse=True)
