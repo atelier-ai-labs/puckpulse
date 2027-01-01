@@ -182,11 +182,14 @@ class ClosingCursor(FakeCursor):
         super().__init__()
         self.have_close = list(have_close)
         self.result = []
+        self.saved = []
 
     def execute(self, sql, params=None):
         super().execute(sql, params)
+        if sql.lstrip().startswith("INSERT") and params and "close" in params:
+            self.saved.append(params[0])
         if "SELECT DISTINCT game_id" in sql:
-            self.result = [(g,) for g in self.have_close]
+            self.result = [(g,) for g in self.have_close + self.saved]
         elif "FROM teams" in sql:
             self.result = [("COL", "Colorado Avalanche"), ("PIT", "Pittsburgh Penguins")]
 
@@ -230,6 +233,28 @@ def test_closing_run_logs_the_full_sportsbook_snapshot_and_replaces_an_older_one
     params = cur.inserted[-1]
     assert params[:6] == (2026020120, "sportsbooks", "close", date(2026, 10, 16), "COL", "PIT")
     assert -1.5 in params and 6.5 in params
+
+
+@pytest.fixture(autouse=True)
+def _fresh_closed():
+    mo._closed.clear()
+    yield
+    mo._closed.clear()
+
+
+def test_a_game_already_snapshotted_doesnt_wake_the_database_on_later_runs(monkeypatch):
+    assert _closing_run(monkeypatch, ClosingCursor()) == 1
+    monkeypatch.setattr(mo.psycopg2, "connect", lambda url: (_ for _ in ()).throw(AssertionError("connected")))
+    scores = {"games": [_game(2026020120, "2026-10-17T01:00:00Z")]}
+    now = datetime(2026, 10, 17, 0, 55, tzinfo=timezone.utc)
+    assert mo.log_closing(now=now, get=lambda url: scores) == 0
+
+
+def test_a_game_whose_snapshot_saved_nothing_is_retried_on_the_next_run(monkeypatch):
+    monkeypatch.setattr(mo, "log_games", lambda *a, **k: 0)
+    monkeypatch.setattr(mo, "log_sportsbooks", lambda *a, **k: 0)
+    assert _closing_run(monkeypatch, ClosingCursor()) == 1
+    assert 2026020120 not in mo._closed
 
 
 def test_closing_run_skips_sportsbooks_when_credits_run_low(monkeypatch):

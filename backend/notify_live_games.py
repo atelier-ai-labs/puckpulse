@@ -287,6 +287,10 @@ def run(now=None, fetch=None):
     if not candidates or keys <= _claimed:
         return 0
 
+    return _send_events(candidates, claim_only, keys)
+
+
+def _send_events(candidates, claim_only, keys):
     sent = 0
     with psycopg2.connect(DATABASE_URL) as conn, conn.cursor() as cur:
         claim(cur, [e["key"] for e in claim_only])
