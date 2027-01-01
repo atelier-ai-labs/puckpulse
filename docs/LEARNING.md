@@ -233,6 +233,28 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
 
 ---
 
+## 2027-01-01 — Who keeps waking the database?
+
+**What happened:** The database that ran out of allowance had 100 compute hours a month and used about 110. Neon bills
+while it's awake, and it stays awake 5 minutes after every question. I replayed five days of real request logs to rank
+what woke it, instead of guessing.
+
+**What I learned:**
+- **Measure first.** I suspected the goal alerts. They were half an hour a day. A crawler walking through every player
+  and game page was far bigger, and so was saving each RotoWire update the moment it came in.
+- **Ask once for everything.** All 1,389 player pages are now prepared in one go after the nightly update, and every
+  game's pregame chance is one query. The replay went from 14 to 9 hours awake a day (about 110 to 69 compute hours).
+- **Let small writes wait for company.** RotoWire updates are held until the database is awake for somebody else.
+- **Old numbers beat an error, if you say they're old.** During an outage nightly stats come from the last copy, with a
+  notice and the date. Things that change during the day, like odds, are never served old.
+- **Stop knocking.** When Neon says the allowance is gone, the API asks once a minute, not on every request. The day it
+  was off, the old way wrote a million log lines.
+
+**Interview angle:** "Tell me about a cost problem you solved." I replayed real traffic, found the two causes that
+mattered, and left alone the one I had suspected.
+
+---
+
 ## 2027-01-01 — The database switched off, and there was no copy
 
 **What happened:** Neon's free plan hit its monthly limit on December 30 and the database was off until January 1. The

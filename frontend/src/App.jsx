@@ -13,6 +13,7 @@ import { cachedResponse } from "./utils/responseCache.js";
 import TopNav from "./components/TopNav.jsx";
 import TabBar from "./components/TabBar.jsx";
 import UpdateBanner from "./components/UpdateBanner.jsx";
+import DataNotice from "./components/DataNotice.jsx";
 import ShellRail from "./components/ShellRail.jsx";
 import MyTeamPage from "./pages/MyTeamPage.jsx";
 import { useLaunchRoute } from "./hooks/useLaunchRoute.js";
@@ -239,6 +240,7 @@ export default function NHLDashboard() {
 
       <div className={location.pathname === "/" ? "app-body" : "app-body app-body-rail"}>
       <div className="app-content">
+        <DataNotice />
         <Routes>
           <Route path="/" element={<ScoresPage standings={standings} playoffOddsByTeam={playoffOddsByTeam} />} />
           <Route path="/my-team" element={<MyTeamPage standings={standings} playoffOddsByTeam={playoffOddsByTeam} />} />

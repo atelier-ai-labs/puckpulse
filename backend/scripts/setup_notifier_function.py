@@ -93,6 +93,7 @@ if env.get("ODDS_API_KEY"):
     settings.append(f"ODDS_API_KEY={env['ODDS_API_KEY']}")
 else:
     print("   (no ODDS_API_KEY in .env: closing odds will be Kalshi only)")
+settings += [f"{name}={env[name]}" for name in ("NEON_API_KEY", "NEON_PROJECT_ID") if env.get(name)]  # neon_usage.py
 az("functionapp", "config", "appsettings", "set", "--name", APP, "--resource-group", RG, "--settings", *settings)
 
 print("4/4 Deploying the code (remote build, a minute or two)...")
