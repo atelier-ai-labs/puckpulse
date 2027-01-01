@@ -8,6 +8,15 @@ LABEL org.opencontainers.image.source=https://github.com/nmagera07/nhl-dashboard
 
 WORKDIR /app
 
+# pg_dump for the nightly backup (backup_database.py). It can't be older than the
+# database (Neon runs Postgres 18), and Debian's own is, so it comes from postgresql.org.
+# When Neon's major version goes up, so does this number.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

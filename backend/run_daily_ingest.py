@@ -31,6 +31,9 @@ Runs each ingestion script in its own process, in order:
   11. ingest_player_dna.py    -- Player DNA: linemate splits (from the stints
                                  war.py stored) and 5-on-5 shot locations.
                                  Last, since its shot backfill can wait
+  12. backup_database.py      -- a copy of the whole database in Azure Blob
+                                 Storage. Runs after the retries, even when a
+                                 step failed
 
 A failure in one script doesn't stop the next, since e.g. a playoff-odds
 problem shouldn't also leave rosters stale. The process exits non-zero if any
@@ -93,6 +96,7 @@ SCRIPTS = [
     "moneypuck_odds.py",
     "ingest_player_dna.py",
 ]
+BACKUP_SCRIPT = "backup_database.py"
 
 
 def run_all(scripts=SCRIPTS, runner=subprocess.run, sleep=time.sleep):
@@ -135,6 +139,16 @@ def retry_failed(failed, started, runner=subprocess.run, clock=time.monotonic):
     return still_failed
 
 
+def back_up(runner=subprocess.run):
+    """The night's backup, with one retry. True if it worked (or isn't set up)."""
+    for _ in range(2):
+        logger.info(f"Starting {BACKUP_SCRIPT}")
+        if runner([sys.executable, BACKUP_SCRIPT]).returncode == 0:
+            return True
+        logger.error(f"{BACKUP_SCRIPT} failed")
+    return False
+
+
 def ping(suffix="", body=None, post=None):
     """Best-effort heartbeat. Never lets a monitoring hiccup fail the run."""
     if not HEALTHCHECK_URL:
@@ -151,11 +165,19 @@ def main():
     failed = run_all()
     if failed:
         failed = retry_failed(failed, started)
+    backed_up = back_up()
     if failed:
         message = f"Daily ingest finished with failures: {', '.join(failed)}"
         logger.error(message)
         ping("/fail", body=message)
         sys.exit(1)
+    if not backed_up:
+        # The alert goes out, but the job doesn't exit non-zero: its retry would run the
+        # whole ingest again, and spend Neon compute on data that's already in.
+        message = "Daily ingest finished, but the database backup failed"
+        logger.error(message)
+        ping("/fail", body=message)
+        return
     logger.info("Daily ingest finished successfully")
     ping()
 

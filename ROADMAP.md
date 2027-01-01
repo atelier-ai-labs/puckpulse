@@ -796,7 +796,35 @@ studio's way of finding users (Atelier HQ's HQ-016).
 
 ## Future ideas
 
-- Add AI-written game insights if they beat the simple version on accuracy and usefulness within free tiers.
+### Mika after 2.0
+
+These are possible releases, pending owner review. Keep PP-035's morning drafts private and publishing manual.
+Around January 11, 2027, review two weeks of drafts, edits, skips, fan feedback and return visits (PP-025).
+Look for stories that helped a fan understand something they missed. Use that evidence to choose the first experiment.
+
+**2.1 candidate — Mika on PuckPulse**
+
+Start with Mika's Take in Game Center. Compare her pregame, live and postgame observations with the existing
+explanations. Keep the simpler version unless her writing improves accuracy and usefulness within free tiers.
+Label commentary, link the supporting stats and keep the numbers directly accessible. Fall back to the existing
+view when evidence is missing or stale.
+
+- **My Team · Mika's Notebook** — Explain one trend for the fan's team without repeating Player Spotlight.
+- **Player DNA · Mika's Scouting Report** — Put individual production alongside on-ice impact, peer rankings and sample size.
+- **Explore · Mika's Desk** — Collect approved morning briefs, weekly discoveries and follow-ups in a linkable archive.
+  Keep the existing navigation.
+
+**2.2 candidate — Mika on X (deferred PP-013)**
+
+Try a dedicated account that identifies Mika as an AI analyst. Start with owner-approved posts linking to the
+relevant PuckPulse evidence. Learn from edits, engagement and return visits. Follow up on earlier takes and
+correct mistakes publicly. Consider live reactions, milestones, postgame analysis and weekly threads later.
+
+Automated posting requires separate owner approval. Before enabling it, test fact checks, stale-data rejection,
+duplicate prevention, posting limits and a manual stop. Hold uncertain drafts for review.
+
+### Other ideas
+
 - Compare rink recording biases and their effect on expected goals.
 - Explore skating speed and zone time with NHL EDGE data.
 - Make game insights easier to find through search with pre-rendered pages.
@@ -808,6 +836,7 @@ Not roadmap work; reminders kept here so they aren't lost.
 
 | When | Check |
 |---|---|
+| ~2027-01-11 | Review Mika's first two weeks and decide whether to trial Mika's Take in Game Center. |
 | 2026-11-18 | Umami: compare `ai-panel-open` with `ai-question` (do people who open the AI actually ask something?) |
 | ~2026-11-30 | Google Search Console: did the "Duplicate without user-selected canonical" fix pass validation? |
 | Early each month | Neon: compute hours used vs. the free 100 (it hit 80% in October) |
