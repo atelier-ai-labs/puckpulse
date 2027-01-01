@@ -667,7 +667,13 @@ def breaking_news_alert(now=None, fetch=None):
     if not events or keys <= _claimed:
         return 0
     sent = 0
-    with psycopg2.connect(DATABASE_URL) as conn, conn.cursor() as cur:
+    try:
+        conn = psycopg2.connect(DATABASE_URL)
+    except psycopg2.OperationalError as exc:
+        # DB unreachable or over quota: skip this run. Keys stay unclaimed, so the next run retries.
+        logger.warning("Breaking news alert skipped, database unavailable (%s)", exc.__class__.__name__)
+        return 0
+    with conn, conn.cursor() as cur:
         fresh = claim(cur, [e["key"] for e in events])
         conn.commit()
         if len(_claimed) > CLAIMED_MAX:
