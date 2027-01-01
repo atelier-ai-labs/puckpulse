@@ -113,7 +113,50 @@ def pings(monkeypatch):
     return sent
 
 
+class TestBackUp:
+    def test_works_the_first_time(self):
+        runner, calls = _fake_runner({"backup_database.py": 0})
+
+        assert run_daily_ingest.back_up(runner) is True
+        assert len(calls) == 1
+
+    def test_gets_one_retry(self):
+        runner, calls = _flaky_runner({"backup_database.py": 1})
+
+        assert run_daily_ingest.back_up(runner) is True
+        assert len(calls) == 2
+
+    def test_gives_up_after_the_retry(self):
+        runner, calls = _fake_runner({"backup_database.py": 1})
+
+        assert run_daily_ingest.back_up(runner) is False
+        assert len(calls) == 2
+
+
 class TestMain:
+    @pytest.fixture(autouse=True)
+    def backups(self, monkeypatch):
+        made = []
+        monkeypatch.setattr(run_daily_ingest, "back_up", lambda: made.append(1) or True)
+        return made
+
+    def test_backs_up_even_when_a_script_failed(self, monkeypatch, pings, backups):
+        monkeypatch.setattr(run_daily_ingest, "run_all", lambda: ["war.py"])
+        monkeypatch.setattr(run_daily_ingest, "retry_failed", lambda failed, started: failed)
+
+        with pytest.raises(SystemExit):
+            run_daily_ingest.main()
+
+        assert backups == [1]
+
+    def test_a_failed_backup_alerts_but_does_not_make_the_job_run_again(self, monkeypatch, pings):
+        monkeypatch.setattr(run_daily_ingest, "run_all", lambda: [])
+        monkeypatch.setattr(run_daily_ingest, "back_up", lambda: False)
+
+        run_daily_ingest.main()  # no SystemExit: a non-zero exit would repeat the whole ingest
+
+        assert pings == ["https://hc-ping.com/abc/start", "https://hc-ping.com/abc/fail"]
+
     def test_exits_non_zero_when_any_script_fails(self, monkeypatch, pings):
         monkeypatch.setattr(run_daily_ingest, "run_all", lambda: ["ingest_player_stats.py"])
         monkeypatch.setattr(run_daily_ingest, "retry_failed", lambda failed, started: failed)

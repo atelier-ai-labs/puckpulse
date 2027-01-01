@@ -170,6 +170,7 @@ Every night at 06:00 UTC (1 AM ET in winter, 2 AM in summer), `backend/run_daily
 | `ingest_player_stats.py` | Rosters, season stats, and each player's teams by season; marks released players |
 | `team_lines.py` | Each team's lines and D pairs from its last game |
 | `moneypuck_odds.py` | MoneyPuck's playoff odds, saved next to mine for a head-to-head |
+| `backup_database.py` | A copy of the whole database, kept in Azure ([how to restore it](docs/BACKUPS.md)) |
 
 Each step runs on its own, so one failure doesn't take down the rest. If a step fails, it waits
 45 seconds and tries again right away, before anything that depends on it runs. If it still

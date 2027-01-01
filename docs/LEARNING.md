@@ -233,6 +233,26 @@ Ready-to-use lines, grouped by theme. Details for each are in the entries below.
 
 ---
 
+## 2027-01-01 — The database switched off, and there was no copy
+
+**What happened:** Neon's free plan hit its monthly limit on December 30 and the database was off until January 1. The
+data was fine, but I couldn't reach it, and there was no copy anywhere else. Now the nightly job ends with a backup to
+private Azure storage.
+
+**What I learned:**
+- **A backup belongs somewhere else.** A copy at the same provider goes away with the same account, limit, or outage.
+- **Restore it, or it isn't a backup.** The first one was loaded into a throwaway Postgres and compared with the live
+  database: 42 tables, 96,553 rows, no differences.
+- **When it runs matters.** Right after the nightly update the database is already awake, so the backup costs almost none
+  of the allowance that ran out.
+- **A safety step shouldn't be able to cause the problem.** If only the backup fails, the alert goes out, but the job
+  doesn't count as failed. Azure would run the whole 28-minute update again, which spends the same allowance.
+- **No password to leak.** The job proves who it is to Azure with a managed identity, so there's no storage key.
+
+**Interview angle:** "How do you know your backups work?" Because I restored one and counted every row.
+
+---
+
 ## 2026-12-27 — The agent that taught itself to be boring
 
 **What happened:** The morning post drafter picks one of last night's stories and learns from what I post, edit or
