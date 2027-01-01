@@ -39,3 +39,15 @@ jobs:
           pip install -r requirements-dev.txt
       - name: Run pytest
         run: python -m pytest
+
+  # The image is otherwise only built on a release. This finds a broken Dockerfile on the PR.
+  image:
+    runs-on: ubuntu-latest
+    name: Build the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build it, and check it has pg_dump for the nightly backup
+        run: |
+          docker build -t backend-check backend
+          docker run --rm backend-check pg_dump --version | grep "PostgreSQL) 18"
+          docker run --rm backend-check python -c "import backup_database"
